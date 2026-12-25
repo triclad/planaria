@@ -36,8 +36,12 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -yq xvfb gnome-keyring dbus-x11 fonts-noto-cjk
           xvfb-run -a -s "-screen 0 1360x900x24" dbus-run-session -- bash -e <<'SH'
           printf '\n' | gnome-keyring-daemon --unlock --components=secrets > /dev/null
-          pnpm qa:accounts --built
+          node scripts/infrastructure-walk.mjs "$RUNNER_TEMP/registration" zh-CN --registration
+          node scripts/infrastructure-walk.mjs "$RUNNER_TEMP/checklist" zh-CN --checklist
+          node scripts/infrastructure-walk.mjs "$RUNNER_TEMP/infrastructure" zh-CN
           SH
+          # Not covered on Linux: the terminal walk stalls when it returns to Local, and the walks after it
+          # (updates, menu, sign-in, enrollment, browser, workbench) have not run here. `pnpm qa:accounts` covers them on a Mac.
 
   # Browser lanes and product folders on Windows: path rules, Chrome discovery, a real Chrome lane
   # (the runner image has Google Chrome), uploads, downloads, and the PowerShell try-script.
