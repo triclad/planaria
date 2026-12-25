@@ -36,6 +36,24 @@ disclaimer above apply to both.
 - `qrcode` — Copyright (c) 2012 Ryan Day
 - `dijkstrajs` — Copyright (C) 2008 Wyatt Baldwin. All rights reserved.
 
+## Other code inside the installers
+
+The MIT rows fall under the permission notice and warranty disclaimer above, each with its own copyright line. The full
+texts for the libraries in the app window are also in the app's `licences.txt`. Packages that are not listed keep their own
+licence file in the app. Those marked * are listed because packing leaves their licence file out, or because they have none.
+
+| Part | Licence | Copyright |
+| --- | --- | --- |
+| React, React DOM, Scheduler | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| xterm.js | MIT | Copyright (c) 2017-2019, The xterm.js authors; Copyright (c) 2014-2016, SourceLair Private Company; Copyright (c) 2012-2013, Christopher Jeffrey |
+| xterm.js fit addon | MIT | Copyright (c) 2019, The xterm.js authors |
+| winpty, inside node-pty, Windows only * | MIT | Copyright (c) 2011-2016 Ryan Prichard |
+| `conpty.dll` and `OpenConsole.exe` from Windows Terminal, inside node-pty, Windows only * | MIT | Copyright (c) Microsoft Corporation. All rights reserved. |
+| node-addon-api * | MIT | Copyright (c) 2017 Node.js API collaborators |
+| ms * | MIT | Copyright (c) 2020 Vercel, Inc. |
+| lazy-val * | MIT | By Vladimir Krivosheev; the package has no copyright line |
+| graceful-fs, sax * | [Blue Oak Model License 1.0.0](https://blueoakcouncil.org/license/1.0.0) | None given |
+
 ## Launchkit and the Python inside it
 
 `vendor/launchkit` is NGMOB's own Launchkit, copied from its repository; its README says from where and what was left out.

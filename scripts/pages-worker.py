@@ -2,8 +2,8 @@
 """Pack a built site (_site/) into one Pages `_worker.js` that serves every file from memory.
 
 Why: a normal Pages direct upload sends each file to /pages/assets/upload with a short-lived JWT in the
-Authorization header. Where the Cloudflare token is a network secret that a proxy writes into that header
-(the growth-ops-cloud environment), the JWT is overwritten and the upload fails (code 8000013). A deployment
+Authorization header. Where the Cloudflare token is a network secret that a proxy writes into that header,
+the JWT is overwritten and the upload fails (code 8000013). A deployment
 whose only file is `_worker.js` needs no asset upload: it is one POST to /pages/projects/<name>/deployments,
 authorised by the account token. Fine for a small site (Pages caps _worker.js at 10 MiB after compression).
 

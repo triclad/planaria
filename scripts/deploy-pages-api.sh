@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploy the website to the Cloudflare Pages project with one API call, no asset-upload JWT:
 # builds _site, packs it into _worker.js (scripts/pages-worker.py) and POSTs a deployment whose manifest is empty.
-# For environments where the Cloudflare token is injected by a proxy (growth-ops-cloud), where
+# For environments where the Cloudflare token is injected by a proxy, where
 # `wrangler pages deploy` / `launch deploy` fail with "Authorization failed [code: 8000013]".
 #   CLOUDFLARE_ACCOUNT_ID   account that holds the project (or LAUNCH_CLOUDFLARE_ACCOUNT_ID)
 #   CLOUDFLARE_API_TOKEN    optional; omit where the proxy adds the token

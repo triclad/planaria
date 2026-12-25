@@ -26,6 +26,7 @@ setup notes for one organisation.
   break its signature on a Mac), and the state path is written so that Windows paths work.
 - `readiness.py`: the certificate check also trusts certifi's list. A packed Python looks for the computer's own list where the
   building computer keeps it, finds none on most others, and would report every site's certificate as invalid.
+- `terraform/google/variables.tf`: one description reworded.
 - `entry.py`: new. Text comes out as UTF-8 on every system.
 
 Everything else is unchanged. To take a newer Launchkit, copy the same files, make these changes again, update the commit

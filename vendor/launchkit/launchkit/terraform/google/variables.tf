@@ -11,7 +11,7 @@ variable "display_name" {
 }
 
 variable "ops_project" {
-  description = "The growth-ops project that bills API quota and holds Terraform state."
+  description = "The operations project that bills API quota and holds Terraform state."
   type        = string
 }
 

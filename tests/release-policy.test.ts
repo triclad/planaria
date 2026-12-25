@@ -250,9 +250,10 @@ describe('download promotion', () => {
     for (const workflow of ['ci', 'build-mac', 'site']) {
       const yaml = readFileSync('.github/workflows/' + workflow + '.yml', 'utf8')
       expect(load(yaml)).toHaveProperty('jobs')
-      expect(yaml).toContain(workflow === 'ci' ? 'pnpm qa:accounts --built' :
+      expect(yaml).toContain(workflow === 'ci' ? 'node scripts/infrastructure-walk.mjs' :
         workflow === 'build-mac' ? 'pnpm qa:verify' : 'node scripts/mac-download.mjs')
       expect(yaml).not.toMatch(/pnpm qa:assist|--stage-url|verification\/screenshots/)
+      if (workflow === 'ci') expect(yaml).not.toContain('macos-') // the owner runs Mac checks on a Mac, not on Actions
     }
   })
 })
