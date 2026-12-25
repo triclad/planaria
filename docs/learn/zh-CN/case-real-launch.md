@@ -19,9 +19,9 @@ kind: real
 
 最长的一步是人在登录 Cloudflare。每次上线后，Planaria 都从公开网址逐个核对文件，还确认了源码无法从网上访问。
 
-![彩排成功](../../../site/docs/img/shared/rehearsal.webp "真实画面，拍于这次发布。")
+![彩排成功](../../../site/docs/img/zh/rehearsal.webp "真实画面，拍于这次发布。")
 
-![版本记录](../../../site/docs/img/shared/history.webp "真实画面。退回以后，第一版显示为当前在线。")
+![版本记录](../../../site/docs/img/zh/history.webp "真实画面。退回以后，第一版显示为当前在线。")
 
 ## 这次发现的问题
 

@@ -19,9 +19,9 @@ This is our own launch test, not a customer story. The product was a small site 
 
 The longest step was a person signing in to Cloudflare. After each launch, Planaria compared every file at the public address. It also confirmed that the source could not be reached from the web.
 
-![A finished rehearsal](../../../site/docs/img/shared/rehearsal.webp "Real screen from this launch, Chinese interface.")
+![A finished rehearsal](../../../site/docs/img/en/rehearsal.webp "The same step with a sample product. The launch itself ran with the Chinese interface.")
 
-![The version history](../../../site/docs/img/shared/history.webp "Real screen, Chinese interface. After going back, version one is marked as live.")
+![The version history](../../../site/docs/img/en/history.webp "The same step with a sample product. After going back, version one is marked as live.")
 
 ## What it taught us
 

@@ -6,7 +6,7 @@
 
 Planaria 是桌面应用，给同时服务几个客户的开发者用。每个档案有自己的 Claude Code 或 Codex 登录、绑定的 Chrome 个人资料，以及 GitHub、Google Cloud 和 Cloudflare 配置。Claude Code 在 Chrome 里启动时，Planaria 会核对打开的窗口对不对。
 
-![档案里的 AI 与浏览器页面](site/docs/img/zh/organization.webp)
+![档案里的 AI 与浏览器页面](site/docs/img/en/organization.webp)
 
 > **目前是预览阶段，还没有公开下载。** 截图使用虚构账号，除非图下另有说明。
 

@@ -54,7 +54,7 @@ Rehearse on your computer, then publish to Cloudflare after you confirm the addr
 
 [One real launch, with timings →](docs/learn/en/case-real-launch.md)
 
-</td><td><img src="site/docs/img/shared/rehearsal.webp" alt="A finished rehearsal in the launch guide, Chinese interface" /></td></tr>
+</td><td><img src="site/docs/img/en/rehearsal.webp" alt="A finished rehearsal in the launch guide" /></td></tr>
 </table>
 
 **You approve.** Passwords, verification codes, payments and consent stay with you. Creating cloud resources and

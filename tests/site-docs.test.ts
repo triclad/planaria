@@ -28,6 +28,10 @@ describe('tutorials and cases on the public site', () => {
         expect(existsSync(file), path + ' -> ' + url).toBe(true)
       }
   })
+  it('shows the English interface on English pages and on the front page of the repository', () => {
+    for (const [path, text] of Object.entries(built)) if (path.startsWith('en/')) expect(text, path).not.toMatch(/\/img\/(?!en\/)/)
+    for (const name of ['README.md', 'README.zh-CN.md']) expect(readFileSync(name, 'utf8'), name).not.toMatch(/\/(?:img|shots)\/(?!en\/)/)
+  })
   it('labels every case as a real record or a fictional example', () => {
     for (const slug of order.filter((s: string) => s.startsWith('case-')))
       for (const [lang, words] of [['zh', { real: '真实记录', example: '虚构示例' }], ['en', { real: 'Real record', example: 'Fictional example' }]] as const) {
