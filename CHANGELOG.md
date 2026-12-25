@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Added: other coding tools on this computer can call Planaria over MCP and hand tasks to each other. Each task and each
+  reading of numbers waits for your approval. Off by default, macOS and Linux only.
+- Added: **Analytics** shows a dashboard from GA4 or PostHog. It can add GA4 key events and custom dimensions and create a
+  PostHog dashboard. Every read and change is listed first.
+- Added: the launch guide can count visits with PostHog beside Google Analytics or Tag Manager, under one consent bar.
+- Fixed: collecting a site no longer stops for a localhost address in a tutorial's text or a template in a script.
 - Added: **Windows & processes** lists every window, browser, terminal and AI session under its profile, marks the ones
   whose sign-in or Chrome link changed, and jumps to any of them. Optionally the linked Chrome follows the profile.
 - Changed: the Claude account is linked by a real window check. The checkbox for confirming it by hand is gone.

@@ -19,7 +19,7 @@ interface Props {
   activate(id: string): Promise<void>
   initial?: ResourceId
   onAccounts?(id: ResourceId): void
-  navigate(page: 'GA4 reports' | 'Infrastructure' | 'Repository' | 'Cloud setup'): void
+  navigate(page: 'Analytics' | 'Infrastructure' | 'Repository' | 'Cloud setup'): void
 }
 
 const groups = [...new Set(resourceIds.map(id => providers[id].group))]
@@ -385,8 +385,8 @@ export function ResourceEditor({ id, view, update, scope, profile, agents, activ
     </div>
     {!profile.directory && <AccountBrowser profile={profile}/>}
     {via === 'native' && <div className="resource-buttons">
-      <button type="button" disabled={busy || !!draft} onClick={() => navigate(ga4 ? 'GA4 reports' : page)}>
-        {t(ga4 ? 'GA4 reports' : page)}<Icon name="arrow" size={14}/>
+      <button type="button" disabled={busy || !!draft} onClick={() => navigate(ga4 ? 'Analytics' : page)}>
+        {t(ga4 ? 'Analytics' : page)}<Icon name="arrow" size={14}/>
       </button>
     </div>}
     {via === 'mcp' && <>

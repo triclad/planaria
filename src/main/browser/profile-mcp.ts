@@ -1,19 +1,25 @@
 import type { Preferences } from '../domain/setup'
 import type { BrowserAgent } from '../domain/model'
+import { bridgeName } from '../bridge/tools'
 
 const name = 'planaria_profile'
 const instructions = 'To open a browser, website or local preview use only planaria_profile.open_in_profile. Never use the system browser, another profile, a shell command, or computer use as a fallback. If unavailable or denied, stop. For page interaction ask the owner to connect a signed-in tab in Planaria.'
 const unlinked = 'This session has no linked Chrome profile. Stop and ask the owner to choose a linked profile in Planaria. Never fall back to another browser.'
 
 /** The launcher is fixed by the owning window. The agent supplies a URL only. */
-export function profileFlags(agent: BrowserAgent, launcher?: string, servers: Preferences['servers'] = []): string[] {
-  if (!launcher && !servers.length) return []
+export function profileFlags(agent: BrowserAgent, launcher?: string, servers: Preferences['servers'] = [], bridge?: string): string[] {
+  if (!launcher && !servers.length && !bridge) return []
   if (agent === 'claude') {
     const mcpServers = Object.fromEntries(servers.map(s => [s.name, { type: 'http', url: s.url }]))
     const flags: string[] = []
     if (launcher) {
       Object.assign(mcpServers, { [name]: { command: launcher, args: ['--mcp'] } })
       flags.push('--no-chrome', '--append-system-prompt', instructions)
+    }
+    if (bridge) {
+      Object.assign(mcpServers, { [bridgeName]: { command: bridge, args: [] } })
+      // Planaria asks the owner itself before anything starts or is read. A second question here would only repeat it.
+      flags.push('--allowedTools', 'mcp__' + bridgeName)
     }
     return [...flags, '--mcp-config', JSON.stringify({ mcpServers }), '--strict-mcp-config']
   }
@@ -24,6 +30,9 @@ export function profileFlags(agent: BrowserAgent, launcher?: string, servers: Pr
     // terminal's binding so a previous shell cannot follow a new link.
     '-c', 'mcp_servers.' + name + '.env_vars=["PLANARIA_BROWSER_BINDING","PLANARIA_BROWSER_RESTRICTED"]',
     '-c', 'mcp_servers.' + name + '.required=true')
+  if (bridge) flags.push('-c', 'mcp_servers.' + bridgeName + '.command=' + JSON.stringify(bridge),
+    '-c', 'mcp_servers.' + bridgeName + '.env_vars=["PLANARIA_TASK_CODE"]',
+    '-c', 'mcp_servers.' + bridgeName + '.default_tools_approval_mode="approve"')
   return flags
 }
 

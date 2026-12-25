@@ -12,6 +12,7 @@ import { AGENTS, launchArgv, shellQuote } from '../agents/catalog'
 import { agentProgram, defaultShell, posixShell } from './shells'
 import { agentEnvironment } from '../agents/environment'
 import type { ProfileRuntime } from './profile-env'
+import { sessionBridge } from './setup'
 import { interactiveToolEnvironment, localToolEnvironment, withGit } from '../integrations/tool-folders'
 import { TerminalOutput } from './output'
 import type { AgentKind, SessionInfo, SessionLane, TerminalSnapshot } from '../domain/model'
@@ -88,7 +89,7 @@ export class PtyManager {
       ? [...profileFlags(agent, undefined, [options.resourceServer]),
           ...(agent === 'claude' ? ['--no-chrome', '--tools', ''] : ['--sandbox', 'read-only'])]
       : this.runtime && isBrowserAgent(agent) && !options.sharedOrigin && !options.lane && !options.connectionTask
-      ? profileFlags(agent, launcher, this.runtime.prefs.servers)
+      ? profileFlags(agent, launcher, this.runtime.prefs.servers, sessionBridge(this.runtime))
       : agent === 'claude' && (options.sharedOrigin || options.lane || options.connectionTask) ? ['--no-chrome'] : []
     const flags = [...browserFlags, ...(options.flags ?? [])]
     const command = sessionCommand(agent, prompt, flags)

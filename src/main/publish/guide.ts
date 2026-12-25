@@ -79,6 +79,7 @@ interface Stored { run?: PublishRun; choices: PublishChoices; releases: (Release
 interface SigningIn { stop: AbortController; elsewhere: boolean; url?: string; device?: DevicePrompt }
 interface Lane { dir: string; stored: Record<Channel, Stored>; accounts?: CloudflareAccount[]; abort?: AbortController; site?: LocalSite & { build: string }; watch?: NodeJS.Timeout; signing?: SigningIn }
 const serviceName = (choice: AnalyticsChoice) => ({ ga4: 'Google Analytics', gtm: 'Google Tag Manager', posthog: 'PostHog', none: '' })[choice.provider]
+  + (choice.provider !== 'posthog' && choice.provider !== 'none' && choice.posthog ? ' + PostHog' : '')
 const empty = (): Stored => ({ choices: {}, releases: [], created: [], version: 0 })
 type Outcome = Note | void
 

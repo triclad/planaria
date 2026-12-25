@@ -5,7 +5,7 @@ const resources: Messages = {
   'Resources': ['资源', '資源'],
   'All resources': ['全部资源', '所有資源'],
   'Cloud setup': ['云服务配置', '雲端服務設定'],
-  'GA4 reports': ['GA4 报告', 'GA4 報表'],
+  'Analytics': ['数据分析', '資料分析'],
   'Repository': ['代码仓库', '程式碼儲存庫'],
   'Infrastructure': ['基础设施', '基礎架構'],
   'Chrome profile': ['Chrome 配置档案', 'Chrome 設定檔'],
@@ -230,6 +230,29 @@ const setup: Messages = {
     '将受信任的 HTTPS 服务器连接到新的 Claude Code 和 Codex 会话。浏览器任务使用独立的工具列表。请在 CLI 中完成身份验证。',
     '將受信任的 HTTPS 伺服器連線至新的 Claude Code 和 Codex 工作階段。瀏覽器工作使用獨立的工具清單。請在 CLI 完成身分驗證。'
   ],
+  'Let other coding tools call Planaria': ['让其他编程工具调用 Planaria', '讓其他程式開發工具呼叫 Planaria'],
+  'Claude Code, Codex, Gemini CLI, OpenCode and other MCP clients on this computer can see this profile’s products and worktrees, hand tasks to each other and read the dashboards. Planaria asks you before each task and each reading. Account names and keys are never handed out.': [
+    '这台电脑上的 Claude Code、Codex、Gemini CLI、OpenCode 和其他 MCP 客户端可以查看此档案的产品和工作树，互相交接任务，并读取数据看板。每次交接和每次读取，Planaria 都会先问你。账号名和密钥不会交出去。',
+    '這台電腦上的 Claude Code、Codex、Gemini CLI、OpenCode 和其他 MCP 用戶端可以檢視此設定檔的產品和工作樹，互相交接工作，並讀取資料看板。每次交接和每次讀取，Planaria 都會先問你。帳號名稱和金鑰不會交出去。'
+  ],
+  'Allow calls to {name}': ['允许调用 {name}', '允許呼叫 {name}'],
+  'New Claude Code and Codex sessions in this profile get it by themselves. For a tool in your own terminal, run its line once:': [
+    '此档案里新开的 Claude Code 和 Codex 会话会自动接上。要在你自己的终端里使用，把对应的一行运行一次：',
+    '此設定檔中新開的 Claude Code 和 Codex 工作階段會自動接上。要在你自己的終端機使用，請將對應的一行執行一次：'
+  ],
+  'Gemini CLI and OpenCode sessions in this profile need their line run once in a Planaria terminal. Planaria must be open to answer.': [
+    '在此档案里使用 Gemini CLI 和 OpenCode，需要先在 Planaria 的终端里运行一次对应的行。Planaria 打开时才会应答。',
+    '在此設定檔使用 Gemini CLI 和 OpenCode，需要先在 Planaria 的終端機執行一次對應的行。Planaria 開啟時才會回應。'
+  ],
+  'Copy the line for {tool}': ['复制 {tool} 的命令', '複製 {tool} 的指令'],
+  'Copy': ['复制', '複製'],
+  'Copied': ['已复制', '已複製'],
+  'Let {from} hand a task to {agent}?': ['允许 {from} 把任务交给 {agent} 吗？', '允許 {from} 將工作交給 {agent} 嗎？'],
+  'new worktree': ['新工作树', '新工作樹'],
+  'A new session starts and uses your {agent} plan. You can watch it and stop it at any time.': [
+    '会新开一个会话，并使用你的 {agent} 额度。你可以随时查看和停止。', '會新開一個工作階段，並使用你的 {agent} 額度。你可以隨時檢視和停止。'
+  ],
+  'Servers this profile uses': ['此档案使用的服务器', '此設定檔使用的伺服器'],
   'Disconnect': ['断开连接', '中斷連線'],
   'Add a server': ['添加服务器', '新增伺服器'],
   'Use OpenAI Docs endpoint': ['使用 OpenAI 文档端点', '使用 OpenAI 文件端點'],
@@ -307,7 +330,7 @@ const errors: Messages = {
     'MCP 服务器不存在或已更改。请核对端点并重新保存绑定。', 'MCP 伺服器不存在或已變更。請確認端點並重新儲存綁定。'
   ],
   'Binding changed. Review again.': ['绑定已更改。请重新核对。', '綁定已變更。請重新確認。'],
-  'GA4 binding changed. Reopen GA4 reports and review the property.': [
+  'GA4 binding changed. Reopen Analytics and review the property.': [
     'GA4 绑定已更改。请重新打开 GA4 报告并核对媒体资源。', 'GA4 綁定已變更。請重新開啟 GA4 報表並確認資源。'
   ],
   'GA4 request cancelled.': ['已取消 GA4 请求。', '已取消 GA4 要求。'],

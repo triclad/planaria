@@ -77,7 +77,7 @@ export const menuMessages: Messages = {
   'New task': ['新建任务', '新增任務'],
   'Launch guide': ['发布向导', '發布精靈'],
   'Resources': ['资源', '資源'],
-  'GA4 reports': ['GA4 报表', 'GA4 報表'],
+  'Analytics': ['数据分析', '資料分析'],
   'Release readiness': ['发布准备', '發布準備'],
   'Toggle terminal': ['切换终端', '切換終端機'],
   'New terminal': ['新建终端', '新增終端機'],

@@ -181,9 +181,15 @@ an available connection. You can open the service console in Planaria, ask Codex
 configured MCP server, or use a built-in action. Review the target and permissions before running a task.
 Cloud setup and Release check relevant bindings against the selected checkout.
 
+To count visits with Google and PostHog together, open the launch guide, choose Google Analytics 4 or Google Tag Manager under
+**Visit counting**, and tick **Also count with PostHog**. Visitors see one consent bar, and neither service loads before Accept.
+With Tag Manager, put the Google Analytics tag in the container; Planaria does not add a second one.
+
 For Google Analytics, choose **Google Analytics 4 → GA4 Data API**, bind the numeric property ID and
-the Google user in this profile, then open **GA4 reports**. You can save a local report preset without
-a login. Reading data uses the profile's gcloud identity and a separate one-time approval. No agent receives
+the Google user in this profile, then open **Analytics**. You can save a local report preset without
+a login. The same page shows a dashboard from GA4 or PostHog. You can add GA4 key events and custom dimensions,
+and create a dashboard in your PostHog project. Each read or change lists its details and waits for your approval.
+Reading data uses the profile's gcloud identity and a separate one-time approval. No agent receives
 the results. See [setup, authentication and local test steps](resources.md).
 
 ## Terminal sessions
@@ -237,6 +243,7 @@ windows and embedded terminals. External terminal apps retain their own themes.
   The chosen revision is pinned while downloading. Only install trusted bundles. Symlinks and hidden
   files are skipped and each skill is limited to 8 MiB and 200 files. A skill is copied into the
   profile's .agents/skills and .claude/skills directories. Existing skills are preserved.
+- **MCP servers** also lets other coding tools call Planaria and hand tasks to each other. See [Planaria as an MCP server](mcp.md).
 - **MCP servers** accepts public HTTPS endpoints. Use service-specific authorization in the CLI.
   Server names and URLs are stored in setup.json. Keep credentials out of URLs. Changes apply to new
   ordinary Claude Code and Codex sessions. In the profile shell use `planaria-codex` or

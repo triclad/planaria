@@ -118,7 +118,7 @@ export function App() {
   const [directions, setDirections] = useWindowState<{ id?: string }>('directions')
   const directionText = useText(directionsMessages)
   const justCreated = useRef<BootstrapResult | null>(null)
-  const [release, setRelease] = useWindowState<'Readiness' | 'Resources' | 'GA4 reports'>('release')
+  const [release, setRelease] = useWindowState<'Readiness' | 'Resources' | 'Analytics'>('release')
   const accountText = useText(accountsMessages)
   const [accounts, setAccounts] = useWindowState<{ id?: ResourceId; mcp?: boolean; returnWeb?: boolean }>('accounts')
   const [panel, setPanel] = useWindowState<TaskScope>('panel')
@@ -353,6 +353,16 @@ export function App() {
 
   const product = products.find((p) => p.id === selected)
   const terminalPanel = useTerminalPanel(profile, product, setError)
+  // Another coding tool can hand over a task: its worktree then exists before this page knows it.
+  const unknownWork = terminalPanel.sessions.filter(s => !s.panel && s.workspaceId !== 'profile' && !workspaces.some(w => w.id === s.workspaceId)).map(s => s.workspaceId).sort().join()
+  useEffect(() => {
+    if (!selected || !unknownWork) return
+    let ignore = false
+    void window.planaria.workspaces.list(selected).then(list => {
+      if (!ignore && list.some(w => unknownWork.includes(w.id))) setWorkspaces(list)
+    }, () => {})
+    return () => { ignore = true }
+  }, [selected, unknownWork])
   const updates = useUpdates(findAgents)
   const updateText = useText(updateMessages)
   useEffect(() => { terminalPanel.setExpanded(false) }, [active, start])
@@ -499,7 +509,7 @@ export function App() {
     else if (target.panel === 'accounts') setAccounts({ id: target.resource })
     else if (target.panel === 'resources') setRelease('Resources')
     else if (target.panel === 'release') setRelease('Readiness')
-    else if (target.panel === 'ga4') setRelease('GA4 reports')
+    else if (target.panel === 'ga4') setRelease('Analytics')
     else if (target.panel === 'profiles') showProfiles()
     else if (target.panel === 'directions') setDirections({})
     else if (target.panel === 'publish') setPublishing(true)
@@ -535,7 +545,7 @@ export function App() {
     task: product && ready ? () => { terminalPanel.setExpanded(false); newTask() } : undefined,
     guide: product && ready ? () => setPublishing(true) : undefined,
     resources: product && profile ? () => setRelease('Resources') : undefined,
-    analytics: product && profile ? () => setRelease('GA4 reports') : undefined,
+    analytics: product && profile ? () => setRelease('Analytics') : undefined,
     release: product && profile ? () => setRelease('Readiness') : undefined,
     terminal: terminalPanel.ready ? terminalPanel.toggle : undefined,
     newTerminal: canStart ? () => void terminalPanel.start() : undefined,
@@ -651,7 +661,7 @@ export function App() {
                   <Icon name="up" />{publishText('Launch guide')}</button>}
                 {p.id === selected && profile && <>
                   <button className="subitem" onClick={() => setRelease('Resources')}><Icon name="resources" />{t('Resources')}</button>
-                  <button className="subitem" onClick={() => setRelease('GA4 reports')}><Icon name="chart" />{t('GA4 reports')}</button>
+                  <button className="subitem" onClick={() => setRelease('Analytics')}><Icon name="chart" />{t('Analytics')}</button>
                   <button className="subitem" onClick={() => setRelease('Readiness')}><Icon name="release" />{t('Release')}</button>
                 </>}
                 {p.id === selected && visibleWorkspaces.filter((w) => match(w.name)).map((w) =>

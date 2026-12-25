@@ -76,12 +76,16 @@ export function Publish({ product, workspaces, agents, recheck, initial, close, 
   const appId = choices.appId ?? view?.suggested.appId ?? ''
   const bound = !view?.choices.analytics && view?.counting ? { provider: 'ga4', measurementId: view.counting.measurementId, propertyId: view.counting.propertyId } : undefined
   const saved = (view?.choices.analytics ?? bound) as (AnalyticsChoice & Record<string, string>) | undefined
-  const field = (key: string) => counting[key] ?? (saved as Record<string, string> | undefined)?.[key] ?? ''
+  const besides = saved && 'posthog' in saved ? saved.posthog as unknown as Record<string, string> | undefined : undefined
+  const field = (key: string) => counting[key] ?? (saved as Record<string, string> | undefined)?.[key] ?? (besides as Record<string, string> | undefined)?.[key] ?? ''
   const provider = (counting.provider ?? saved?.provider ?? '') as AnalyticsProvider | ''
+  // PostHog can count beside either Google service.
+  const both = (provider === 'ga4' || provider === 'gtm') && (counting.both ?? (besides ? 'yes' : '')) === 'yes'
   const countingDraft = (): AnalyticsChoice | undefined => {
     if (!provider) return
     const keys = { none: [], ga4: ['measurementId', 'propertyId'], gtm: ['containerId', 'measurementId', 'propertyId'], posthog: ['projectKey', 'region', 'projectId'] }[provider]
-    try { return parseAnalytics({ provider, ...Object.fromEntries(keys.map(k => [k, k === 'region' ? field(k) || 'us' : field(k).trim()]).filter(([, v]) => v)) }) } catch { return }
+    const read = (names: string[]) => Object.fromEntries(names.map(k => [k, k === 'region' ? field(k) || 'us' : field(k).trim()]).filter(([, v]) => v))
+    try { return parseAnalytics({ provider, ...read(keys), ...(both ? { posthog: read(['projectKey', 'region', 'projectId']) } : {}) }) } catch { return }
   }
   const countingValid = channel === 'android' || !provider || !!countingDraft()
   const valid = (channel !== 'cloudflare' ? channel !== 'android' || validAppId(appId) : siteName.test(site)) && countingValid
@@ -154,7 +158,9 @@ export function Publish({ product, workspaces, agents, recheck, initial, close, 
                 <label>{t('Property ID (optional, numbers only)')}<input name="propertyId" inputMode="numeric" value={field('propertyId')} onChange={e => setCounting({ ...counting, propertyId: e.target.value.trim() })}/></label>
                 <small>{t('Tag Manager loads Google Analytics itself, so Planaria does not add a second Google Analytics tag. With the measurement ID it also checks that one visit is counted once.')}</small>
               </>}
-              {provider === 'posthog' && <>
+              {(provider === 'ga4' || provider === 'gtm') && <label className="publish-check"><input name="both" type="checkbox" checked={both} onChange={e => setCounting({ ...counting, both: e.target.checked ? 'yes' : 'no' })}/>
+                {t('Also count with PostHog, with the same consent bar')}</label>}
+              {(provider === 'posthog' || both) && <>
                 <label>{t('Region')}<select name="region" value={field('region') || 'us'} onChange={e => setCounting({ ...counting, region: e.target.value })}>
                   <option value="us">US</option><option value="eu">EU</option></select></label>
                 <label>{t('Project API key')}<input name="projectKey" placeholder="phc_…" spellCheck={false} value={field('projectKey')} aria-invalid={!countingValid}
@@ -167,7 +173,7 @@ export function Publish({ product, workspaces, agents, recheck, initial, close, 
                   {view.posthogKey && <button type="button" onClick={() => act(() => api.posthogKey(null))}>{t('Remove key')}</button>}
                 </span>
               </>}
-              {provider && !countingValid && <small role="status" className="publish-hint">{t(({
+              {provider && !countingValid && <small role="status" className="publish-hint">{t(both ? 'Fill in the ID above and the PostHog project API key to go on. The key starts with phc_. A property or project ID has only digits.' : ({
                 ga4: 'Fill in the measurement ID to go on. It starts with G-, such as G-ABC123DEF4. A property ID has only digits.',
                 gtm: 'Fill in the container ID to go on. It starts with GTM-, such as GTM-ABC1234.',
                 posthog: 'Fill in the project API key to go on. It starts with phc_. A project ID has only digits.', none: ''

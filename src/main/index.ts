@@ -18,7 +18,7 @@ import { gcloudCommand, profileProgram } from './integrations/tool-folders'
 import type { InfrastructureCenter } from './integrations/infrastructure'
 import { GuideCenter } from './guided/center'
 import { openAccountPage } from './browser/account-page'
-import { accountSite } from './domain/account-browser'
+import { accountSite, linkChromeFirst } from './domain/account-browser'
 import { ChromeWindow, setupLane } from './browser/chrome-window'
 import { GitHubSetup, GoogleSetup, guideProduct } from './guided/tools'
 import { infrastructureMessages } from './domain/locales/infrastructure'
@@ -36,7 +36,9 @@ import { verifyChromeProfile } from './browser/profiles'
 import type { ReleaseScope, ReleaseRequest } from './domain/release'
 import { SkillCatalog } from './integrations/skills'
 import { ResourceCenter } from './integrations/resources'
-import { openExternalTerminal, saveSetup, toolInfo } from './terminals/setup'
+import { bridgeLauncher, openExternalTerminal, saveSetup, toolInfo, writeBridgeLauncher } from './terminals/setup'
+import { AgentBridge, socketPath } from './bridge/center'
+import { toolsMessages } from './domain/locales/tools'
 import { agentPage } from './domain/agent-install'
 import { unfinished } from './domain/leaving'
 import { onboardingMessages } from './domain/locales/onboarding'
@@ -67,13 +69,15 @@ import { directionsMessages } from './domain/locales/directions'
 import { PlanariaService } from './service'
 import { PublishGuide, type PublishTarget } from './publish/guide'
 import { renderPicture, systemFetch, systemVault, toolEnvironment, visitSite } from './publish/desktop'
-import { ga4Watch, posthogWatch } from './publish/arrival'
+import { everyWatch, ga4Watch, posthogWatch } from './publish/arrival'
+import { DashboardCenter } from './integrations/dashboard'
+import { allowAnalyticsChanges } from './integrations/infrastructure-tools'
 import { keyAccess, packKey, playScope, serviceKey, unpackKey } from './publish/play'
 import { DomainDesk } from './publish/domain-desk'
 import { transport } from './publish/registrar'
 import { ownDomainMessages } from './domain/locales/own-domain'
 import { ga4RealtimeCount, serviceAccountToken } from './integrations/ga4'
-import { testEvent } from './domain/analytics'
+import { posthogOf, testEvent } from './domain/analytics'
 import { publishMessages } from './domain/locales/publish'
 import { ProfileRegistry } from './settings/profiles'
 import { profileMarkers } from './domain/profile-markers'
@@ -131,6 +135,8 @@ interface Desktop {
   contents?: WebContents
   release?: ReleaseCenter
   resources?: ResourceCenter
+  dashboard?: DashboardCenter
+  bridge?: AgentBridge
   accounts?: AccountCenter
   infrastructure?: InfrastructureCenter
   cloud?: CloudSetup
@@ -241,6 +247,7 @@ function createDesktop(profile?: SessionProfile): Desktop {
       linksChanged()
       desktop.cloud?.sessionsChanged()
       desktop.guided?.sessionsChanged()
+      desktop.bridge?.sessionsChanged()
     }
   }, undefined, runtime)
   const service = new PlanariaService(
@@ -358,15 +365,16 @@ function createDesktop(profile?: SessionProfile): Desktop {
     // Read-only looks into the owner's own service: GA4 through the product's bound property and sign-in, PostHog
     // through a personal key in the keychain. Without them the owner looks at the live view instead.
     arrival: async (target, choice) => {
-      if (choice.provider === 'posthog') {
-        const key = desktop.secrets?.get(posthogKeyName)
-        return key ? posthogWatch(systemFetch((input, init) => net.fetch(input as string, init)), choice, key) : undefined
-      }
-      if (choice.provider === 'none' || !runtime) return undefined
+      const project = posthogOf(choice), key = project && desktop.secrets?.get(posthogKeyName)
+      const posthog = project && key ? posthogWatch(systemFetch((input, init) => net.fetch(input as string, init)), project, key) : undefined
+      if (choice.provider === 'posthog') return posthog
+      // With two services, Planaria says a visit arrived only when it can read both.
+      if (choice.provider === 'none' || !runtime || (project && !posthog)) return undefined
       const bound = desktop.resources?.reportView(target.product).binding
       const propertyId = choice.propertyId ?? bound?.propertyId
       if (!bound || !propertyId) return undefined
-      return ga4Watch(() => ga4RealtimeCount(runtime.env, { ...bound, propertyId }, testEvent))
+      const google = await ga4Watch(() => ga4RealtimeCount(runtime.env, { ...bound, propertyId }, testEvent))
+      return posthog ? everyWatch([google, posthog]) : google
     },
     approve: (title, detail) => approve(title, detail, t('Continue')),
     open: url => openAccountPage(profile, url, openProfileLink),
@@ -535,6 +543,20 @@ function createDesktop(profile?: SessionProfile): Desktop {
     review: (target, agent, prompt, server) => terminals.start(target.workspace ?? 'profile',
       target.cwd, agent, prompt, 100, 30, { resourceServer: server }).id
   })
+  desktop.dashboard = new DashboardCenter(runtime, {
+    language,
+    product: id => service.listProducts().find(p => p.id === id),
+    binding: product => desktop.resources!.reportView(product).binding,
+    suggested: product => { const project = desktop.resources!.targets(product).posthog; return project ? { project } : undefined },
+    key: () => desktop.secrets?.get(posthogKeyName),
+    fetch: systemFetch((input, init) => net.fetch(input as string, init)),
+    approve, changed,
+    allowChanges: () => {
+      if (!profile.directory) throw new Error(linkChromeFirst)
+      return allowAnalyticsChanges({ env: runtime.env }, url => openAccountPage(profile, url, openProfileLink))
+    },
+    open: url => openAccountPage(profile, url, openProfileLink)
+  })
   desktop.release = new ReleaseCenter(runtime, {
     language,
     targets: product => desktop.resources!.targets(product),
@@ -593,6 +615,26 @@ function createDesktop(profile?: SessionProfile): Desktop {
     start: (agent, prompt, options) => terminals.start('profile', guideFolder, agent, prompt, 100, 30, options).id,
     session: id => terminals.list().find(s => s.id === id), stop: id => terminals.kill(id)
   })
+  // Other coding tools on this computer reach this profile here, once the owner has switched it on in Profile setup.
+  const launcher = bridgeLauncher(runtime)
+  if (launcher) {
+    const bridge = desktop.bridge = new AgentBridge(socketPath(join(app.getPath('userData'), 'run'), root), {
+      profile: profile.name, products: () => service.listProducts(), workspaces: id => service.listWorkspaces(id),
+      sessions: () => terminals.list(), agents: () => service.detectAgents(),
+      services: () => desktop.accounts!.view().connections, start: (product, options) => service.startHandedTask(product, options),
+      read: async (product, source, from) => {
+        if (desktop.accounts?.loginActive || desktop.infrastructure?.busy || desktop.guided?.busy) throw new Error('Wait for the current sign-in, verification or release operation.')
+        attention()
+        return desktop.dashboard!.read(product, source, from)
+      },
+      ready: () => !!desktop.contents && !desktop.contents.isDestroyed(),
+      approve: (title, detail) => { attention(); return approve(title, detail) },
+      text: (key, params) => translate(language(), toolsMessages, key, params)
+    })
+    const attention = () => { if (!desktop.window?.isFocused()) app.dock?.bounce('informational') }
+    writeBridgeLauncher(launcher, join(__dirname, 'planaria-mcp.js'), bridge.path)
+    if (runtime.prefs.bridge) void bridge.start().catch(() => { /* a caller is told that Planaria does not answer */ })
+  }
   return desktop
 }
 
@@ -793,6 +835,11 @@ app.whenReady().then(() => {
     if (!center) throw new Error('Open a named profile to bind resources.')
     return center
   }
+  function dashboard(e: Electron.IpcMainInvokeEvent) {
+    const center = owner(e).dashboard
+    if (!center) throw new Error('Open a named profile to bind resources.')
+    return center
+  }
   function directions(e: Electron.IpcMainInvokeEvent) {
     const book = owner(e).directions
     if (!book) throw new Error('Open Planaria again to use directions.')
@@ -913,6 +960,14 @@ app.whenReady().then(() => {
     requireStableLogin(e)
     return resources(e).runReport(product, config, expected)
   })
+  ipcMain.handle('dashboard:view', (e, product) => dashboard(e).view(product))
+  ipcMain.handle('dashboard:save', (e, product, settings) => dashboard(e).save(product, settings))
+  ipcMain.handle('dashboard:read', (e, product, source) => { requireStableLogin(e); return dashboard(e).read(product, source) })
+  ipcMain.handle('dashboard:setup', (e, product) => { requireStableLogin(e); return dashboard(e).setup(product) })
+  ipcMain.handle('dashboard:apply', (e, product, changes) => { requireStableLogin(e); return dashboard(e).apply(product, changes) })
+  ipcMain.handle('dashboard:allowChanges', (e, product) => { requireStableLogin(e); return dashboard(e).allowChanges(product) })
+  ipcMain.handle('dashboard:build', (e, product) => dashboard(e).build(product))
+  ipcMain.handle('dashboard:open', (e, product, page, region) => dashboard(e).open(product, page, region))
   ipcMain.handle('release:view', (e, scope: ReleaseScope) => {
     const { release, target } = releaseTarget(e, scope)
     return release.view(target)
@@ -953,9 +1008,13 @@ app.whenReady().then(() => {
   })
   ipcMain.handle('setup:get', e => toolInfo(scoped(e).runtime))
   ipcMain.handle('setup:agent', (e, agent, text) => scoped(e).service.startSession('profile', agent, text))
-  ipcMain.handle('setup:save', (e, value) => {
-    const result = saveSetup(scoped(e).runtime, value)
-    owner(e).workbench?.accountsChanged()
+  ipcMain.handle('setup:save', async (e, value) => {
+    const { bridge, workbench } = owner(e), { runtime } = scoped(e)
+    // Saved only once the connection stands, so the switch never shows something that does not work.
+    if (value?.bridge === true) await bridge?.start()
+    const result = saveSetup(runtime, value)
+    if (!result.prefs.bridge) bridge?.stop()
+    workbench?.accountsChanged()
     return result
   })
   ipcMain.handle('setup:external', async (e, id: string) => {
@@ -1364,6 +1423,7 @@ app.on('before-quit', event => {
     desktop.enrollment?.close()
     desktop.workbench?.close()
     desktop.guided?.close()
+    desktop.bridge?.stop()
     desktop.terminals.killAll()
     void desktop.guards?.stopAll()
   }

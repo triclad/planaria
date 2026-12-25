@@ -8,6 +8,7 @@ import type { Parameters } from '../../main/domain/language'
 import { toolsMessages } from '../../main/domain/locales/tools'
 import { useText } from './i18n'
 import { Icon } from './Icon'
+import { BridgeSetup } from './BridgeSetup'
 
 const pages = { terminal: 'Terminal', industry: 'Industry', local: 'Local skills', cloud: 'Cloud skills', mcp: 'MCP servers' }
 type Page = keyof typeof pages
@@ -100,6 +101,8 @@ export function Setup({name,tools,agents,update,close,prompt,initial = 'terminal
             })}>{t('Start setup')}<Icon name="arrow"/></button>
           </div>
         </> : page === 'mcp' ? <>
+          {tools.bridge && <><BridgeSetup name={name} launcher={tools.bridge} on={!!prefs.bridge} busy={busy} change={bridge => void run(() => save({...prefs,bridge}))}/><hr/>
+            <h2>{t('Servers this profile uses')}</h2></>}
           <p>{t('Connect trusted HTTPS servers to new Claude Code and Codex sessions. Browser tasks use a separate tool list. Authenticate in your CLI.')}</p>
           {prefs.servers.map((s,i)=><div key={s.name} className="bundle"><span className="label"><b>{s.name}</b><small title={s.url}>{s.url}</small></span>
             <button disabled={busy} onClick={()=>run(()=>save({...prefs,servers:prefs.servers.filter((_,n)=>i!==n)}))}>{t('Disconnect')}</button></div>)}

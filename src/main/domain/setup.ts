@@ -7,16 +7,32 @@ export interface Preferences {
   terminal: TerminalName
   plugins: boolean
   servers: { name: string; url: string }[]
+  /** Other coding tools on this computer may call Planaria. Off until the owner turns it on. */
+  bridge?: boolean
 }
 export interface ToolInfo {
   prefs: Preferences
   shells: ShellName[]
   terminals: TerminalName[]
   plugins: string[]
+  /** The program other tools start to reach this profile. Missing where Planaria cannot offer it. */
+  bridge?: string
 }
 export interface SkillEntry {
   id: string
   name: string
   source: string
   installed?: boolean
+}
+
+const quoted = (path: string) => /^[\w./-]+$/.test(path) ? path : "'" + path.replace(/'/g, "'\\''") + "'"
+/** One line per tool, to run once in the owner's own terminal. Each adds the server for every project of that tool. */
+export function bridgeCommands(launcher: string) {
+  const path = quoted(launcher)
+  return [
+    { tool: 'Claude Code', command: 'claude mcp add --scope user planaria -- ' + path },
+    { tool: 'Codex', command: 'codex mcp add planaria -- ' + path },
+    { tool: 'Gemini CLI', command: 'gemini mcp add --scope user planaria ' + path },
+    { tool: 'OpenCode', command: 'opencode mcp add planaria --global -- ' + path }
+  ]
 }

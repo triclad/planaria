@@ -25,7 +25,7 @@ export const releaseMessages: Messages = {
   'Close release': ['关闭发布窗口', '關閉發布視窗'],
   'Readiness': ['发布检查', '發布檢查'],
   'Resources': ['资源', '資源'],
-  'GA4 reports': ['GA4 报告', 'GA4 報表'],
+  'Analytics': ['数据分析', '資料分析'],
   'Cloud setup': ['云服务配置', '雲端服務設定'],
   'Organization': ['组织', '組織'],
   'Development': ['开发', '開發'],

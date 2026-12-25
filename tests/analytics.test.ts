@@ -8,7 +8,7 @@ import {
 } from '../src/main/domain/analytics'
 import { StepStop } from '../src/main/domain/publish'
 import { tagSite } from '../src/main/publish/analytics'
-import { posthogWatch, ga4Watch } from '../src/main/publish/arrival'
+import { everyWatch, posthogWatch, ga4Watch } from '../src/main/publish/arrival'
 import { hash } from '../src/main/publish/site-build'
 
 const ga4: AnalyticsChoice = { provider: 'ga4', measurementId: 'G-KITE1234' }
@@ -124,6 +124,52 @@ describe('visit counting · the loader', () => {
     ;(visitor.context.document as unknown as { documentElement: { lang: string } }).documentElement = { lang: 'zh-TW' }
     visitor.run(loaderScript(ga4))
     expect((visitor.elements.get('planaria-consent') as { children: { textContent: string }[] }).children[0].textContent).toContain('統計造訪量')
+  })
+})
+
+describe('visit counting · Google and PostHog together', () => {
+  const { provider: _, ...project } = posthog as Extract<AnalyticsChoice, { provider: 'posthog' }>
+  const both = { ...gtm, posthog: project } as Exclude<AnalyticsChoice, { provider: 'none' }>
+
+  it('takes PostHog beside a Google service and nothing else beside it', () => {
+    expect(parseAnalytics(both)).toEqual(both)
+    expect(parseAnalytics({ ...ga4, posthog: project })).toEqual({ ...ga4, posthog: project })
+    for (const bad of [{ ...both, posthog: { ...project, projectKey: 'phx_' + 'a'.repeat(40) } }, { ...both, posthog: null }, { ...both, posthog: ga4 },
+      { ...both, posthog: { ...project, posthog: project } }, { ...posthog, posthog: project }]) expect(() => parseAnalytics(bad)).toThrow()
+  })
+
+  it('asks once and loads both only after Accept', () => {
+    const visitor = page('en')
+    visitor.run(loaderScript(both))
+    expect(visitor.scripts).toEqual([])
+    const api = (visitor.window as unknown as { planariaAnalytics: { accept(): void; test(n: string): boolean } }).planariaAnalytics
+    api.accept()
+    expect(visitor.scripts).toEqual([analyticsHosts(gtm)!.script, analyticsHosts(posthog)!.script])
+    expect(api.test('abc')).toBe(true)
+    expect((visitor.window as unknown as { dataLayer: unknown[] }).dataLayer).toContainEqual({ event: testEvent, planaria_nonce: 'abc' })
+    expect(JSON.stringify(visitor.window.posthog)).toContain(testEvent)
+  })
+
+  it('stops when the site already loads either of them', () => {
+    expect(planTag(both, findTags(''))).toEqual({ add: true })
+    expect(planTag(both, findTags("posthog.init('phc_x', {})"))).toEqual({ double: 'PostHog' })
+    expect(planTag(both, { ga4: [], gtm: ['GTM-KITE12'], posthog: false })).toEqual({ double: 'GTM-KITE12' })
+    expect(planTag(both, { ga4: ['G-KITE1234'], gtm: [], posthog: false })).toEqual({ double: 'G-KITE1234' })
+  })
+
+  it('passes a visit only when both services got it', async () => {
+    const hit = (en: string) => ({ url: 'https://region1.google-analytics.com/g/collect?v=2&tid=G-KITE1234&en=' + en })
+    const google = [{ url: analyticsHosts(gtm)!.script }, hit('page_view'), hit(testEvent)]
+    const other = [{ url: analyticsHosts(posthog)!.script }, { url: 'https://eu.i.posthog.com/e/', body: JSON.stringify({ event: testEvent }) }]
+    const visit = (after: Visit['after']): Visit => ({ banner: true, before: [], after, tested: true })
+    expect(judgeVisit(both, visit([...google, ...other]), true)).toMatchObject({ ok: true, sent: true, pageViews: 1 })
+    expect(judgeVisit(both, visit(google), true)).toEqual({ ok: false, problem: 'no-tag' })
+    expect(judgeVisit(both, visit([...google, other[0]]), true)).toEqual({ ok: false, problem: 'not-sent' })
+    expect(judgeVisit(both, visit(other), true)).toEqual({ ok: false, problem: 'no-tag' })
+    let round = 0
+    const watch = everyWatch([{ check: async () => ++round === 1 }, { check: async () => round > 1 || (round++, false) }])
+    expect(await watch.check('n')).toBe(false)
+    expect(await watch.check('n')).toBe(true)
   })
 })
 

@@ -39,7 +39,16 @@ export function references(body: string, type: string): { hard: string[]; soft: 
     all(/["'`](\.{0,2}\/[\w./-]+\.[a-z0-9]{2,11})["'`]/gi, soft)
   }
   if (type.includes('manifest') || type.includes('json')) all(/"(?:src|start_url)"\s*:\s*"([^"]+)"/g, hard)
-  return { hard, soft }
+  // A template in a script (${name}.webp) and a part of a picture written into the page (%23n) name no file.
+  const real = (reference: string) => !/^%23|\$\{/.test(reference)
+  return { hard: hard.filter(real), soft: soft.filter(real) }
+}
+
+/** An address on this computer that the page would load, link to or call. A tutorial may name one in its text. */
+export function pointsHome(body: string, type: string): boolean {
+  const used = type.startsWith('text/html')
+    ? [...body.matchAll(/<(script|style)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi)].map(m => m[2]).concat(body.match(/<[a-z][^>]*>/gi) ?? []).join('\n') : body
+  return /\bhttps?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])/i.test(used)
 }
 
 /** Collect every page and file reachable from the home page of `origin` into `out`. */
@@ -64,7 +73,7 @@ export async function collect(origin: string, out: string): Promise<SiteBuild> {
     if (files.length >= maxFiles) throw new StepStop('size', { file })
     if (textual.test(type)) {
       const text = body.toString('utf8')
-      if (/\bhttps?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])/i.test(text)) throw new StepStop('local', { file })
+      if (pointsHome(text, type)) throw new StepStop('local', { file })
       if (leaks(text)) throw new StepStop('secret', { file })
       if (path === '/') title = /<title[^>]*>([^<]*)<\/title>/i.exec(text)?.[1].trim() ?? ''
       const found = references(text, type)

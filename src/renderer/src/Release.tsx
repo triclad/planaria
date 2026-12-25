@@ -11,15 +11,15 @@ import { releaseMessages } from '../../main/domain/locales/release'
 import { useLanguage, useText } from './i18n'
 import { Icon } from './Icon'
 import { CloudSetup } from './CloudSetup'
-import { Ga4Reports } from './Ga4Reports'
+import { Dashboards } from './Dashboards'
 import { Resources } from './Resources'
 import { ReleaseNeeds } from './ReleaseNeeds'
 
-const tabs = ['Readiness', 'Resources', 'GA4 reports', 'Cloud setup', 'Organization', 'Development', 'Infrastructure', 'Repository', 'Delivery', 'Activity'] as const
+const tabs = ['Readiness', 'Resources', 'Analytics', 'Cloud setup', 'Organization', 'Development', 'Infrastructure', 'Repository', 'Delivery', 'Activity'] as const
 const api = window.planaria.release
 const clean = (e: unknown) => String(e).replace(/^.*Error: /,'')
 interface Props {
-  initial: 'Readiness' | 'Resources' | 'GA4 reports'
+  initial: 'Readiness' | 'Resources' | 'Analytics'
   product: Product
   profile: SessionProfile
   workspaces: Workspace[]
@@ -37,7 +37,7 @@ export function Release({ product, profile, workspaces, agents, close, activate,
   const dialog = useRef<HTMLDialogElement>(null)
   const [page, setPage] = useState<typeof tabs[number]>(initial)
   const [editGa4, setEditGa4] = useState(false)
-  const productPage = page === 'GA4 reports' || page === 'Resources'
+  const productPage = page === 'Analytics' || page === 'Resources'
   const [workspace, setWorkspace] = useState(() => workspaces.find(w => w.starter)?.id ?? '')
   const [view, setView] = useState<ReleaseView>()
   const [error, setError] = useState('')
@@ -91,7 +91,7 @@ export function Release({ product, profile, workspaces, agents, close, activate,
       <article key={page}>
         <div className="actions">
           <h1>{t(page)}</h1>
-          {page !== 'GA4 reports' && <select aria-label={t('Release checkout')} value={workspace} disabled={waiting} onChange={e => {
+          {page !== 'Analytics' && <select aria-label={t('Release checkout')} value={workspace} disabled={waiting} onChange={e => {
             setView(undefined); setError(''); setWorkspace(e.target.value)
           }}>
             <option value="">{t('Original checkout')}</option>
@@ -106,7 +106,7 @@ export function Release({ product, profile, workspaces, agents, close, activate,
         </>}
         {page === 'Resources' && <Resources key={String(editGa4)} scope={scope} profile={profile} manifest={m} agents={agents}
           activate={activate} initial={editGa4 ? 'ga4' : undefined} navigate={setPage} onAccounts={onAccounts} />}
-        {page === 'GA4 reports' && <Ga4Reports product={product.id} resources={() => {
+        {page === 'Analytics' && <Dashboards product={product.id} resources={() => {
           setEditGa4(true); setPage('Resources')
         }} />}
         {page === 'Cloud setup' && <CloudSetup expectedLogin={expectedLogin} key={workspace} scope={scope} profile={profile} agents={agents}

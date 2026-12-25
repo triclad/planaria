@@ -250,6 +250,8 @@ export const publishMessages: Messages = {
   'Container ID': ['容器 ID', '容器 ID'],
   'Measurement ID of the Google Analytics tag in the container (optional)': ['容器里 Google Analytics 代码的衡量 ID（可选）', '容器裡 Google Analytics 程式碼的評估 ID（選填）'],
   'Tag Manager loads Google Analytics itself, so Planaria does not add a second Google Analytics tag. With the measurement ID it also checks that one visit is counted once.': ['Tag Manager 会自己加载 Google Analytics，所以 Planaria 不会再加一个。填了衡量 ID，Planaria 还会检查一次访问只被统计一次。', 'Tag Manager 會自己載入 Google Analytics，所以 Planaria 不會再加一個。填了評估 ID，Planaria 還會檢查一次造訪只被統計一次。'],
+  'Also count with PostHog, with the same consent bar': ['同时用 PostHog 统计，共用一个同意条', '同時用 PostHog 統計，共用一個同意列'],
+  'Fill in the ID above and the PostHog project API key to go on. The key starts with phc_. A property or project ID has only digits.': ['填好上面的 ID 和 PostHog 项目 API 密钥才能继续。密钥以 phc_ 开头，媒体资源 ID 和项目 ID 只有数字。', '填好上面的 ID 和 PostHog 專案 API 金鑰才能繼續。金鑰以 phc_ 開頭，資源 ID 和專案 ID 只有數字。'],
   'Region': ['地区', '地區'],
   'Project API key': ['项目 API 密钥', '專案 API 金鑰'],
   'Project ID (optional, numbers only)': ['项目 ID（可选，只填数字）', '專案 ID（選填，只填數字）'],

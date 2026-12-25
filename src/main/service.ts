@@ -218,6 +218,14 @@ export class PlanariaService {
     return { workspace, session: this.startSession(workspace.id, agent, prompt) }
   }
 
+  /** A task that another coding tool handed over. The owner has approved it. */
+  async startHandedTask(productId: string, { worktree, name, agent, prompt, env }: { worktree?: string; name: string; agent: AgentKind; prompt: string; env: Record<string, string> }): Promise<{ workspace: Workspace; session: SessionInfo }> {
+    if (!AGENT_KINDS.includes(agent)) throw new Error('Unknown agent')
+    const workspace = worktree ? this.listWorkspaces(productId).find(w => w.id === worktree) : await this.createWorkspace(productId, name)
+    if (!workspace) throw new Error('Workspace is not available in this profile')
+    return { workspace, session: this.terminals.start(workspace.id, workspace.path, agent, prompt, undefined, undefined, { env }) }
+  }
+
   async requestTab(productId: string, url: string, live = false): Promise<TabRequest> {
     const lane = this.browserLane(productId)
     const profile = this.terminals.runtime?.profile

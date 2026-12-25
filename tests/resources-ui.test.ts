@@ -72,7 +72,7 @@ describe('Resource bindings UI', () => {
     expect(html).not.toContain('value="123456789"')
     expect(html).not.toContain(manifest.analyticsAccount)
     expect(html).toContain('disabled="">Save binding')
-    expect(html).toContain('GA4 reports')
+    expect(html).toContain('Analytics')
     for (const text of ['gcloud auth login', 'replaces Application Default Credentials', 'desktop OAuth client',
       'openid', 'userinfo.email', 'cloud-platform', 'analytics.readonly']) expect(html).toContain(text)
   })

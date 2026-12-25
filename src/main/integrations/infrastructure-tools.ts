@@ -140,6 +140,29 @@ function googleTrouble(error: unknown, analytics: boolean): Trouble {
 }
 const analyticsScopes = ['openid', 'https://www.googleapis.com/auth/userinfo.email', 'https://www.googleapis.com/auth/cloud-platform', 'https://www.googleapis.com/auth/analytics.readonly']
 
+/**
+ * Let this profile change Analytics settings. Google decides on its own page whether it grants that to gcloud. gcloud
+ * replaces the saved sign-in only after the page was accepted.
+ */
+export async function allowAnalyticsChanges(options: ToolOptions, open: (page: string) => Promise<void>) {
+  const file = join(options.env.CLOUDSDK_CONFIG ?? '', 'application_default_credentials.json')
+  if (existsSync(file) && /"impersonated_service_account"/.test(boundedFile(file)))
+    throw new ReleaseError('This profile’s Google application sign-in belongs to a cloud setup. Bind a service account that is an Editor of the property instead.')
+  const stop = new AbortController()
+  let failed: unknown
+  try {
+    await gcloudTool(options).signIn(['auth', 'application-default', 'login', '--disable-quota-project',
+      '--scopes=' + [...analyticsScopes, 'https://www.googleapis.com/auth/analytics.edit'].join(',')], {
+      elsewhere: false, signal: stop.signal, answer: new Promise(() => {}),
+      show: ({ page }) => { void open(page).catch(error => { failed = error; stop.abort() }) }
+    })
+  } catch (error) {
+    if (failed) throw failed
+    if (!(error instanceof Unreadable)) throw error
+    throw new ReleaseError(error.trouble === 'tool' ? 'Install the Google Cloud CLI first.' : 'Google did not grant the change permission. The earlier sign-in may still work. Read the dashboard to check.')
+  }
+}
+
 export function gcloudTool({ env, run = runCommand }: ToolOptions) {
   const windows = process.platform === 'win32'
   // gcloud opens a browser itself. Give it one that does nothing and open its page in this profile's own Chrome.

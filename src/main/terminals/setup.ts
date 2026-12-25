@@ -28,7 +28,7 @@ function pluginPath(name: string) {
 export function checkedPreferences(value: Preferences): Preferences {
   if (!shells.includes(value?.shell) || !findProgram(value.shell) || !terminals.includes(value.terminal) ||
       (value.terminal !== 'Built-in' && !existsSync(apps[value.terminal])) ||
-      typeof value.plugins !== 'boolean' || !Array.isArray(value.servers) || value.servers.length > 16) {
+      typeof value.plugins !== 'boolean' || (value.bridge !== undefined && typeof value.bridge !== 'boolean') || !Array.isArray(value.servers) || value.servers.length > 16) {
     throw new Error('Choose an available terminal and shell')
   }
   const names = new Set<string>()
@@ -42,7 +42,7 @@ export function checkedPreferences(value: Preferences): Preferences {
     names.add(name)
     return { name, url: target.href }
   })
-  return { terminal: value.terminal, shell: value.shell, plugins: value.plugins, servers }
+  return { terminal: value.terminal, shell: value.shell, plugins: value.plugins, servers, ...(value.bridge ? { bridge: true } : {}) }
 }
 
 export function loadPreferences(root: string): Preferences {
@@ -53,11 +53,23 @@ export function loadPreferences(root: string): Preferences {
   }
 }
 
+/** Started by other tools, so it is a plain program with an absolute path. Windows has no such launcher yet. */
+export const bridgeLauncher = (runtime: Pick<ProfileRuntime, 'root'>) => windows ? undefined : join(runtime.root, 'bin', 'planaria-mcp')
+/** What a session started by Planaria itself gets. */
+export const sessionBridge = (runtime: ProfileRuntime) => runtime.prefs.bridge ? bridgeLauncher(runtime) : undefined
+
+export function writeBridgeLauncher(path: string, script: string, socket: string) {
+  // A clean environment: only the task code of the calling session goes along.
+  writeFileSync(path, '#!/bin/sh\nexec /usr/bin/env -i ELECTRON_RUN_AS_NODE=1 PLANARIA_TASK_CODE="$PLANARIA_TASK_CODE" ' +
+    [process.execPath, script, socket].map(shellQuote).join(' ') + '\n', { mode: 0o700 })
+}
+
 export function toolInfo(runtime: ProfileRuntime): ToolInfo {
   return {
     prefs: runtime.prefs, shells: shells.filter(s => findProgram(s)),
     terminals: terminals.filter(t => t === 'Built-in' || existsSync(apps[t])),
-    plugins: [...integrations.filter(findProgram), ...zshPlugins.filter(pluginPath)]
+    plugins: [...integrations.filter(findProgram), ...zshPlugins.filter(pluginPath)],
+    ...(windows ? {} : { bridge: bridgeLauncher(runtime) })
   }
 }
 
@@ -78,7 +90,7 @@ export function configureShell(runtime: ProfileRuntime) {
   if (windows) return
   // Interactive shells can launch a routed agent without overriding the vendor's login or management CLI.
   for (const agent of ['claude','codex'] as const) {
-    const flags = profileFlags(agent, runtime.browserLauncher, runtime.prefs.servers)
+    const flags = profileFlags(agent, runtime.browserLauncher, runtime.prefs.servers, sessionBridge(runtime))
     const command = [agent, ...flags].map(shellQuote).join(' ')
     writeFileSync(join(runtime.root,'bin','planaria-' + agent), '#!/bin/sh\nexec ' + command + ' "$@"\n', {mode:0o700})
   }

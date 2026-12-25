@@ -1,6 +1,6 @@
 # 产品资源绑定与 GA4 报表
 
-在命名 Profile 中选中产品，侧栏直接打开 **Resources** 或 **GA4 reports**。还没有发布清单也可以使用。每个 Profile 独立保存设置。同一产品的不同工作树共享这些设置。每个服务当前支持一个目标，每个产品记住一组报表设置。
+在命名 Profile 中选中产品，侧栏直接打开 **Resources** 或 **Analytics**。还没有发布清单也可以使用。每个 Profile 独立保存设置。同一产品的不同工作树共享这些设置。每个服务当前支持一个目标，每个产品记住一组报表设置。
 
 ## 从目标资源开始
 
@@ -45,9 +45,31 @@ gcloud auth application-default login \
 
 本机 Google Cloud SDK 586.0.0 在首次登录时还要求 cloud-platform 范围。报表运行时仅请求 OpenID、邮箱和 Analytics 只读[范围](https://docs.cloud.google.com/sdk/gcloud/reference/auth/application-default/print-access-token)。凭据由 gcloud 在该 Profile 独立的配置目录中管理。把客户端文件放在仓库之外，不要发给 Agent 或粘贴到产品设置。
 
+## 数据看板
+
+在产品下打开 **Analytics**，选 **Google Analytics 4** 或 **PostHog**。两边共用六张卡片：每天的访客、来源、页面、事件、设备、国家或地区。可以勾选、排序，并选最近 7、28 或 90 个完整自然日。卡片和时间范围按产品保存在本机，读到的数字只留在窗口里，关闭后消失。
+
+| | 读取 | 修改 |
+| --- | --- | --- |
+| GA4 | 总数与前一段时间对比，加上所选卡片 | 添加关键事件和自定义维度 |
+| PostHog | 同样的总数与卡片 | 在你的项目里新建一个看板和对应的图 |
+
+每次读取和修改都先列出账号、目标和全部内容，批准后才发送。批准期间账号或项目变了就停止。Planaria 不修改也不删除已有的条目。
+
+**GA4 的看板放在 Planaria 里。** Google 没有提供创建其网页报告、探索或信息中心的接口（2026-12-25 核对 Admin 和 Data API 的 v1alpha、v1beta 方法列表）。能通过接口配置的是关键事件和自定义维度。自定义维度以后只能归档，不能删除。两者都只对今后的数据生效。
+
+修改 GA4 需要媒体资源的编辑者权限和 `analytics.edit` 授权。绑定了服务账号时，给该账号编辑者权限即可。使用个人授权时，先点 **Allow changes first**，Google 授权页会在绑定的 Chrome 中打开，并替换此档案的 ADC。Google 可能拒绝 gcloud 默认客户端申请这个范围，届时请改用服务账号，或用自己的桌面 OAuth 客户端登录。
+
+**PostHog** 需要区域、数字项目 ID 和个人 API 密钥。只看数据时密钥只需 `query:read`。要建看板再加 `dashboard:read`、`dashboard:write` 和 `insight:write`。密钥加密保存，供同一档案的产品共用，也用于发布后的到达检查。建看板中断后再点一次会接着做，不会出现第二个看板。
+
+访客数在两边都按人去重，但算法和时区不同，不要期待两边数字相等。
+
 ## 查数和复查
 
-先点 **Save binding**。进入 **GA4 reports** 选择模板和最近 7、28 或 90 个完整自然日。**Save report** 只保存本地设置，未绑定也可保存。**Run report** 使用当前选择，核对弹窗中的 Profile、产品、操作者、可选服务账号、媒体资源、日期和指标，再批准单次查询。每次都核对活动 gcloud 用户与 Google 返回的邮箱。身份或绑定变化时停止。直接调用 [Data API runReport](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runReport)，会消耗 API 配额，数据不经过模型。
+以下是 **Run a single GA4 report** 里的单个报告。
+
+
+先点 **Save binding**。进入 **Analytics** 选择模板和最近 7、28 或 90 个完整自然日。**Save report** 只保存本地设置，未绑定也可保存。**Run report** 使用当前选择，核对弹窗中的 Profile、产品、操作者、可选服务账号、媒体资源、日期和指标，再批准单次查询。每次都核对活动 gcloud 用户与 Google 返回的邮箱。身份或绑定变化时停止。直接调用 [Data API runReport](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runReport)，会消耗 API 配额，数据不经过模型。
 
 | 模板 | 维度 | 指标 |
 | --- | --- | --- |

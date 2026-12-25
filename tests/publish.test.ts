@@ -8,7 +8,7 @@ import { publishMessages } from '../src/main/domain/locales/publish'
 import { translate } from '../src/main/domain/language'
 import { PublishGuide, type PublishHost, type PublishTarget } from '../src/main/publish/guide'
 import { answerIn, devicePrompt, publishProblem } from '../src/main/publish/cloudflare'
-import { references } from '../src/main/publish/site-build'
+import { pointsHome, references } from '../src/main/publish/site-build'
 import { publicFile } from '../src/main/publish/static-server'
 import { leaks, redact } from '../src/main/publish/leaks'
 import { createStarter } from '../src/main/products/bootstrap'
@@ -96,6 +96,13 @@ describe('launch guide · collecting a site', () => {
       .toEqual(expect.arrayContaining(['/about', '/a.png', '/b.png', '/app.js']))
     expect(references('import x from "./x.js"; fetch("/data.json")', 'text/javascript')).toEqual({ hard: ['./x.js'], soft: ['./x.js', '/data.json'] })
     expect(references('body{background:url(/bg.webp)}', 'text/css').hard).toEqual(['/bg.webp'])
+    expect(references('<script>x=`<img src="${id}.webp">`</script><style>b{background:url("data:image/svg+xml,%3Crect filter=\'url(%23n)\'/%3E")}</style>', 'text/html').hard).not.toEqual(expect.arrayContaining([expect.stringMatching(/^%23|\$\{/)]))
+  })
+
+  it('stops for an address on this computer that a page uses, not for one it writes about', () => {
+    expect(pointsHome('<p>Open <code>http://localhost:3000</code></p>', 'text/html')).toBe(false)
+    for (const used of ['<a href="http://localhost:3000">x</a>', '<script>fetch("http://127.0.0.1:8080/a")</script>']) expect(pointsHome(used, 'text/html')).toBe(true)
+    expect(pointsHome('fetch("http://localhost:3000")', 'text/javascript')).toBe(true)
   })
 
   it('never serves hidden files or paths outside the site', () => {

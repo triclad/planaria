@@ -1,0 +1,53 @@
+.boards {
+  --series-1: #338ced; --series-2: #e76624;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; overflow-wrap: anywhere;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] .boards, :root[data-theme="light"] .boards { --series-1: #257de0; --series-2: #f47230; }
+}
+.boards h2 { font-size: 13px; font-weight: 550; }
+.boards button, .boards select, .boards input, .boards summary { font-size: 12px; }
+.boards summary { color: var(--muted); padding: 4px 0; }
+.board-sources, .board-controls, .board-add, .board-suggest { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.board-controls select, .board-add select { width: auto; }
+.board-add input { flex: 1 1 130px; width: auto; }
+.board-place, .board-setup { display: grid; gap: 10px; }
+.board-place[open] > * + * { margin-top: 8px; }
+.board-setup { border-top: 1px solid var(--line); padding-top: 14px; }
+.board-choose ul, .board-plan ul { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; }
+.board-choose li, .board-plan li { display: flex; align-items: center; gap: 6px; font-size: 12px; min-height: 28px; }
+.board-choose label { display: flex; align-items: center; gap: 8px; flex: 1; }
+.board { display: grid; gap: 12px; }
+.board-note { color: var(--wait); }
+.board-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.board-total, .board-cards article, .board-now, .board-plan { background: var(--field); border: 1px solid var(--line); border-radius: 9px; padding: 12px; }
+.board-total { display: grid; gap: 2px; align-content: start; }
+.board-total strong { font-size: 22px; line-height: 1.25; }
+.board-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; }
+.board-cards article { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.board-cards article[data-card="trend"] { grid-column: 1 / -1; }
+.board-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+.board-legend small { margin-left: auto; }
+.board-legend i { display: inline-block; width: 14px; height: 2px; margin-right: 6px; vertical-align: middle; background: var(--series-1); }
+.board-legend i[data-series="2"] { background: var(--series-2); }
+.board-trend { width: 100%; height: 170px; touch-action: none; }
+.board-trend:focus-visible { outline: 2px solid var(--focus); border-radius: 4px; }
+.board-trend polyline { fill: none; stroke: var(--series-1); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.board-trend polyline[data-series="2"] { stroke: var(--series-2); }
+.board-trend line { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.board-trend .cross { stroke: var(--muted); }
+.board-axis { display: flex; justify-content: space-between; }
+.board-scroll { max-height: 240px; overflow: auto; }
+.board-scroll table { width: 100%; font-size: 12px; border-spacing: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.board-scroll th { font-weight: 400; } .board-scroll th:first-child { text-align: left; }
+.board-scroll td, .board-scroll th { padding: 4px 6px; }
+.board-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 12px; }
+.board-bars li { display: grid; grid-template-columns: minmax(0, 1fr) 64px 64px; gap: 3px 8px; align-items: baseline; font-variant-numeric: tabular-nums; }
+.board-bars li > :not(:first-child):not(i) { text-align: right; }
+.board-bars span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-bars i { grid-column: 1 / -1; height: 4px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--series-1); }
+.board-bars li:hover i { filter: brightness(1.15); }
+.board-now { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.board-now > div { display: grid; gap: 2px; align-content: start; }
+.board-plan li button { margin-left: auto; }
+.board-plan { display: grid; gap: 6px; border-color: var(--focus); }

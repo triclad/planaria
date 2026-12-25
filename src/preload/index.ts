@@ -10,6 +10,7 @@ import type { GuideId, GuideView, StepId as GuideStep } from '../main/domain/gui
 import type { Checklist, ConnectOptions, InfrastructureView, Offer, PageId, ServiceId } from '../main/domain/infrastructure'
 import type { Idea, IdeaRef, IdeaDraft, SignalSource, Signal } from '../main/domain/ideas'
 import type { Ga4Binding, Ga4Config, Ga4Report } from '../main/domain/ga4'
+import type { Board, BoardSettings, BoardView, Ga4Change, Ga4Setup, Source } from '../main/domain/dashboard'
 import type { JourneyPlan, JourneySummary, JourneyView } from '../main/domain/journey'
 import type { Direction, DirectionDraft, DirectionRef, DirectionReport } from '../main/domain/directions'
 import type { Binding, ResourceId, ResourcesView } from '../main/domain/resources'
@@ -283,6 +284,16 @@ const api = {
     save: (product: string, config: Ga4Config): Promise<Ga4Config> => ipcRenderer.invoke('ga4:save', product, config),
     run: (product: string, config: Ga4Config, binding: Ga4Binding): Promise<Ga4Report> =>
       ipcRenderer.invoke('ga4:run', product, config, binding)
+  },
+  dashboard: {
+    view: (product: string): Promise<BoardView> => ipcRenderer.invoke('dashboard:view', product),
+    save: (product: string, settings: BoardSettings): Promise<BoardView> => ipcRenderer.invoke('dashboard:save', product, settings),
+    read: (product: string, source: Source): Promise<Board> => ipcRenderer.invoke('dashboard:read', product, source),
+    setup: (product: string): Promise<Ga4Setup> => ipcRenderer.invoke('dashboard:setup', product),
+    apply: (product: string, changes: Ga4Change[]): Promise<Ga4Setup> => ipcRenderer.invoke('dashboard:apply', product, changes),
+    allowChanges: (product: string): Promise<void> => ipcRenderer.invoke('dashboard:allowChanges', product),
+    build: (product: string): Promise<BoardView> => ipcRenderer.invoke('dashboard:build', product),
+    open: (product: string, page: 'dashboard' | 'analytics' | 'key' | 'project', region?: string): Promise<void> => ipcRenderer.invoke('dashboard:open', product, page, region)
   },
   cloud: {
     view: (scope: ReleaseScope): Promise<CloudView> => ipcRenderer.invoke('cloud:view', scope),

@@ -62,6 +62,7 @@ app.whenReady().then(async () => {
   const choices: [string, AnalyticsChoice][] = [
     ['GA4', { provider: 'ga4', measurementId: 'G-PACK1234' }],
     ['GTM', { provider: 'gtm', containerId: 'GTM-PACK12', measurementId: 'G-PACK1234' }],
+    ['GTM + PostHog', { provider: 'gtm', containerId: 'GTM-PACK12', measurementId: 'G-PACK1234', posthog: { projectKey: 'phc_' + 'p'.repeat(40), region: 'eu' } }],
     ['PostHog', { provider: 'posthog', projectKey: 'phc_' + 'p'.repeat(40), region: 'eu' }]
   ]
   let failures = 0
@@ -73,7 +74,7 @@ app.whenReady().then(async () => {
     if (view.stop || view.measured?.state !== 'rehearsed') { failures++; say('  停在：' + JSON.stringify(view.stop)); continue }
     say('  彩排（真跑，离线）：' + view.measured.state)
     // The same window, this time with the stand-ins answering: what the live site would send.
-    const visit = await visitSite(view.url!, { nonce: 'walk' + name.toLowerCase().padEnd(8, '0').slice(0, 8), offline: false, signal: new AbortController().signal })
+    const visit = await visitSite(view.url!, { nonce: 'walk' + name.toLowerCase().replace(/[^a-z0-9]/g, '').padEnd(8, '0').slice(0, 8), offline: false, signal: new AbortController().signal })
     const verdict = judgeVisit(choice as Exclude<AnalyticsChoice, { provider: 'none' }>, visit, true)
     say(`  线上判断（替身服务）：同意条 ${visit.banner}，同意前请求 ${visit.before.length} 个，同意后 ${visit.after.length} 个 → ${JSON.stringify(verdict)}`)
     if (!verdict.ok) failures++

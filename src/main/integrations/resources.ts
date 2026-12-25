@@ -260,7 +260,7 @@ export class ResourceCenter {
     const check = () => {
       const current = this.reportView(product).binding
       requireRelease(this.path(product) === path && current && JSON.stringify(current) === JSON.stringify(binding),
-        'GA4 binding changed. Reopen GA4 reports and review the property.')
+        'GA4 binding changed. Reopen Analytics and review the property.')
       return current
     }
     const template = ga4Templates[config.template]

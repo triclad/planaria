@@ -10,12 +10,14 @@ export type AnalyticsProvider = typeof analyticsProviders[number]
 export const posthogRegions = ['us', 'eu'] as const
 export type PosthogRegion = typeof posthogRegions[number]
 
+export interface PosthogTag { projectKey: string; region: PosthogRegion; projectId?: string }
+/** Google's side and PostHog answer different questions, so a site may load one of the first two together with PostHog. */
 export type AnalyticsChoice =
-  | { provider: 'ga4'; measurementId: string; propertyId?: string }
+  | { provider: 'ga4'; measurementId: string; propertyId?: string; posthog?: PosthogTag }
   /** `measurementId` is the GA4 stream the container sends to, when the owner knows it: it is how Planaria finds
    *  double counting and where it looks for the test visit. */
-  | { provider: 'gtm'; containerId: string; measurementId?: string; propertyId?: string }
-  | { provider: 'posthog'; projectKey: string; region: PosthogRegion; projectId?: string }
+  | { provider: 'gtm'; containerId: string; measurementId?: string; propertyId?: string; posthog?: PosthogTag }
+  | { provider: 'posthog' } & PosthogTag
   | { provider: 'none' }
 
 export const measurementPattern = /^G-[A-Z0-9]{4,12}$/
@@ -31,27 +33,33 @@ export function parseAnalytics(input: unknown): AnalyticsChoice {
   const optional = (key: string, pattern: RegExp) => value[key] === undefined || value[key] === '' ? undefined
     : typeof value[key] === 'string' && pattern.test(value[key] as string) ? value[key] as string : fail()
   const keys = (allowed: string[]) => Object.keys(value).every(k => allowed.includes(k)) || fail()
+  const tag = (): PosthogTag => {
+    const projectKey = optional('projectKey', projectKeyPattern) ?? fail()
+    const region = posthogRegions.find(r => r === value.region) ?? fail()
+    const projectId = optional('projectId', numeric)
+    return { projectKey, region, ...(projectId ? { projectId } : {}) }
+  }
+  const beside = () => {
+    if (value.posthog === undefined) return {}
+    if (!value.posthog || typeof value.posthog !== 'object' || 'provider' in value.posthog) fail()
+    const { provider: _, ...posthog } = parseAnalytics({ ...value.posthog as object, provider: 'posthog' }) as { provider: 'posthog' } & PosthogTag
+    return { posthog }
+  }
   switch (value.provider) {
     case 'none': keys(['provider']); return { provider: 'none' }
     case 'ga4': {
-      keys(['provider', 'measurementId', 'propertyId'])
+      keys(['provider', 'measurementId', 'propertyId', 'posthog'])
       const measurementId = optional('measurementId', measurementPattern) ?? fail()
       const propertyId = optional('propertyId', numeric)
-      return { provider: 'ga4', measurementId, ...(propertyId ? { propertyId } : {}) }
+      return { provider: 'ga4', measurementId, ...(propertyId ? { propertyId } : {}), ...beside() }
     }
     case 'gtm': {
-      keys(['provider', 'containerId', 'measurementId', 'propertyId'])
+      keys(['provider', 'containerId', 'measurementId', 'propertyId', 'posthog'])
       const containerId = optional('containerId', containerPattern) ?? fail()
       const measurementId = optional('measurementId', measurementPattern), propertyId = optional('propertyId', numeric)
-      return { provider: 'gtm', containerId, ...(measurementId ? { measurementId } : {}), ...(propertyId ? { propertyId } : {}) }
+      return { provider: 'gtm', containerId, ...(measurementId ? { measurementId } : {}), ...(propertyId ? { propertyId } : {}), ...beside() }
     }
-    case 'posthog': {
-      keys(['provider', 'projectKey', 'region', 'projectId'])
-      const projectKey = optional('projectKey', projectKeyPattern) ?? fail()
-      const region = posthogRegions.find(r => r === value.region) ?? fail()
-      const projectId = optional('projectId', numeric)
-      return { provider: 'posthog', projectKey, region, ...(projectId ? { projectId } : {}) }
-    }
+    case 'posthog': keys(['provider', 'projectKey', 'region', 'projectId']); return { provider: 'posthog', ...tag() }
   }
   return fail()
 }
@@ -64,6 +72,11 @@ export function analyticsHosts(choice: AnalyticsChoice) {
     case 'posthog': return { script: 'https://' + choice.region + '-assets.i.posthog.com/static/array.js', api: 'https://' + choice.region + '.i.posthog.com', collect: new RegExp('^' + choice.region + '(-assets)?\\.i\\.posthog\\.com$') }
     case 'none': return undefined
   }
+}
+/** The PostHog part of a choice, alone or beside Google's. */
+export function posthogOf(choice: AnalyticsChoice): { provider: 'posthog' } & PosthogTag | undefined {
+  if (choice.provider === 'posthog') return choice
+  return choice.provider !== 'none' && choice.posthog ? { provider: 'posthog', ...choice.posthog } : undefined
 }
 /** Hosts that belong to any counting service, so a visit can tell whether something was sent before consent. */
 export const trackerHost = /(^|\.)(google-analytics\.com|googletagmanager\.com|doubleclick\.net|posthog\.com)$/
@@ -90,6 +103,11 @@ export type TagPlan =
  * counted twice: a gtag for G-X next to a GTM container that sends to G-X, or the other way round.
  */
 export function planTag(choice: AnalyticsChoice, found: FoundTags): TagPlan {
+  if (choice.provider !== 'none' && choice.provider !== 'posthog' && choice.posthog) {
+    // One loader carries both, so neither may be in the site already.
+    const tag = found.gtm[0] ?? (choice.provider === 'ga4' || found.ga4.includes(choice.measurementId ?? '') ? found.ga4[0] : undefined) ?? (found.posthog ? 'PostHog' : undefined)
+    return tag ? { double: tag } : { add: true }
+  }
   switch (choice.provider) {
     case 'none': return { add: false, reason: 'already' }
     case 'ga4':
@@ -112,12 +130,12 @@ export const consentKey = 'planaria-consent'
 
 /** One script for every page: a consent bar, the service after Accept, and a hook for Planaria's test visit. */
 export function loaderScript(choice: Exclude<AnalyticsChoice, { provider: 'none' }>): string {
-  const hosts = analyticsHosts(choice)!
-  const settings = JSON.stringify({ provider: choice.provider, script: hosts.script,
-    ...(choice.provider === 'ga4' ? { id: choice.measurementId } : choice.provider === 'gtm' ? { id: choice.containerId } :
-      { key: choice.projectKey, api: (hosts as { api: string }).api }) })
+  const ph = posthogOf(choice), hosts = analyticsHosts(choice)!
+  const settings = JSON.stringify({ ...(choice.provider === 'ga4' ? { google: 'ga4', id: choice.measurementId, script: hosts.script } : choice.provider === 'gtm' ? { google: 'gtm', script: hosts.script } : {}),
+    ...(ph ? { posthog: { key: ph.projectKey, script: analyticsHosts(ph)!.script, api: analyticsHosts(ph)!.api } } : {}) })
+  const names = [choice.provider === 'gtm' ? 'Google Tag Manager' : choice.provider === 'ga4' ? 'Google Analytics' : '', ph ? 'PostHog' : ''].filter(Boolean).join(' and ')
   // Kept small and dependency free. Chinese text on a Chinese page, English otherwise.
-  return `/* Added by Planaria. Loads ${choice.provider === 'posthog' ? 'PostHog' : choice.provider === 'gtm' ? 'Google Tag Manager' : 'Google Analytics'} only after the visitor accepts. */
+  return `/* Added by Planaria. Loads ${names} only after the visitor accepts. */
 (function () {
   var s = ${settings}, key = ${JSON.stringify(consentKey)}, loaded = false, d = document, w = window;
   // The page's own language first, so the bar reads like the site; the visitor's language when the page names none.
@@ -130,18 +148,19 @@ export function loaderScript(choice: Exclude<AnalyticsChoice, { provider: 'none'
   function script(src) { var e = d.createElement('script'); e.async = true; e.src = src; d.head.appendChild(e); }
   function load() {
     if (loaded) return; loaded = true;
-    if (s.provider === 'ga4') {
+    if (s.google === 'ga4') {
       w.dataLayer = w.dataLayer || []; w.gtag = function () { w.dataLayer.push(arguments); };
       w.gtag('js', new Date()); w.gtag('config', s.id); script(s.script);
-    } else if (s.provider === 'gtm') {
+    } else if (s.google === 'gtm') {
       w.dataLayer = w.dataLayer || []; w.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' }); script(s.script);
-    } else {
+    }
+    if (s.posthog) {
       // The same stub as PostHog's own snippet: array.js reads _i and replays the calls queued on the array.
       var ph = w.posthog = w.posthog && w.posthog.__SV ? w.posthog : [];
       ph._i = ph._i || []; ph.__SV = 1;
       ['capture', 'identify', 'register'].forEach(function (m) { if (!ph[m]) ph[m] = function () { ph.push([m].concat([].slice.call(arguments))); }; });
-      ph._i.push([s.key, { api_host: s.api, disable_compression: true, persistence: 'localStorage+cookie' }, undefined]);
-      script(s.script);
+      ph._i.push([s.posthog.key, { api_host: s.posthog.api, disable_compression: true, persistence: 'localStorage+cookie' }, undefined]);
+      script(s.posthog.script);
     }
   }
   function bar() {
@@ -172,9 +191,9 @@ export function loaderScript(choice: Exclude<AnalyticsChoice, { provider: 'none'
     /* Planaria's own test visit: one event, only after consent. */
     test: function (nonce) {
       if (stored() !== 'yes') return false;
-      if (s.provider === 'posthog') w.posthog.capture(${JSON.stringify(testEvent)}, { nonce: String(nonce) });
-      else if (s.provider === 'ga4') w.gtag('event', ${JSON.stringify(testEvent)}, { planaria_nonce: String(nonce) });
-      else w.dataLayer.push({ event: ${JSON.stringify(testEvent)}, planaria_nonce: String(nonce) });
+      if (s.posthog) w.posthog.capture(${JSON.stringify(testEvent)}, { nonce: String(nonce) });
+      if (s.google === 'ga4') w.gtag('event', ${JSON.stringify(testEvent)}, { planaria_nonce: String(nonce) });
+      if (s.google === 'gtm') w.dataLayer.push({ event: ${JSON.stringify(testEvent)}, planaria_nonce: String(nonce) });
       return true;
     }
   };
@@ -218,6 +237,13 @@ const path = (url: string) => { try { return new URL(url).pathname } catch { ret
  * order of things can be seen: the bar first, nothing before Accept, then the right script.
  */
 export function judgeVisit(choice: Exclude<AnalyticsChoice, { provider: 'none' }>, visit: Visit, sending: boolean): VisitVerdict {
+  if (choice.provider !== 'posthog' && choice.posthog) {
+    // Both have to work. What is wrong with either is the answer.
+    const { posthog, ...google } = choice
+    const first = judgeVisit(google, visit, sending)
+    const second = first.ok ? judgeVisit({ provider: 'posthog', ...posthog }, visit, sending) : first
+    return second.ok ? first : second
+  }
   const hosts = analyticsHosts(choice)!
   if (!visit.banner) return { ok: false, problem: 'no-banner' }
   if (visit.before.length) return { ok: false, problem: 'before-consent', detail: host(visit.before[0]) }

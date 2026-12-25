@@ -59,7 +59,7 @@ export const appMessages: Messages = {
   'Products': ['产品', '產品'],
   'Product ideas': ['产品创意', '產品創意'],
   'Resources': ['资源', '資源'],
-  'GA4 reports': ['GA4 报告', 'GA4 報表'],
+  'Analytics': ['数据分析', '資料分析'],
   'Release': ['发布', '發布'],
   'Build from brief': ['按简报开发', '依簡報開發'],
   'The agent reads': ['智能体会读取此工作树中的', '代理程式會讀取此工作樹中的'],

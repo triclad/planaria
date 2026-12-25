@@ -17,6 +17,7 @@ export default defineConfig({
         input: {
           index: resolve(__dirname, 'src/main/index.ts'),
           'planaria-files': resolve(__dirname, 'src/main/browser/files-server-main.ts'),
+          'planaria-mcp': resolve(__dirname, 'src/main/bridge/client-main.ts'),
           'profile-browser': resolve(__dirname, 'src/main/browser/profile-browser-main.ts')
         }
       }

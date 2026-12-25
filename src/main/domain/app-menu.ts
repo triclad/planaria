@@ -26,7 +26,7 @@ export const commands = {
   task: { group: 'Product', icon: 'edit', label: 'New task', key: 'CmdOrCtrl+Shift+N', needs: 'product' },
   guide: { group: 'Product', icon: 'up', label: 'Launch guide', needs: 'product' },
   resources: { group: 'Product', icon: 'resources', label: 'Resources', needs: 'linked' },
-  analytics: { group: 'Product', icon: 'chart', label: 'GA4 reports', needs: 'linked' },
+  analytics: { group: 'Product', icon: 'chart', label: 'Analytics', needs: 'linked' },
   release: { group: 'Product', icon: 'release', label: 'Release readiness', needs: 'linked' },
   terminal: { group: 'Terminal', icon: 'terminal', label: 'Toggle terminal', key: 'Ctrl+`' },
   newTerminal: { group: 'Terminal', icon: 'terminalPlus', label: 'New terminal', key: 'CmdOrCtrl+Shift+T' },
