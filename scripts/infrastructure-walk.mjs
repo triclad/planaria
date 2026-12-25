@@ -379,7 +379,7 @@ async function walkChecklist() {
     local = w = await app.attach()
     // The profile name can also be submitted with Enter. Keep human keyboard input out of the
     // checklist while exercising both views of the same window with the test driver.
-    await app.main.evaluate('__wins()[0].hide()')
+    if (process.platform !== 'linux') await app.main.evaluate('__wins()[0].hide()') // A hidden window never paints on Linux.
     await local.session.send('Emulation.setFocusEmulationEnabled', { enabled: true })
     await local.until('document.querySelectorAll(".local-summary[open] [data-local-tool]").length === 3')
     await local.click(undefined, '.local-summary summary')
@@ -932,7 +932,7 @@ async function walkProfile() {
 
 async function walkEnrollment() {
   const local = await app.attach()
-  await app.main.evaluate('__wins()[0].hide()')
+  if (process.platform !== 'linux') await app.main.evaluate('__wins()[0].hide()') // A hidden window never paints on Linux.
   await local.session.send('Emulation.setFocusEmulationEnabled', { enabled: true })
   await openLinked(local)
   w = await app.profileWindow()
