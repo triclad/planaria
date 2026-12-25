@@ -13,13 +13,13 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 55
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - run: pnpm install --frozen-lockfile
@@ -40,7 +40,7 @@ jobs:
         run: pnpm qa:verify --manifest=dist/mac-package.json
       - name: Keep the redacted acceptance report
         if: always() && steps.pack.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mac-automatic-verification
           path: |
@@ -55,7 +55,7 @@ jobs:
           du -sh dist/mac-arm64/Planaria.app "$APP/Frameworks/Electron Framework.framework" "$APP/Resources/app.asar" "$APP/Resources/app.asar.unpacked" 2>/dev/null
           du -sh "$APP/Frameworks/Electron Framework.framework/Versions/A/Resources/"*.lproj 2>/dev/null | wc -l
           du -sh "$APP/Resources/app.asar.unpacked/node_modules/"* 2>/dev/null
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.pack.outputs.artifact }}
           path: |

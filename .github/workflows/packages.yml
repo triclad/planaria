@@ -17,15 +17,15 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with: { python-version: '3.12' }
       - run: pnpm dist:win
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: planaria-windows, path: 'dist/*.exe', if-no-files-found: error, retention-days: 30, compression-level: 0 }
 
   # On the oldest Ubuntu we support: the terminal's native part then runs on every newer system too.
@@ -34,19 +34,19 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with: { python-version: '3.12' }
       - run: pnpm dist:linux
       - name: what is inside
         run: |
           dpkg-deb --info dist/*.deb && dpkg-deb --contents dist/*.deb | grep -E 'apparmor|chrome-sandbox|pty.node|\.desktop'
           objdump -T dist/linux-unpacked/resources/app.asar.unpacked/node_modules/node-pty/build/Release/pty.node | grep -oE 'GLIBC(XX)?_[0-9.]+' | sort -Vu | tail -3
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: planaria-linux, path: "dist/*.deb\ndist/*.AppImage", if-no-files-found: error, retention-days: 30, compression-level: 0 }
 
   windows:
@@ -63,15 +63,15 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: planaria-windows, path: packages }
       - name: install, use, update, remove
         shell: pwsh
         run: scripts/packages/try-windows.ps1 (Get-Item packages/*.exe).FullName result ${{ matrix.full }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: 'result-${{ matrix.os }}', path: result, retention-days: 14 }
 
@@ -87,10 +87,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: planaria-linux, path: packages }
       - name: a desktop, as strict as a person's Ubuntu
         run: |
@@ -99,7 +99,7 @@ jobs:
           if [ "$(lsb_release -rs)" != 22.04 ]; then sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1; fi
       - name: install, use, update, remove
         run: scripts/packages/desktop.sh scripts/packages/try-linux.sh packages result ${{ matrix.full }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: 'result-${{ matrix.os }}', path: result, retention-days: 14 }
 
@@ -115,16 +115,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: planaria-linux, path: packages }
       # A container shares this machine's kernel, with an AppArmor limit that Debian and Fedora do not have, and cannot load
       # the package's own rule for it. So it is off here. The rule itself is proven on the Ubuntu machines above.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: install, use, update, remove
         run: timeout 1500 docker run --rm --privileged --shm-size=1g -e CI=true -v "$PWD:/work" -v "$(dirname "$(dirname "$(which node)")"):/node:ro" ${{ matrix.image }} bash /work/scripts/packages/in-container.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: 'result-${{ matrix.name }}', path: result, retention-days: 14 }
