@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { testKeychain } from '../scripts/test-keychain.mjs'
 
 describe('keychain of a walk', () => {
-  it('stays inside the temporary home and never in the owner’s', () => {
+  // Mac folders and Mac paths: on Windows the walk never makes a keychain.
+  it.skipIf(process.platform === 'win32')('stays inside the temporary home and never in the owner’s', () => {
     const home = realpathSync(mkdtempSync(join(tmpdir(), 'walk-keychain-')))
     const path = join(home, 'Library', 'Keychains', 'planaria-test.keychain-db')
     const run = vi.fn((_file: string, _args: string[], _options: { env: Record<string, string> }) => '"' + path + '"')

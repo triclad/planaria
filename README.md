@@ -8,7 +8,7 @@ Planaria is a desktop app for developers who work for more than one client. Each
 Claude Code or Codex sign-in, its own linked Chrome profile and its own GitHub, Google Cloud and Cloudflare
 configuration. When Claude Code starts in Chrome, Planaria checks that it opened the right window.
 
-![AI & browser in the profile Day studio, with its Chrome profile and Claude Code account](docs/images/account.png)
+![AI & browser in the profile Day studio, with its Chrome profile and Claude Code account](site/docs/img/en/organization.webp)
 
 > **Status: preview.** There is no public download yet. Pictures show fictional accounts unless they say otherwise.
 > You can run it from source on a Mac today. Sign-in through a linked Chrome passed our simulated checks; we have not yet

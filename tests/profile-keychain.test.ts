@@ -21,7 +21,7 @@ function store() {
 afterEach(() => { for (const path of temp.splice(0)) rmSync(path, { recursive: true, force: true }) })
 
 describe('profile keychain', () => {
-  it('creates one keychain per profile and keeps its password out of arguments', () => {
+  it.skipIf(process.platform === 'win32')('creates one keychain per profile and keeps its password out of arguments', () => {
     const p = profile()
     const secrets = store()
     const calls: { args: string[]; input?: string }[] = []
