@@ -41,7 +41,26 @@ jobs:
           node scripts/infrastructure-walk.mjs "$RUNNER_TEMP/infrastructure" zh-CN
           SH
           # Not covered on Linux: the terminal walk stalls when it returns to Local, and the walks after it
-          # (updates, menu, sign-in, enrollment, browser, workbench) have not run here. `pnpm qa:accounts` covers them on a Mac.
+          # have not run here. The Mac job below runs every walk.
+
+  # Every account walk, on the system the preview is made for.
+  test-mac:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pnpm build:launchkit
+      - run: pnpm qa:accounts --built
 
   # Browser lanes and product folders on Windows: path rules, Chrome discovery, a real Chrome lane
   # (the runner image has Google Chrome), uploads, downloads, and the PowerShell try-script.
