@@ -145,7 +145,8 @@ export async function launch({ command, args = [], home, userHome = home, shots,
   const quiet = process.platform === 'darwin' && process.env.PLANARIA_SHOW_QA !== '1'
   const child = spawn(command, ['--disable-background-timer-throttling', '--disable-renderer-backgrounding',
     '--disable-backgrounding-occluded-windows', '--inspect=127.0.0.1:' + inspect, ...args, '--remote-debugging-port=' + port,
-    ...(quiet ? ['--planaria-background-qa'] : []),    '--user-data-dir=' + join(home, 'app-data')], {
+    ...(quiet ? ['--planaria-background-qa'] : []),
+    '--user-data-dir=' + join(home, 'app-data')], {
     env: { ...process.env, HOME: userHome, USERPROFILE: userHome, ...env }, stdio: ['ignore', 'pipe', 'pipe']
   })
   let log = ''

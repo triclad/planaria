@@ -63,7 +63,7 @@ const versionState = id => w.js(q('[data-tool=' + id + ']') + '?.dataset.state')
 const installed = () => readFileSync(version, 'utf8')
 try {
   w = await app.attach()
-  await app.main.evaluate(electron + '.BrowserWindow.getAllWindows()[0].hide()')
+  if (process.platform !== 'linux') await app.main.evaluate(electron + '.BrowserWindow.getAllWindows()[0].hide()') // A hidden window never paints on Linux.
   await w.session.send('Emulation.setFocusEmulationEnabled', { enabled: true })
   const sha512 = createHash('sha512').update('fixture').digest('base64')
   const latest = '99.0.0'

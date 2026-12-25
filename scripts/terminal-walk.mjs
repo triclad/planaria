@@ -90,7 +90,7 @@ try {
   await app.main.evaluate(electron + '.dialog.showOpenDialog=async()=>({canceled:false,filePaths:[' + JSON.stringify(repo) + ']})')
   const local = w = await app.attach()
   // Keep OS keyboard input out of the test PTY while a developer is using the computer.
-  await app.main.evaluate(electron + '.BrowserWindow.getAllWindows()[0].hide()')
+  if (process.platform !== 'linux') await app.main.evaluate(electron + '.BrowserWindow.getAllWindows()[0].hide()') // A hidden window never paints on Linux.
   await w.session.send('Emulation.setFocusEmulationEnabled', { enabled: true })
   await w.until('document.querySelector(".local-summary [data-action=rescan]:enabled")')
   assert.equal((await sessions()).length, 0)

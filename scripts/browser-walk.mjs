@@ -139,7 +139,7 @@ const choose = async (name, directory) => {
 }
 try {
   local = w = await app.attach()
-  await app.main.evaluate(windowHandle + '.hide()')
+  if (process.platform !== 'linux') await app.main.evaluate(windowHandle + '.hide()') // A hidden window never paints on Linux.
   assert.ok(await app.main.evaluate('(' + interceptChrome.toString() + ')(' + JSON.stringify(home) + ')'))
   await w.session.send('Emulation.setFocusEmulationEnabled', { enabled: true })
   await see('.profiles input')

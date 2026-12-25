@@ -74,7 +74,7 @@ const sizing = async () => {
 }
 try {
   const local = w = await app.attach()
-  await app.main.evaluate(electron + '.BrowserWindow.getAllWindows()[0].hide()')
+  if (process.platform !== 'linux') await app.main.evaluate(electron + '.BrowserWindow.getAllWindows()[0].hide()') // A hidden window never paints on Linux.
   await w.session.send('Emulation.setFocusEmulationEnabled', { enabled: true })
   await see('.local-summary [data-action=rescan]:enabled')
   await w.until('window.planaria.desktop.localSetup().then(r=>r.services.gcp.installed)')

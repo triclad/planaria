@@ -116,7 +116,7 @@ try {
   await app.main.evaluate(watchChrome('url=>{__launches.push(url==="https://github.com/login/device"?"device":"unexpected")}'))
   const local = await app.attach()
   await local.until('document.querySelector(".profiles input")')
-  await app.main.evaluate(electron + '.BrowserWindow.getAllWindows()[0].hide()')
+  if (process.platform !== 'linux') await app.main.evaluate(electron + '.BrowserWindow.getAllWindows()[0].hide()') // A hidden window never paints on Linux.
   await openLinked(local)
   w = await app.profileWindow()
   await w.session.send('Emulation.setFocusEmulationEnabled',{enabled:true})
