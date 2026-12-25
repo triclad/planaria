@@ -22,9 +22,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -56,10 +56,10 @@ jobs:
           df -h /tmp
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator "system-images;android-36;google_apis;x86_64" < /dev/null > "$RUNNER_TEMP/sdk.log" || { tail -20 "$RUNNER_TEMP/sdk.log"; exit 1; }
           node scripts/android-emulator.mjs walkthrough-linux "$(cat "$RUNNER_TEMP/gradle-cache.txt")"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: walkthrough-linux, path: walkthrough-linux, retention-days: 14 }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: planaria-linux, path: dist/*.AppImage, retention-days: 3, compression-level: 0 }
 
   windows:
@@ -67,9 +67,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -77,10 +77,10 @@ jobs:
       - run: pnpm dist:win
       - name: walk
         run: node scripts/walkthrough.mjs walkthrough-windows dist/win-unpacked/Planaria.exe
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: walkthrough-windows, path: walkthrough-windows, retention-days: 14 }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: planaria-windows, path: 'dist/*.exe', retention-days: 3, compression-level: 0 }
 
   mac:
@@ -88,13 +88,13 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with: { python-version: '3.12' }
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
@@ -120,9 +120,9 @@ jobs:
       - name: walk the infrastructure profile in the same package
         if: ${{ !cancelled() && steps.pack.outcome == 'success' }}
         run: node scripts/infrastructure-walk.mjs walkthrough-mac/infrastructure zh-CN dist/mac-arm64/Planaria.app/Contents/MacOS/Planaria
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: walkthrough-mac, path: walkthrough-mac, retention-days: 14 }
       # The package that was walked, so nobody needs a second macOS run to get one.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: '${{ steps.pack.outputs.artifact }}', path: dist/*.dmg, if-no-files-found: error, retention-days: 14, compression-level: 0 }

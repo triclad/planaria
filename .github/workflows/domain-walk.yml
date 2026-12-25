@@ -20,9 +20,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -46,6 +46,6 @@ jobs:
       - name: walk
         if: runner.os != 'Linux'
         run: node scripts/domain-walk.mjs domain-walk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: 'domain-walk-${{ runner.os }}', path: domain-walk, retention-days: 14 }

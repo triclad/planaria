@@ -19,10 +19,10 @@ jobs:
       # job-level, because a step's `if` can't see that step's own env
       HAS_CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build
         run: scripts/build-site.sh _site
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Match Mac acceptance and validate desktop update metadata
@@ -46,9 +46,9 @@ jobs:
             google-chrome --headless=new --hide-scrollbars --lang=$lang --accept-lang=$lang --window-size=$width,1100 --virtual-time-budget=6000 \
               --screenshot="pictures/$os-$lang-$width.png" "http://127.0.0.1:8123/?os=$os#download" 2> /dev/null
           done; done; done; ls -l pictures
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: download-section, path: pictures, retention-days: 7 }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: site
           path: _site
