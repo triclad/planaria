@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two clients, two Claude accounts · Planaria</title>
+<meta name="description" content="Each profile signs in to its own Claude and checks the Chrome window at startup.">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://planaria.dev/docs/en/two-clients/">
+<link rel="alternate" hreflang="zh-Hans" href="https://planaria.dev/docs/zh/two-clients/">
+<link rel="alternate" hreflang="en" href="https://planaria.dev/docs/en/two-clients/">
+<meta property="og:title" content="Two clients, two Claude accounts">
+<meta property="og:description" content="Each profile signs in to its own Claude and checks the Chrome window at startup.">
+<meta property="og:image" content="https://planaria.dev/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/planaria-favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mk" viewBox="0 0 64 64"><path d="M52 34A20 20 0 1 1 42 16.68" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><g transform="translate(42 16.68) rotate(30)"><path d="M0 -4.5Q3.5 -4.8 5 -9Q9 -6.5 12 -1.2Q12.6 0 12 1.2Q9 6.5 5 9Q3.5 4.8 0 4.5Z" fill="currentColor"/><circle cx="6.4" cy="-2.6" r="1.55" fill="var(--eye,#13123A)"/><circle cx="6.4" cy="2.6" r="1.55" fill="var(--eye,#13123A)"/></g><rect x="25" y="27" width="14" height="14" rx="3.5" fill="#34D399"/></symbol></svg>
+<header class="nav"><div class="wrap"><a class="logo" href="/" aria-label="Planaria · Home"><svg viewBox="0 0 64 64"><use href="#mk"/></svg>Planaria</a><nav class="links"><a href="/docs/en/" aria-current="page">Tutorials and cases</a></nav><a class="switch" hreflang="zh-Hans" lang="zh-Hans" href="/docs/zh/two-clients/">简体中文</a><a class="dl" href="/#download">Download</a></div></header>
+<main class="wrap">
+<div class="layout"><nav class="toc" aria-label="Contents"><b>Tutorials</b><ol><li><a href="/docs/en/first-profile/">Set up your first client profile</a></li><li><a href="/docs/en/two-clients/" class="on" aria-current="page">Two clients, two Claude accounts</a></li><li><a href="/docs/en/connect-accounts/">Connect or open cloud accounts</a></li><li><a href="/docs/en/publish-site/">Publish a website</a></li><li><a href="/docs/en/authorize-tab/">Let AI use a single tab</a></li><li><a href="/docs/en/fix-problems/">Messages and what to do</a></li></ol><b>Cases</b><ol><li><a href="/docs/en/case-real-launch/">One real launch, update and rollback</a></li><li><a href="/docs/en/case-wrong-account/">The account changed. See it, then decide</a></li><li><a href="/docs/en/case-two-clients-day/">Example: one developer, two clients, one day</a></li></ol><b>Community and updates</b><ol><li><a href="/docs/en/community/">Community and help</a></li><li><a href="/docs/en/changelog/">Changelog</a></li></ol></nav><article><h1>Two clients, two Claude accounts</h1><p class="lede">Each profile signs in to its own Claude and checks the Chrome window at startup.</p>
+<p>Client A and client B each have a Claude account. The goal is to keep both open, each in its own Chrome.</p>
+<h2>Before you start</h2>
+<ul><li>Follow <a href="/docs/en/first-profile/">the first tutorial</a> twice, with two different Chrome profiles.</li><li>Both Claude accounts need a paid subscription. The official extension does not connect with an API key alone.</li></ul>
+<h2>1. Sign in to Claude Code in profile A</h2>
+<p>Open <strong>AI &amp; browser</strong> and choose <strong>Sign in</strong> on the Claude Code row. The page opens in the linked Chrome, and you complete it there.</p>
+<h2>2. Install the Claude extension</h2>
+<figure><img src="/docs/img/en/missing.webp" width="1280" height="820" loading="lazy" alt="The message for a missing extension"><figcaption>Sample accounts. Without the extension, no Chrome task is sent.</figcaption></figure>
+<p>Choose <strong>Install Claude extension</strong>, install it in the Chrome that opens, then sign in to it with the same Claude account and organization. Planaria checks again when you return.</p>
+<h2>3. Check and link</h2>
+<p>Choose <strong>Check and link this account</strong>. Planaria asks first, then has Claude open one local check page. That request may use your plan.</p>
+<ul><li>The right window opens: the match is saved and you can start.</li><li>Another window opens, or ten minutes pass: this session stops.</li></ul>
+<h2>4. Repeat in profile B</h2>
+<p>Click B's initials on the far left and do the same with B's account. A's sessions keep running.</p>
+<figure><img src="/docs/img/en/links.webp" width="1280" height="820" loading="lazy" alt="Windows and processes"><figcaption>Sample profiles. Every window and process shows whose it is.</figcaption></figure>
+<p>The link icon below the initials opens <strong>Windows &amp; processes</strong>, a list of what is open for each client. Turn on <strong>Chrome follows the profile</strong> to bring the matching Chrome right behind Planaria whenever you switch.</p>
+<h2>What it cannot do for you</h2>
+<ul><li>Planaria cannot see which account is signed in to the extension. It checks the window that opened at startup and the identity of Claude Code.</li><li>Check the account on the website yourself before you let AI act.</li></ul>
+<div class="note">Verification status: wrong windows and changed organizations were tested with simulated accounts. The full check with two real subscriptions running together is not finished.</div>
+<a class="next" href="/docs/en/connect-accounts/"><small>Next</small>Connect or open cloud accounts</a></article></div>
+</main>
+<footer><div class="wrap"><span>Planaria</span><a href="/">Home</a><a href="/docs/en/">Tutorials and cases</a><span class="sp">© 2026 NGMOB PTE. LTD.</span></div></footer>
+</body>
+</html>

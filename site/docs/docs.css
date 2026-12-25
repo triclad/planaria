@@ -1,0 +1,25 @@
+/* Tutorials and cases. Loaded after blog.css, whose colours and type they share. */
+.switch{font-size:14px;color:var(--nMute);text-decoration:none;padding:9px 4px;margin-left:auto}.switch:hover{color:#fff}
+.toc b:not(:first-child){margin-top:22px}
+article h1{font-size:clamp(30px,4.4vw,44px);color:var(--ink);line-height:1.18}
+article .lede{margin:14px 0 34px;font-size:18.5px;line-height:1.7;color:var(--mute)}
+article h2{margin-top:52px}
+article table{width:100%;margin:22px 0;border-collapse:collapse;font-size:16px;line-height:1.6}
+article th,article td{padding:11px 14px 11px 0;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+article th{font:600 14px var(--disp);color:var(--mute)}
+article .note+*,article figure+p,article table+p{margin-top:18px}
+.badge{display:inline-block;margin-bottom:12px;padding:3px 10px;border-radius:999px;font:600 13px/1.6 var(--disp);border:1px solid var(--line);color:var(--mute)}
+.badge.real{color:var(--grn);border-color:currentColor}.badge.example{color:var(--amb);border-color:var(--ambLine);background:var(--ambBg)}
+.next{display:block;margin-top:56px;padding:18px 22px;border:1px solid var(--line);border-radius:16px;background:var(--paper);color:var(--ink);font:600 18px/1.5 var(--disp);text-decoration:none}
+.next:hover{border-color:var(--acc)}.next small{display:block;font:500 14px var(--sans);color:var(--mute)}
+.group{padding:34px 0 0}.group:last-child{padding-bottom:96px}.group h2{font-size:26px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px;margin-top:18px}
+.tile{display:block;padding:22px 24px;border:1px solid var(--line);border-radius:18px;background:var(--paper);color:inherit;text-decoration:none;transition:border-color .2s}
+.tile:hover{border-color:var(--acc)}.tile h3{font-size:19px}.tile p{margin-top:8px;font-size:15.5px;line-height:1.65;color:var(--mute)}
+@media(max-width:560px){
+article table,article tbody,article tr,article td{display:block}article thead{display:none}
+article tr{padding:12px 0;border-bottom:1px solid var(--line)}article td{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:12px;padding:4px 0;border:0}
+article td::before{content:attr(data-h);color:var(--mute);font-size:14px}}
+/* On a phone the page comes first and the contents follow it. */
+@media(max-width:980px){.layout .toc{order:2}.toc ol{columns:1}}
+@media(max-width:720px){.links a[aria-current]{display:none}.switch{white-space:nowrap}}

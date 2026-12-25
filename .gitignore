@@ -1,0 +1,26 @@
+node_modules/
+out/
+.cache/
+__pycache__/
+dist/
+_site/
+*.log
+.DS_Store
+
+# made by tools/blog-video
+tools/blog-video/work/
+tools/blog-video/aud/
+tools/blog-video/bat/
+tools/blog-video/frames/
+tools/blog-video/peek/
+tools/blog-video/raw/
+tools/blog-video/shots/
+tools/blog-video/slides/
+tools/blog-video/video/
+tools/blog-video/__pycache__/
+
+# Signing files never belong in the repository.
+*.p12
+*.p8
+*.cer
+*.certSigningRequest

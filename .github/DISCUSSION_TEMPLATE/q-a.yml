@@ -1,0 +1,15 @@
+body:
+  - type: markdown
+    attributes:
+      value: Remove account names, keys, device codes and terminal output before you post. 中文提问也可以。
+  - type: textarea
+    id: goal
+    attributes: { label: "What are you trying to do?" }
+    validations: { required: true }
+  - type: textarea
+    id: screen
+    attributes: { label: "What did you click, and what did the screen say?" }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Planaria version and system, placeholder: "0.3.5-preview.12, macOS on Apple silicon" }

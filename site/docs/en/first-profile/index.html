@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Set up your first client profile · Planaria</title>
+<meta name="description" content="Create a profile, link Chrome and check the accounts. That client's sign-ins stay there from then on.">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://planaria.dev/docs/en/first-profile/">
+<link rel="alternate" hreflang="zh-Hans" href="https://planaria.dev/docs/zh/first-profile/">
+<link rel="alternate" hreflang="en" href="https://planaria.dev/docs/en/first-profile/">
+<meta property="og:title" content="Set up your first client profile">
+<meta property="og:description" content="Create a profile, link Chrome and check the accounts. That client's sign-ins stay there from then on.">
+<meta property="og:image" content="https://planaria.dev/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/planaria-favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mk" viewBox="0 0 64 64"><path d="M52 34A20 20 0 1 1 42 16.68" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><g transform="translate(42 16.68) rotate(30)"><path d="M0 -4.5Q3.5 -4.8 5 -9Q9 -6.5 12 -1.2Q12.6 0 12 1.2Q9 6.5 5 9Q3.5 4.8 0 4.5Z" fill="currentColor"/><circle cx="6.4" cy="-2.6" r="1.55" fill="var(--eye,#13123A)"/><circle cx="6.4" cy="2.6" r="1.55" fill="var(--eye,#13123A)"/></g><rect x="25" y="27" width="14" height="14" rx="3.5" fill="#34D399"/></symbol></svg>
+<header class="nav"><div class="wrap"><a class="logo" href="/" aria-label="Planaria · Home"><svg viewBox="0 0 64 64"><use href="#mk"/></svg>Planaria</a><nav class="links"><a href="/docs/en/" aria-current="page">Tutorials and cases</a></nav><a class="switch" hreflang="zh-Hans" lang="zh-Hans" href="/docs/zh/first-profile/">简体中文</a><a class="dl" href="/#download">Download</a></div></header>
+<main class="wrap">
+<div class="layout"><nav class="toc" aria-label="Contents"><b>Tutorials</b><ol><li><a href="/docs/en/first-profile/" class="on" aria-current="page">Set up your first client profile</a></li><li><a href="/docs/en/two-clients/">Two clients, two Claude accounts</a></li><li><a href="/docs/en/connect-accounts/">Connect or open cloud accounts</a></li><li><a href="/docs/en/publish-site/">Publish a website</a></li><li><a href="/docs/en/authorize-tab/">Let AI use a single tab</a></li><li><a href="/docs/en/fix-problems/">Messages and what to do</a></li></ol><b>Cases</b><ol><li><a href="/docs/en/case-real-launch/">One real launch, update and rollback</a></li><li><a href="/docs/en/case-wrong-account/">The account changed. See it, then decide</a></li><li><a href="/docs/en/case-two-clients-day/">Example: one developer, two clients, one day</a></li></ol><b>Community and updates</b><ol><li><a href="/docs/en/community/">Community and help</a></li><li><a href="/docs/en/changelog/">Changelog</a></li></ol></nav><article><h1>Set up your first client profile</h1><p class="lede">Create a profile, link Chrome and check the accounts. That client's sign-ins stay there from then on.</p>
+<p>Use one profile per client. Think of it as a drawer: the terminal, the AI assistant, the cloud accounts and Chrome for that client all come out of the same one.</p>
+<h2>Before you start</h2>
+<ul><li>A Mac with Google Chrome.</li><li>A Chrome profile for this client. Add one from the avatar at the top right of Chrome.</li><li>Claude Code or Codex if you want help from AI. Planaria works without them.</li></ul>
+<h2>1. Create the profile</h2>
+<p>Open Planaria, enter the client or project name under <strong>Named profile</strong> and choose <strong>Create and open</strong>.</p>
+<figure><img src="/docs/img/en/local-checks.webp" width="1280" height="820" loading="lazy" alt="The Local checks screen of a new profile"><figcaption>Sample screen. Each row shows whether the tool is installed and the account signed in.</figcaption></figure>
+<h2>2. Link Chrome</h2>
+<p>Choose <strong>AI &amp; browser</strong> on the left, then <strong>Link Chrome</strong>. Pick this client's Chrome profile and choose <strong>Link and open</strong>.</p>
+<figure><img src="/docs/img/en/choose.webp" width="1280" height="820" loading="lazy" alt="Choosing a Chrome profile"><figcaption>Sample accounts. Each Planaria profile links a different Chrome profile.</figcaption></figure>
+<p>From now on, sign-in, sign-up, payment and service consoles open only in this Chrome. Without a link, Planaria asks for one first. It does not fall back to your default browser.</p>
+<h2>3. Check the accounts</h2>
+<p>Go back to <strong>Local checks</strong>, select the services you use and choose <strong>Read local configuration</strong>.</p>
+<p>Green means an account was just checked. Yellow means you still need to sign in or install a tool. Ignore services you do not need and choose <strong>Continue anyway</strong>.</p>
+<h2>How you know it worked</h2>
+<ul><li>The client's initials appear on the far left.</li><li>Under <strong>AI &amp; browser</strong>, Google Chrome shows <strong>Profile available</strong>.</li></ul>
+<div class="note">A profile prevents mix-ups. It is not a security boundary: all profiles run as the same system user.</div>
+<p>Next: <a href="/docs/en/two-clients/">Two clients, two Claude accounts</a></p>
+<a class="next" href="/docs/en/two-clients/"><small>Next</small>Two clients, two Claude accounts</a></article></div>
+</main>
+<footer><div class="wrap"><span>Planaria</span><a href="/">Home</a><a href="/docs/en/">Tutorials and cases</a><span class="sp">© 2026 NGMOB PTE. LTD.</span></div></footer>
+</body>
+</html>

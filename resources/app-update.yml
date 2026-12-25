@@ -1,0 +1,5 @@
+# Only the release selected and validated by the main process may be offered.
+provider: custom
+updaterCacheDirName: planaria-updater
+publisherName:
+  - NGMOB PTE. LTD.

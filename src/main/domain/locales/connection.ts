@@ -1,0 +1,32 @@
+import type { Messages } from '../language'
+
+export const connectionMessages: Messages = {
+  'Account changed. Reopen Accounts & connections.': ['账号已更改，请重新打开“账号与连接”。', '帳號已變更，請重新開啟「帳號與連線」。'],
+  'Wait for the current sign-in, verification or release operation.': ['请等当前登录、验证或发布操作结束。', '請等目前登入、驗證或發布操作結束。'],
+  'Check the connection method and public account identifier.': ['请检查连接方式和公开账号标识。', '請檢查連線方式與公開帳號識別碼。'],
+  'Invalid profile connection settings. Check connections.json.': ['配置档案的连接设置无效，请检查 connections.json。', '設定檔的連線設定無效，請檢查 connections.json。'],
+  'Forget this profile default?': ['移除此档案的默认账号？', '移除此設定檔的預設帳號？'],
+  'Product bindings and provider authorizations will remain in place.': ['产品绑定和服务商授权均会保留。', '產品綁定與服務商授權都會保留。'],
+  'Verify account and list resources?': ['验证账号并列出资源？', '驗證帳號並列出資源？'],
+  'Service account · {name}': ['服务账号 · {name}', '服務帳號 · {name}'],
+  'Quota project · {name}': ['配额项目 · {name}', '配額專案 · {name}'],
+  'Read resource names and IDs. This uses API quota. Results stay in memory for up to 15 minutes. No write access is granted.': ['读取资源名称和 ID 会消耗 API 配额。结果在内存中最多保留 15 分钟。本次操作不授予写入权限。', '讀取資源名稱與 ID 會消耗 API 配額。結果在記憶體中最多保留 15 分鐘。此次操作不授予寫入權限。'],
+  'Account verification failed. Check sign-in and access.': ['账号验证失败。请检查登录状态和权限。', '帳號驗證失敗。請檢查登入狀態與權限。'],
+  'Verify this account again and select a listed resource.': ['请重新验证此账号并从列表中选择资源。', '請重新驗證此帳號並從清單中選擇資源。'],
+  'Start CLI sign-in?': ['启动命令行登录？', '啟動命令列登入？'],
+  'This can change the active CLI account for this profile. Open terminal links in the linked Chrome and verify the identity before granting access.': ['此操作可能改变本档案的命令行登录账号。请用绑定的 Chrome 打开终端链接，授权前核对身份。', '此操作可能變更此設定檔的命令列登入帳號。請用綁定的 Chrome 開啟終端機連結，授權前核對身分。'],
+  'Account sign-in failed. Check that the CLI is installed.': ['登录启动失败。请确认已安装对应的命令行工具。', '登入啟動失敗。請確認已安裝對應的命令列工具。'],
+  'Open a Planaria profile to discover GitHub repositories.': ['请在会话档案中发现 GitHub 仓库。', '請在工作階段設定檔中尋找 GitHub 儲存庫。'],
+  'GitHub discovery failed. Check gh login, network and repository permissions in this profile.': ['读取仓库失败，请检查本档案的 gh 登录、网络和仓库权限。', '讀取儲存庫失敗，請檢查此設定檔的 gh 登入、網路與儲存庫權限。'],
+  'Unexpected GitHub discovery response. Try again.': ['GitHub 返回异常，请重试。', 'GitHub 回應異常，請重試。'],
+  'Open a Planaria profile to discover Google resources.': ['请在会话档案中发现 Google 资源。', '請在工作階段設定檔中尋找 Google 資源。'],
+  'Unexpected Google inventory response. Try again.': ['Google 资源列表异常，请重试。', 'Google 資源清單異常，請重試。'],
+  'Check the Cloud Resource Manager API, project access and quota project.': ['请检查 Cloud Resource Manager API、项目权限和配额项目。', '請檢查 Cloud Resource Manager API、專案存取權與配額專案。'],
+  'Check the Firebase Management API, project access and quota project.': ['请检查 Firebase Management API、项目权限和配额项目。', '請檢查 Firebase Management API、專案存取權與配額專案。'],
+  'Check the Analytics Admin API, property access and quota project.': ['请检查 Analytics Admin API、媒体资源权限和配额项目。', '請檢查 Analytics Admin API、資源存取權與配額專案。'],
+  'Sign in to Cloudflare in the infrastructure profile.': ['请在“基础设施档案”里登录 Cloudflare。', '請在「基礎設施檔案」裡登入 Cloudflare。'],
+  'Turn on the Google Analytics APIs in the quota project, then check again.': ['请在配额项目里开启 Google Analytics 接口，再检查一次。', '請在配額專案裡開啟 Google Analytics 介面，再檢查一次。'],
+  'GitHub login differs from the account bound in Resources.': ['GitHub 登录账号与资源绑定的账号不一致。', 'GitHub 登入帳號與資源綁定的帳號不符。'],
+  'Set google.agent to the service account bound in Resources.': ['请将 google.agent 设为资源绑定的服务账号。', '請將 google.agent 設為資源綁定的服務帳號。'],
+  'GitHub CLI is not installed. Open the infrastructure profile: it shows how to get it.': ['这台电脑还没有装 GitHub 命令行工具。打开“基础设施档案”，那里有安装方法。', '這台電腦還沒有裝 GitHub 命令列工具。打開「基礎設施檔案」，那裡有安裝方法。']
+}

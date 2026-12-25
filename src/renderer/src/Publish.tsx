@@ -1,0 +1,256 @@
+import { DialogControls } from './WindowControls'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLanguage, useText } from './i18n'
+import { publishMessages } from '../../main/domain/locales/publish'
+import { helps, siteName, validAppId, type Channel, type Help, type LinkId, type PublishChoices, type PublishView, type StepState } from '../../main/domain/publish'
+import { parseAnalytics, type AnalyticsChoice, type AnalyticsProvider } from '../../main/domain/analytics'
+import type { AgentKind, Product, Workspace } from '../../main/domain/model'
+import { Icon } from './Icon'
+import { OwnDomain } from './OwnDomain'
+import { AccountBrowser, useProfile } from './AccountBrowser'
+import { linkChromeFirst } from '../../main/domain/account-browser'
+import { AgentSetup } from './AgentSetup'
+import './publish.css'
+
+interface Props {
+  product: Product
+  workspaces: Workspace[]
+  agents: Record<AgentKind, boolean>
+  recheck(): Promise<boolean>
+  initial?: Channel
+  close(): void
+  activate(session: string): void
+}
+const places: { id: Channel; title: string; detail: string; icon: 'laptop' | 'globe' | 'code' }[] = [
+  { id: 'rehearsal', title: 'Rehearsal', detail: 'Only this computer. Free, and nobody else can see it.', icon: 'laptop' },
+  { id: 'cloudflare', title: 'Website', detail: 'A public address on Cloudflare’s free plan.', icon: 'globe' },
+  { id: 'android', title: 'Android app', detail: 'From a signed file to your testers on Google Play.', icon: 'code' }
+]
+const finished: Record<Channel, string> = { rehearsal: 'The rehearsal works', cloudflare: 'It is live', android: 'Your app is with Google Play' }
+const marks: Record<StepState, string> = { waiting: '', running: '…', done: '✓', you: '!', failed: '×' }
+const errorMessage = (error: unknown) => String(error).replace(/^.*Error: /, '')
+
+export function Publish({ product, workspaces, agents, recheck, initial, close, activate }: Props) {
+  const t = useText(publishMessages)
+  const lang = useLanguage()
+  const api = window.planaria.publish
+  const dialog = useRef<HTMLDialogElement>(null)
+  const attention = useRef<HTMLElement>(null)
+  const [channel, setChannel] = useState<Channel>(initial ?? 'rehearsal')
+  const [workspace, setWorkspace] = useState(() => workspaces.find(w => w.starter)?.id ?? '')
+  const [view, setView] = useState<PublishView>()
+  const [error, setError] = useState('')
+  const [draft, setDraft] = useState<PublishChoices>({})
+  // The counting form keeps every field while the owner switches services; only the chosen one is saved.
+  const [counting, setCounting] = useState<Record<string, string>>({})
+  const [personalKey, setPersonalKey] = useState('')
+  const [playAccount, setPlayAccount] = useState('')
+  const profile = useProfile()
+  const unlinked = profile !== undefined && !profile?.directory
+  const scope = { product: product.id, ...(workspace ? { workspace } : {}) }
+
+  // Answers can arrive after the owner has chosen another place; only the newest question's answer is shown.
+  const asked = useRef(0)
+  const refresh = useCallback(async () => {
+    const turn = ++asked.current
+    try {
+      const next = await api.view({ product: product.id, ...(workspace ? { workspace } : {}) }, channel)
+      if (turn === asked.current) setView(next)
+    } catch (e) { if (turn === asked.current) setError(errorMessage(e)) }
+  }, [channel, workspace, product.id])
+  // An act that ends after a change of place refreshes the new place, not the one it started from.
+  const latest = useRef(refresh)
+  latest.current = refresh
+  useEffect(() => { dialog.current?.showModal() }, [])
+  useEffect(() => { setView(undefined); setDraft({}); setCounting({}); setError(''); void refresh() }, [refresh])
+  useEffect(() => api.subscribe(() => void refresh()), [refresh])
+  useEffect(() => { if (view?.stop) attention.current?.scrollIntoView({ block: 'nearest' }) }, [view?.stop?.code, view?.stop?.step])
+
+  const act = async (task: () => Promise<unknown>) => {
+    setError('')
+    try { await task() } catch (e) { setError(errorMessage(e)) }
+    await latest.current()
+  }
+  const choices = { ...view?.choices, ...draft }
+  const site = choices.site ?? view?.suggested.site ?? ''
+  const appId = choices.appId ?? view?.suggested.appId ?? ''
+  const bound = !view?.choices.analytics && view?.counting ? { provider: 'ga4', measurementId: view.counting.measurementId, propertyId: view.counting.propertyId } : undefined
+  const saved = (view?.choices.analytics ?? bound) as (AnalyticsChoice & Record<string, string>) | undefined
+  const field = (key: string) => counting[key] ?? (saved as Record<string, string> | undefined)?.[key] ?? ''
+  const provider = (counting.provider ?? saved?.provider ?? '') as AnalyticsProvider | ''
+  const countingDraft = (): AnalyticsChoice | undefined => {
+    if (!provider) return
+    const keys = { none: [], ga4: ['measurementId', 'propertyId'], gtm: ['containerId', 'measurementId', 'propertyId'], posthog: ['projectKey', 'region', 'projectId'] }[provider]
+    try { return parseAnalytics({ provider, ...Object.fromEntries(keys.map(k => [k, k === 'region' ? field(k) || 'us' : field(k).trim()]).filter(([, v]) => v)) }) } catch { return }
+  }
+  const countingValid = channel === 'android' || !provider || !!countingDraft()
+  const valid = (channel !== 'cloudflare' ? channel !== 'android' || validAppId(appId) : siteName.test(site)) && countingValid
+  const begin = (done = false) => act(async () => {
+    // Save the owner's answers first. The app ID is only used once the owner has seen it.
+    if (channel === 'cloudflare') await api.choose(scope, channel, { site, hidden: !!choices.hidden, ...(choices.cloudflare ? { cloudflare: choices.cloudflare } : {}) })
+    if (channel === 'android' && (view?.stop?.code === 'appid' || draft.appId)) await api.choose(scope, channel, { appId })
+    const analytics = channel !== 'android' && (bound || Object.keys(counting).length) ? countingDraft() : undefined
+    if (analytics) await api.choose(scope, channel, { analytics })
+    setCounting({})
+    setDraft({})
+    await api.start(scope, channel, done ? view?.stop?.step : undefined)
+  })
+  // Save how versions reach Google Play, then go on: the guide tries it at once.
+  const reachPlay = (choice: PublishChoices) => act(async () => { await api.choose(scope, 'android', choice); await api.start(scope, 'android') })
+  const stop = view?.stop
+  const help: Help | undefined = stop && helps[stop.code]
+  const steps = view?.steps ?? []
+  const complete = steps.length > 0 && steps.every(s => s.state === 'done')
+  const started = steps.some(s => s.state !== 'waiting')
+  const agent = agents.claude ? 'claude' : agents.codex ? 'codex' : undefined
+  const running = !!view?.running
+  const live = view?.releases.find(r => r.state === 'live')
+
+  return <dialog ref={dialog} aria-label={t('Launch guide')} className="setup publish" onCancel={e => { e.preventDefault(); close() }}>
+    <header><Icon name="up" size={16}/><strong>{t('Launch guide')}</strong><span className="path">{product.name}</span>
+      <DialogControls name="publish"><button data-window="close" aria-label={t('Close launch guide')} className="icon" onClick={close}><Icon name="close"/></button></DialogControls>
+    </header>
+    <div className="setup-body">
+      <nav>
+        <h2>{t('Where should it go?')}</h2>
+        {places.map(place => <button key={place.id} data-channel={place.id} aria-pressed={channel === place.id} onClick={() => setChannel(place.id)}>
+          <Icon name={place.icon}/><span className="publish-place"><b>{t(place.title)}</b><small>{t(place.detail)}</small></span></button>)}
+      </nav>
+      <article aria-busy={running}>
+        {error === linkChromeFirst ? <AccountBrowser profile={profile}/> : error && <div role="alert" className="error">{t(error)}</div>}
+        {view && <>
+          <h1>{t(places.find(p => p.id === channel)!.title)}</h1>
+          <p>{t('Planaria does the technical steps and stops only for what must be you: signing up, signing in, paying and submitting.')}</p>
+          <div className="publish-choices">
+            {workspaces.length > 0 && <label>{t('Which version?')}<select value={workspace} disabled={running} onChange={e => setWorkspace(e.target.value)}>
+              {workspaces.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}<option value="">{t('Main copy')}</option></select></label>}
+            {channel === 'cloudflare' && <>
+              <label>{t('Address name')}<span className="publish-address">https://<input name="site" value={site} maxLength={58} spellCheck={false} disabled={running}
+                title={t('Use 2–58 lowercase letters, digits or hyphens.')} aria-invalid={!valid} onChange={e => setDraft({ ...draft, site: e.target.value.trim().toLowerCase() })}/>.pages.dev</span></label>
+              {!siteName.test(site) && <small role="status" className="publish-hint">{t('Use 2–58 lowercase letters, digits or hyphens.')}</small>}
+              <label className="publish-check"><input name="hidden" type="checkbox" checked={!!choices.hidden} disabled={running} onChange={e => setDraft({ ...draft, hidden: e.target.checked })}/>
+                {t('Ask search engines to stay away (for a test site)')}</label>
+              {view.bound ? <span className="publish-bound"><small>{t('Cloudflare account')}</small><b>{view.bound.name}</b></span> : (view.accounts?.length ?? 0) > 1 && <label>{t('Cloudflare account')}<select name="account" value={choices.cloudflare ?? ''} disabled={running}
+                onChange={e => setDraft({ ...draft, cloudflare: e.target.value || undefined })}><option value="">{t('Choose an account')}</option>
+                {view.accounts!.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
+            </>}
+            {channel !== 'android' && <fieldset className="publish-counting" disabled={running}>
+              <legend>{t('Visit counting')}</legend>
+              <label>{t('Service')}<select name="analytics" value={provider} onChange={e => setCounting({ ...counting, provider: e.target.value })}>
+                <option value="">{t('Choose a service')}</option><option value="ga4">Google Analytics 4</option><option value="gtm">Google Tag Manager</option>
+                <option value="posthog">PostHog</option><option value="none">{t('Do not count visits')}</option></select></label>
+              {bound && provider === 'ga4' && <small data-bound="ga4">{t('Filled in from the infrastructure profile: {name}. You can choose something else.', { name: view.counting!.label })}</small>}
+              {provider === 'ga4' && <>
+                <label>{t('Measurement ID')}<input name="measurementId" placeholder="G-XXXXXXXXXX" spellCheck={false} value={field('measurementId')} aria-invalid={!countingValid}
+                  onChange={e => setCounting({ ...counting, measurementId: e.target.value.trim().toUpperCase() })}/></label>
+                <label>{t('Property ID (optional, numbers only)')}<input name="propertyId" inputMode="numeric" value={field('propertyId')} onChange={e => setCounting({ ...counting, propertyId: e.target.value.trim() })}/></label>
+                <small>{t('In Google Analytics: Admin, Data streams, your web stream. With the property ID and a bound GA4 sign-in, Planaria sees the test visit arrive itself.')}</small>
+              </>}
+              {provider === 'gtm' && <>
+                <label>{t('Container ID')}<input name="containerId" placeholder="GTM-XXXXXXX" spellCheck={false} value={field('containerId')} aria-invalid={!countingValid}
+                  onChange={e => setCounting({ ...counting, containerId: e.target.value.trim().toUpperCase() })}/></label>
+                <label>{t('Measurement ID of the Google Analytics tag in the container (optional)')}<input name="measurementId" placeholder="G-XXXXXXXXXX" spellCheck={false} value={field('measurementId')}
+                  onChange={e => setCounting({ ...counting, measurementId: e.target.value.trim().toUpperCase() })}/></label>
+                <label>{t('Property ID (optional, numbers only)')}<input name="propertyId" inputMode="numeric" value={field('propertyId')} onChange={e => setCounting({ ...counting, propertyId: e.target.value.trim() })}/></label>
+                <small>{t('Tag Manager loads Google Analytics itself, so Planaria does not add a second Google Analytics tag. With the measurement ID it also checks that one visit is counted once.')}</small>
+              </>}
+              {provider === 'posthog' && <>
+                <label>{t('Region')}<select name="region" value={field('region') || 'us'} onChange={e => setCounting({ ...counting, region: e.target.value })}>
+                  <option value="us">US</option><option value="eu">EU</option></select></label>
+                <label>{t('Project API key')}<input name="projectKey" placeholder="phc_…" spellCheck={false} value={field('projectKey')} aria-invalid={!countingValid}
+                  onChange={e => setCounting({ ...counting, projectKey: e.target.value.trim() })}/></label>
+                <label>{t('Project ID (optional, numbers only)')}<input name="projectId" inputMode="numeric" value={field('projectId')} onChange={e => setCounting({ ...counting, projectId: e.target.value.trim() })}/></label>
+                <small>{t('The project API key is public: it is in every page that uses PostHog. A personal key lets Planaria see the test visit arrive; it stays in the system keychain.')}</small>
+                <span className="publish-address">
+                  <input type="password" autoComplete="off" aria-label={t('PostHog personal API key')} placeholder={view.posthogKey ? t('Saved') : 'phx_…'} value={personalKey} onChange={e => setPersonalKey(e.target.value)}/>
+                  <button type="button" disabled={!personalKey} onClick={() => act(async () => { await api.posthogKey(personalKey); setPersonalKey('') })}>{t('Save key')}</button>
+                  {view.posthogKey && <button type="button" onClick={() => act(() => api.posthogKey(null))}>{t('Remove key')}</button>}
+                </span>
+              </>}
+              {provider && !countingValid && <small role="status" className="publish-hint">{t(({
+                ga4: 'Fill in the measurement ID to go on. It starts with G-, such as G-ABC123DEF4. A property ID has only digits.',
+                gtm: 'Fill in the container ID to go on. It starts with GTM-, such as GTM-ABC1234.',
+                posthog: 'Fill in the project API key to go on. It starts with phc_. A project ID has only digits.', none: ''
+              } as const)[provider])}</small>}
+              {provider && provider !== 'none' && <button type="button" className="ghost" onClick={() => act(() => api.link(scope,
+                (provider === 'posthog' ? (field('region') === 'eu' ? 'posthogEu' : 'posthogUs') : provider) as LinkId))}><Icon name="external"/>{t('Where do I find it?')}</button>}
+              {view.measured && <small role="status" data-measured={view.measured.state}>{t(({
+                off: 'Visits are not counted.', rehearsed: 'Rehearsal: the consent bar and the counting tag work. Nothing was sent.',
+                sent: 'The test visit was sent. Planaria has not seen it arrive yet.', arrived: 'Visits are counted: the test visit arrived.', confirmed: 'Visits are counted: you saw the test visit arrive.'
+              } as const)[view.measured.state])}</small>}
+            </fieldset>}
+            {channel === 'android' && <label>{t('App ID')}<input name="appId" value={appId} spellCheck={false} aria-invalid={!valid}
+              disabled={running || steps.find(s => s.id === 'project')?.state === 'done'} onChange={e => setDraft({ ...draft, appId: e.target.value.trim() })}/>
+              {!validAppId(appId) && <small role="status" className="publish-hint">{t('Use two or more parts with dots between them, in lowercase letters, such as app.kiteshop.mobile. Google Play refuses names that start with com.example, android or com.google.')}</small>}</label>}
+          </div>
+
+          {!stop && <div className="actions publish-main">
+            {running ? <button onClick={() => act(() => api.stop(scope))}><Icon name="stop"/>{t('Stop')}</button> :
+              <button className="primary" data-action="start" disabled={!valid} onClick={() => begin()}><Icon name="up"/>{t(started ? 'Publish again' : 'Start the launch')}</button>}
+            {running && <small role="status">{t('Working on it…')}</small>}
+          </div>}
+
+          {complete && !running && !stop && <section className="publish-card good" role="status">
+            <h2>{t(finished[channel])}</h2>
+            {(view.url ?? live?.url) && <p className="path">{view.url ?? live?.url}</p>}
+            <div className="actions">
+              {channel !== 'android' && <button className="primary" onClick={() => act(() => api.open(scope, channel))}><Icon name="external"/>{t('Open it')}</button>}
+              {channel === 'android' && <button onClick={() => act(() => api.reveal(scope, 'files'))}><Icon name="folder"/>{t('Show the files')}</button>}
+            </div>
+          </section>}
+
+          {stop && help && <section ref={attention} className={'publish-card ' + (help.kind === 'you' ? 'you' : stop.code === 'stopped' ? '' : 'bad')} data-stop={stop.code} role="status">
+            <small>{t(help.kind === 'you' ? 'Your turn' : stop.code === 'stopped' ? 'Paused' : 'This needs attention')}</small>
+            <h2>{t(help.title, stop.params)}</h2>
+            <ol>{help.steps.map(step => <li key={step}>{t(step, stop.params)}</li>)}</ol>
+            {help.actions?.includes('signin') && error !== linkChromeFirst && <AccountBrowser profile={profile}/>}
+            <div className="actions">
+              {help.actions?.includes('signin') && <>
+                <button disabled={unlinked} className={view.signing ? '' : 'primary'} data-action="signin" onClick={() => act(() => api.signIn(scope))}><Icon name="user"/>{t(view.device ? 'Use the linked Chrome' : view.signing ? 'Open the page again' : 'Sign in')}</button>
+                {!view.device && <button data-action="signin-elsewhere" onClick={() => act(() => api.signIn(scope, true))}><Icon name="laptop"/>{t('Sign in on another device')}</button>}
+              </>}
+              {help.open && <button disabled={unlinked && help.actions?.includes('signin')} onClick={() => act(() => api.link(scope, (stop.params?.link as LinkId | undefined) ?? help.open!))}><Icon name="external"/>{t(help.openLabel!)}</button>}
+              {help.actions?.includes('play-key') && <>
+                <button className="primary" data-action="play-key" onClick={() => act(async () => { if (await api.playKey()) await reachPlay({ play: 'key' }) })}><Icon name="user"/>{t('Choose the key file')}</button>
+                {view.playKey && <button data-action="play-saved" onClick={() => reachPlay({ play: 'key' })}>{t('Use the saved key of {email}', { email: view.playKey })}</button>}
+                {stop.code === 'play-key' && <button data-action="play-hand" onClick={() => reachPlay({ play: 'hand' })}>{t('I will upload by hand')}</button>}
+              </>}
+              {help.actions?.includes('reveal') && <button onClick={() => act(() => api.reveal(scope, 'files'))}><Icon name="folder"/>{t('Show the files')}</button>}
+              {help.actions?.includes('agent') && agent && <button className="primary" onClick={() => act(async () => { activate(await api.repair(scope, channel, agent)); close() })}>
+                <Icon name="agent"/>{t('Let the AI repair it')}</button>}
+              {stop.code === 'play-key' ? null : help.confirm ? <button className="primary" data-action="done" onClick={() => begin(true)}>{t('I have done this')}</button> :
+                <button data-action="continue" className={help.actions?.length || help.open ? '' : 'primary'} disabled={!valid} onClick={() => begin()}>{t(help.kind === 'you' ? 'Continue' : 'Try again')}</button>}
+              {help.actions?.includes('agent') && !agent && <AgentSetup recheck={recheck}/>}
+              {help.actions?.includes('log') && <button className="ghost" onClick={() => act(() => api.reveal(scope, 'log'))}>{t('Show the details')}</button>}
+            </div>
+            {help.actions?.includes('play-key') && view.gcloud && <label className="publish-gcloud">{t('Or use this profile’s gcloud sign-in, without a key file')}
+              <span className="publish-address"><input name="playAccount" placeholder="planaria@my-project.iam.gserviceaccount.com" spellCheck={false}
+                value={playAccount || choices.playAccount || ''} onChange={e => setPlayAccount(e.target.value.trim())}/>
+                <button type="button" data-action="play-gcloud" disabled={!(playAccount || choices.playAccount)}
+                  onClick={() => reachPlay({ play: 'gcloud', playAccount: playAccount || choices.playAccount })}>{t('Use gcloud')}</button></span></label>}
+            {view.device ? <div className="publish-device" role="status">
+              <p>{t('On your other computer or phone, open this page, enter the code and press Allow. Planaria then continues by itself. The code works for 5 minutes.')}</p>
+              <code>{view.device.url}</code><strong>{view.device.code}</strong>
+              <small>{t('Enter the code yourself. Whoever uses it signs this Planaria in to their account, so never use a code someone sent you.')}</small>
+            </div> : view.signing ? <small className="publish-waiting" role="status">{t('The sign-in page is open in the linked Chrome. Press Allow there; Planaria then continues by itself.')}</small> :
+              help.detects && <small>{t('Planaria is watching for this and continues by itself.')}</small>}
+          </section>}
+
+          <ol className="publish-steps">{steps.map(step => <li key={step.id} data-step={step.id} data-state={step.state} className={step.state}>
+            <span className="publish-mark" aria-label={t(step.state === 'done' ? 'Done' : step.state === 'running' ? 'Working on it…' : step.state === 'you' ? 'Your turn' : step.state === 'failed' ? 'This needs attention' : 'Waiting')}>{marks[step.state]}</span>
+            <span><b>{t(step.title)}</b>{step.note && <small>{t(step.note.text, step.note.params)}</small>}</span>
+            <small>{t(step.actor === 'you' ? 'You do this' : 'Planaria does this')}</small>
+          </li>)}</ol>
+
+          {channel === 'cloudflare' && live && <OwnDomain product={product.id} workspace={workspace}/>}
+
+          {view.releases.length > 0 && <section><h2>{t('Versions')}</h2><ul className="publish-versions">{view.releases.map(release => <li key={release.id}>
+            <span>{release.version ? <b>{t('Version {version}', { version: release.version })} · </b> : null}{new Date(release.at).toLocaleString(lang)} <code>{release.commit.slice(0, 7)}</code>{release.restores && <small> · {t('Restored')}</small>}</span>
+            {release.state === 'live' ? <small>{t(channel === 'android' ? 'Testers get this' : 'Online now')}</small> :
+              <button disabled={running} onClick={() => act(() => api.rollback(scope, channel, release.id))}>{t(channel === 'android' ? 'Send this version again' : 'Go back to this version')}</button>}
+          </li>)}</ul></section>}
+        </>}
+      </article>
+    </div>
+  </dialog>
+}

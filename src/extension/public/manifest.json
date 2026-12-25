@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "default_locale": "en",
+  "name": "__MSG_extensionName__",
+  "description": "__MSG_extensionDescription__",
+  "version": "0.1.0",
+  "permissions": ["activeTab", "scripting", "storage", "identity", "identity.email"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "worker.js", "type": "module" },
+  "action": { "default_title": "__MSG_toolbarTitle__" }
+}

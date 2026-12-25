@@ -1,0 +1,79 @@
+.ga4-reports, .ga4-results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.ga4-property {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.ga4-property > svg { color: var(--focus); }
+.ga4-property small { display: block; margin-top: 2px; }
+.ga4-reports button, .ga4-fields label, .ga4-columns { font-size: 12px; }
+.ga4-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.ga4-fields select { font-size: 13px; }
+.ga4-columns, .ga4-actions, .ga4-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.ga4-columns strong {
+  border-radius: 5px;
+  padding: 2px 7px;
+  background: color-mix(in srgb, var(--focus) 12%, var(--surface));
+  color: var(--focus);
+}
+.ga4-actions { justify-content: flex-end; }
+.ga4-summary { justify-content: space-between; }
+.ga4-note { color: var(--wait); }
+.ga4-results { border-top: 1px solid var(--line); padding-top: 12px; gap: 6px; }
+.ga4-scroll {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  max-height: 320px;
+  overflow: auto;
+}
+.ga4-scroll:focus-visible { outline: 2px solid var(--focus); }
+.ga4-results table {
+  border-spacing: 0;
+  width: 100%;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.ga4-results th, .ga4-results td { padding: 7px 9px; font-weight: 400; }
+.ga4-results th:first-child { text-align: left; min-width: 94px; }
+.ga4-results thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  color: var(--muted);
+  background: var(--field);
+}
+.ga4-results thead th:not(:first-child) { padding: 4px; }
+.ga4-results thead button { width: 100%; justify-content: flex-end; padding: 4px; background: none; }
+.ga4-results thead button[aria-pressed=true] { color: var(--focus); font-weight: 600; }
+.ga4-results tbody tr > * { border-top: 1px solid var(--line); }
+.ga4-results tbody tr:hover { background: var(--field); }
+.ga4-results td { position: relative; white-space: nowrap; }
+.ga4-results td span { position: relative; }
+.ga4-results td .ga4-bar {
+  position: absolute;
+  left: 0;
+  top: 5px;
+  bottom: 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--focus) 20%, transparent);
+}

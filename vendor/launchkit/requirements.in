@@ -1,0 +1,5 @@
+# What Launchkit itself uses, and the program that packs it with Python into one folder.
+google-auth>=2.30
+requests>=2.32
+ruamel.yaml>=0.18
+pyinstaller>=6.11

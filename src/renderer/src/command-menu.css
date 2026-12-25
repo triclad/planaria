@@ -1,0 +1,81 @@
+.brand .brand-menu, .rail [data-action="command-menu"] { -webkit-app-region: no-drag; }
+.brand .brand-menu {
+  color: var(--text); background: none; padding: 4px 6px; margin-left: -6px;
+  display: inline-flex; align-items: center; gap: 7px; border-radius: 7px;
+}
+.brand .brand-menu > svg { color: var(--muted); }
+.brand .brand-menu:hover, .brand .brand-menu[aria-expanded="true"] { background: var(--active); }
+.brand .brand-menu strong { font-size: 14px; letter-spacing: -.25px; }
+.brand .brand-menu img { flex-shrink: 0; }
+.brand-menu kbd { color: var(--muted); font: 11px -apple-system, system-ui, sans-serif; }
+@media (max-width: 1140px) { .brand-menu kbd { display: none; } }
+.brand > .icon { margin-left: auto; }
+.collapsed .brand-menu kbd { color: var(--muted); font: 11px -apple-system, system-ui, sans-serif; }
+@media (max-width: 1140px) { .brand-menu kbd { display: none; } }
+.brand > .icon { margin-inline: auto; }
+.command-menu {
+  position: fixed; inset: 0; padding: 0; margin: auto; width: min(700px, calc(100vw - 44px)); max-width: none;
+  max-height: none; border: 1px solid var(--control); border-radius: 16px;
+  background: var(--panel); color: var(--text); box-shadow: 0 24px 84px #0005, 0 4px 18px #0002;
+  -webkit-app-region: no-drag; overflow: hidden;
+}
+.command-menu::backdrop { background: #0a0b1159; backdrop-filter: blur(3px); }
+.command-shell { display: grid; grid-template-rows: 58px minmax(0,1fr) 42px; height: min(512px, calc(100vh - 54px)); }
+.command-field, .command-help, .command-results h2, .command-help span,
+.command-body nav button, .command-list button, .keycaps { display: flex; align-items: center; }
+.command-field { gap: 12px; padding-inline: 19px 15px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.command-field > svg { color: var(--focus); }
+.command-field input { background: none; color: var(--text); border: none; padding: 8px 0; font-size: 16px; flex: 1; min-width: 0; }
+.command-field input:focus { outline: none; box-shadow: none; }
+.command-field:focus-within { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--focus) 68%, transparent); }
+.command-body { display: grid; grid-template-columns: 174px minmax(0,1fr); grid-template-rows: minmax(0,1fr); min-height: 0; }
+.command-body nav { display: flex; flex-direction: column; gap: 5px; padding: 13px 10px; overflow: auto; border-right: 1px solid var(--line); }
+.command-body nav button, .command-list button, .command-help button {
+  border: 0; background: transparent; color: var(--muted); font-size: 13px; border-radius: 8px;
+}
+.command-menu button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.command-body nav button { gap: 9px; width: 100%; padding: 10px; min-height: 37px; justify-content: start; }
+.command-body nav button:last-child { margin-top: auto; }
+.command-body nav button:hover, .command-help button:hover { background: var(--control); color: var(--text); }
+.command-body nav button[aria-pressed=true] { color: var(--text); background: var(--active); font-weight: 600; }
+.command-body nav button[aria-pressed=true] svg { color: var(--focus); }
+.command-results { display: grid; grid-template-rows: auto minmax(0,1fr); position: relative; background: var(--surface); min-width: 0; min-height: 0; }
+.command-results h2 { height: 38px; padding: 0 19px; margin: 0; font-size: 12px; color: var(--muted); font-weight: 540; gap: 7px; }
+.command-results h2 b { font-size: 11px; border-radius: 5px; padding: 0 5px; background: var(--control); font-weight: 500; }
+.command-list { min-height: 0; overflow-y: auto; padding: 1px 9px 9px; overscroll-behavior: contain; }
+.command-list button {
+  padding: 6px 10px; min-height: 42px; gap: 11px; width: 100%; text-align: left; justify-content: start;
+  color: var(--text); scroll-margin: 5px; font-weight: 480;
+}
+.command-list button[aria-selected=true] { background: color-mix(in srgb, var(--focus) 14%, var(--surface)); }
+.command-list button[aria-disabled=true] { color: var(--muted); cursor: default; }
+.command-title { display: grid; text-wrap: pretty; }
+.command-title small { font-size: 11px; color: var(--muted); font-weight: normal; }
+.command-glyph {
+  flex-shrink: 0; width: 27px; height: 27px; display: grid; place-items: center; border-radius: 7px;
+  background: color-mix(in srgb, currentColor 12%, transparent); color: var(--focus);
+}
+.command-list [data-group="Accounts"] .command-glyph { color: light-dark(#00785e,#71dfbd); }
+.command-list [data-group="Product"] .command-glyph, .command-list [data-group="File"] .command-glyph { color: light-dark(#a65310,#f7b776); }
+.command-list [data-group="Terminal"] .command-glyph { color: light-dark(#215caa,#8cc7ff); }
+.command-list button[aria-disabled=true] .command-glyph { color: var(--muted); }
+.keycaps { gap: 4px; margin-left: auto; padding-left: 6px; }
+.command-menu kbd, .command-esc {
+  color: var(--muted); font: 12px/18px -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  background: var(--field); padding: 0 5px; border: 1px solid var(--line); min-width: 21px; text-align: center;
+  border-radius: 5px; white-space: nowrap;
+}
+.command-esc { padding: 3px 9px; }
+.command-empty { position: absolute; inset: 50px 0 0; display: grid; justify-items: center; align-content: center; gap: 10px; color: var(--muted); }
+.command-help { border-top: 1px solid var(--line); gap: 16px; padding: 0 14px; font-size: 12px; color: var(--muted); }
+.command-help span { gap: 5px; }
+.command-help button { margin-left: auto; display: flex; align-items: center; gap: 7px; font-size: 12px; }
+@media (max-width: 610px) {
+  .command-menu { width: calc(100vw - 18px); }
+  .command-body { grid-template-columns: 50px minmax(0,1fr); }
+  .command-body nav { padding: 5px; }
+  .command-body nav button span { position: absolute; clip-path: inset(50%); }
+  .command-shell { height: calc(100vh - 20px); grid-template-rows: 46px minmax(0,1fr) 34px; }
+  .command-list button { gap: 6px; padding-inline: 5px; }
+  .command-menu kbd { font-size: 11px; min-width: 16px; padding-inline: 3px; }
+}

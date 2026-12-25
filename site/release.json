@@ -1,0 +1,25 @@
+{
+  "updating": true,
+  "url": "",
+  "size": "",
+  "version": "",
+  "sha256": "",
+  "windows": {
+    "url": "",
+    "size": "",
+    "version": "",
+    "sha256": ""
+  },
+  "linux": {
+    "updating": true,
+    "url": "",
+    "size": "",
+    "version": "",
+    "sha256": "",
+    "also": {
+      "url": "",
+      "size": "",
+      "sha256": ""
+    }
+  }
+}

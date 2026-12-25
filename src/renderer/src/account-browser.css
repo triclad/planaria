@@ -1,0 +1,5 @@
+.account-browser { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.account-browser-link { display: grid; justify-items: start; gap: 8px; margin: 10px 0; padding: 12px 14px; border: 1px solid var(--wait); border-radius: 10px; }
+.account-browser-link p { margin: 0; font-size: 13px; line-height: 1.5; }
+.account-browser-link button { width: auto; margin: 0; }
+.account-browser-link small { color: var(--muted); }

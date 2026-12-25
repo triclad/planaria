@@ -1,0 +1,82 @@
+appId: com.ngmob.planaria
+# The app uses the approved planaria.dev manifest. Never publish artifacts or inject a repository feed at build time.
+publish: null
+productName: Planaria
+directories:
+  output: dist
+  buildResources: resources
+# Only what runs: the bundled app (React and xterm.js are inside out/, so they are dev dependencies) and
+# node-pty's JavaScript plus this platform's native binary. node-pty ships Windows prebuilds and its C++
+# sources (about 60 MB) that a Mac or Linux never loads, so those two leave them out below.
+files:
+  - resources/icon.png
+  - out/**
+  - "!out/extension/**"
+  - "!out/launchkit/**"
+  - package.json
+  - "!node_modules/node-pty/{deps,src,third_party,scripts,typings}/**"
+  - "!node_modules/node-pty/build/{deps,node_gyp_bins}/**"
+  - "!**/*.{map,md,ts,cc,h,gyp,gypi}"
+extraResources:
+  - from: resources/app-update.yml
+    to: app-update.yml
+  - from: out/extension
+    to: extension
+  # Launchkit with its own Python, made by scripts/pack-launchkit.mjs on the system the package is for.
+  - from: out/launchkit
+    to: launchkit
+  # The notices that the code we adapted and carry asks for.
+  - from: NOTICE.md
+    to: NOTICE.md
+asarUnpack:
+  - node_modules/node-pty/**
+# Keep Chromium's English and Chinese resources only.
+electronLanguages: [en, zh_TW, zh_CN, zh-TW, zh-CN]
+# A platform's own list must name a file to include, here package.json: with exclusions alone electron-builder adds the
+# whole repository to the app. scripts/check-contents.mjs stops a package that carries more than it should.
+afterPack: scripts/check-contents.mjs
+mac:
+  files: [package.json, "!node_modules/node-pty/prebuilds/win32-*/**"]
+  category: public.app-category.developer-tools
+  icon: resources/icon.png
+  target: [dmg]
+  # Signed with NGMOB's Developer ID and notarized by Apple when the five secrets are there, ad-hoc signed and
+  # clearly marked when they are not. scripts/pack-mac.mjs decides; see docs/mac-package.md. The hardened
+  # runtime is on both ways, so an ad-hoc test package meets the same limits as the released one.
+  hardenedRuntime: true
+  entitlements: resources/entitlements.mac.plist
+  entitlementsInherit: resources/entitlements.mac.plist
+  extendInfo:
+    NSAppleEventsUsageDescription: A command or agent in a Planaria terminal wants to control another app.
+dmg:
+  format: ULFO   # LZFSE: smaller than the default zlib image, opens on macOS 10.11 and later
+linux:
+  files: [package.json, "!node_modules/node-pty/prebuilds/**"]
+  category: Development
+  icon: resources/icon.png
+  maintainer: NGMOB PTE. LTD. (https://planaria.dev)
+  vendor: NGMOB PTE. LTD.
+  # .deb for Ubuntu, Debian and Mint: a double click installs it, it appears among the apps, and it brings Git and
+  # Chromium's sandbox rule for AppArmor along. The AppImage is for the other distributions. See docs/desktop-packages.md.
+  target: [deb, AppImage]
+deb:
+  artifactName: Planaria-${version}-amd64.deb
+  # electron-builder's own list, plus git, without which no product can be created, and two libraries that Electron needs
+  # and a small desktop may lack (scripts/packages/in-container.sh found the first).
+  depends: [libgtk-3-0, libnotify4, libnss3, libxss1, libxtst6, xdg-utils, libatspi2.0-0, libuuid1, libsecret-1-0, git, libasound2t64 | libasound2, libgbm1]
+appImage:
+  artifactName: Planaria-${version}-x86_64.AppImage
+# The newer AppImage start program needs no FUSE 2, which Ubuntu has not installed since 22.04.
+toolsets:
+  appimage: "1.0.3"
+win:
+  icon: resources/icon.png
+  files: [package.json, "!node_modules/node-pty/prebuilds/{darwin-*,win32-arm64}/**"]
+  target: [nsis]
+nsis:
+  artifactName: Planaria-Setup-${version}-x64.exe
+  # For this person only, so installing asks for no administrator password. One click: no questions, then the app opens.
+  oneClick: true
+  perMachine: false
+  # Removing the app keeps the products and settings.
+  deleteAppDataOnUninstall: false

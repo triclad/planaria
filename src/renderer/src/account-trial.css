@@ -1,0 +1,34 @@
+.account-trial { height: 100vh; overflow: auto; background: var(--surface); padding: clamp(18px, 5vh, 44px) 42px; }
+.account-trial > section { max-width: 780px; margin: 0 auto; }
+.account-trial > section > header, .trial-count, .account-trial > section > .actions {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.account-trial > section > header { color: var(--muted); font-size: 13px; }
+.account-trial > section > header span { display: flex; align-items: center; gap: 8px; }
+.account-trial > section > header strong { color: var(--wait); background: var(--panel); border-radius: 6px; padding: 6px 10px; }
+.account-trial h1 { font-size: 26px; letter-spacing: -.5px; margin: 22px 0 6px; }
+.account-trial > section > p { line-height: 1.65; font-size: 14px; }
+.account-trial .trial-count { margin: 20px 0 8px; }
+.trial-count b { white-space: nowrap; }
+.trial-count button.line { color: var(--focus); width: auto; }
+.trial-rows { display: grid; gap: 6px; margin-bottom: 16px; }
+.trial-rows button {
+  display: grid; grid-template-columns: auto minmax(100px, 1fr) auto auto; align-items: center;
+  padding: 10px 16px; min-height: 58px; gap: 15px; text-align: left; white-space: normal;
+  border: 1px solid var(--line); background: var(--panel); border-radius: 10px;
+}
+.trial-rows button:hover { background: var(--field); border-color: var(--focus); }
+.trial-rows b { font-size: 14px; }
+.trial-rows small { display: block; overflow-wrap: anywhere; }
+.trial-rows span + span, .trial-rows svg { color: var(--muted); }
+.trial-rows button[data-complete=true] :is(span + span, svg:first-child),
+.account-trial > section > .actions b { color: var(--success); }
+.account-trial > section > .actions { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 16px; }
+.account-trial .actions > button { min-height: 36px; }
+@media (max-height: 670px) {
+  .account-trial { padding: 12px 36px; }
+  .account-trial h1 { font-size: 21px; margin: 10px 0 3px; }
+  .account-trial .trial-count, .account-trial > section > .actions { margin-top: 9px; }
+  .trial-rows button { min-height: 46px; padding: 6px 12px; }
+  .account-trial > section > p { font-size: 13px; }
+}

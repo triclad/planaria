@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>两个客户，两个 Claude 账号 · Planaria</title>
+<meta name="description" content="每个档案登录自己的 Claude，启动时核对 Chrome 窗口。">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://planaria.dev/docs/zh/two-clients/">
+<link rel="alternate" hreflang="zh-Hans" href="https://planaria.dev/docs/zh/two-clients/">
+<link rel="alternate" hreflang="en" href="https://planaria.dev/docs/en/two-clients/">
+<meta property="og:title" content="两个客户，两个 Claude 账号">
+<meta property="og:description" content="每个档案登录自己的 Claude，启动时核对 Chrome 窗口。">
+<meta property="og:image" content="https://planaria.dev/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/planaria-favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mk" viewBox="0 0 64 64"><path d="M52 34A20 20 0 1 1 42 16.68" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><g transform="translate(42 16.68) rotate(30)"><path d="M0 -4.5Q3.5 -4.8 5 -9Q9 -6.5 12 -1.2Q12.6 0 12 1.2Q9 6.5 5 9Q3.5 4.8 0 4.5Z" fill="currentColor"/><circle cx="6.4" cy="-2.6" r="1.55" fill="var(--eye,#13123A)"/><circle cx="6.4" cy="2.6" r="1.55" fill="var(--eye,#13123A)"/></g><rect x="25" y="27" width="14" height="14" rx="3.5" fill="#34D399"/></symbol></svg>
+<header class="nav"><div class="wrap"><a class="logo" href="/" aria-label="Planaria · 首页"><svg viewBox="0 0 64 64"><use href="#mk"/></svg>Planaria</a><nav class="links"><a href="/docs/zh/" aria-current="page">教程与案例</a></nav><a class="switch" hreflang="en" lang="en" href="/docs/en/two-clients/">English</a><a class="dl" href="/#download">下载</a></div></header>
+<main class="wrap">
+<div class="layout"><nav class="toc" aria-label="目录"><b>教程</b><ol><li><a href="/docs/zh/first-profile/">建第一个客户档案</a></li><li><a href="/docs/zh/two-clients/" class="on" aria-current="page">两个客户，两个 Claude 账号</a></li><li><a href="/docs/zh/connect-accounts/">接入或注册云账号</a></li><li><a href="/docs/zh/publish-site/">把网站发布到公开网址</a></li><li><a href="/docs/zh/authorize-tab/">只让 AI 操作一个网页</a></li><li><a href="/docs/zh/fix-problems/">常见提示和处理办法</a></li></ol><b>案例</b><ol><li><a href="/docs/zh/case-real-launch/">一次真实发布：上线、更新、退回</a></li><li><a href="/docs/zh/case-wrong-account/">账号换了，先看见再决定</a></li><li><a href="/docs/zh/case-two-clients-day/">示例：一个人服务两个客户的一天</a></li></ol><b>社区与更新</b><ol><li><a href="/docs/zh/community/">社区与帮助</a></li><li><a href="/docs/zh/changelog/">更新日志</a></li></ol></nav><article><h1>两个客户，两个 Claude 账号</h1><p class="lede">每个档案登录自己的 Claude，启动时核对 Chrome 窗口。</p>
+<p>客户甲和客户乙各有一个 Claude 账号。目标是让两边同时开着，各用各的 Chrome。</p>
+<h2>开始之前</h2>
+<ul><li>按<a href="/docs/zh/first-profile/">第一篇教程</a>建好两个档案，绑定两份不同的 Chrome 个人资料。</li><li>两个 Claude 账号都是付费订阅。只有 API 密钥无法连接官方扩展。</li></ul>
+<h2>1. 在档案甲登录 Claude Code</h2>
+<p>打开 <strong>AI 与浏览器</strong>，在 Claude Code 一栏点 <strong>登录</strong>。登录页会在绑定的 Chrome 里打开，由你完成。</p>
+<h2>2. 装好 Claude 扩展</h2>
+<figure><img src="/docs/img/zh/missing.webp" width="1280" height="820" loading="lazy" alt="缺少扩展时的提示"><figcaption>示例账号。没装扩展时，不会发送任何 Chrome 任务。</figcaption></figure>
+<p>点 <strong>安装 Claude 扩展</strong>，在打开的 Chrome 里安装，再用同一个 Claude 账号和组织登录扩展。回到 Planaria 会自动重新检查。</p>
+<h2>3. 核对并绑定</h2>
+<p>点 <strong>核对并绑定这个账号</strong>。Planaria 先征求同意，再请求 Claude 打开一次本机检查页。这一次可能消耗订阅额度。</p>
+<ul><li>打开的是正确的窗口：绑定保存，可以开始工作。</li><li>打开的是另一个窗口，或者十分钟内没有完成：这次会话停止。</li></ul>
+<h2>4. 在档案乙重复一遍</h2>
+<p>点左边乙的头像切换过去，换乙的账号再做一次。甲的会话会继续运行。</p>
+<figure><img src="/docs/img/zh/links.webp" width="1280" height="820" loading="lazy" alt="窗口与进程"><figcaption>示例档案。每个窗口和进程都标明属于谁。</figcaption></figure>
+<p>点头像下方的链接图标，打开 <strong>窗口与进程</strong>，可以看到每个客户开着什么。勾选 <strong>Chrome 跟随档案切换</strong> 后，切换客户时对应的 Chrome 会排到 Planaria 后面第一个。</p>
+<h2>它不能替你做的事</h2>
+<ul><li>Planaria 看不到扩展里登录的是哪个账号，只核对启动时打开的窗口和 Claude Code 的身份。</li><li>启动后请自己确认网站上登录的账号，再让 AI 操作。</li></ul>
+<div class="note">验证进度：错开窗口、换组织等情况已用模拟账号测过。两个真实订阅同时运行的完整验收还没有做完。</div>
+<a class="next" href="/docs/zh/connect-accounts/"><small>下一篇</small>接入或注册云账号</a></article></div>
+</main>
+<footer><div class="wrap"><span>Planaria</span><a href="/">首页</a><a href="/docs/zh/">教程与案例</a><span class="sp">© 2026 NGMOB PTE. LTD.</span></div></footer>
+</body>
+</html>

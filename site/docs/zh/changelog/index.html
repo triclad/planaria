@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>更新日志 · Planaria</title>
+<meta name="description" content="每个版本改了什么（英文）">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://planaria.dev/docs/zh/changelog/">
+<link rel="alternate" hreflang="zh-Hans" href="https://planaria.dev/docs/zh/changelog/">
+<link rel="alternate" hreflang="en" href="https://planaria.dev/docs/en/changelog/">
+<meta property="og:title" content="更新日志">
+<meta property="og:description" content="每个版本改了什么（英文）">
+<meta property="og:image" content="https://planaria.dev/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/planaria-favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mk" viewBox="0 0 64 64"><path d="M52 34A20 20 0 1 1 42 16.68" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><g transform="translate(42 16.68) rotate(30)"><path d="M0 -4.5Q3.5 -4.8 5 -9Q9 -6.5 12 -1.2Q12.6 0 12 1.2Q9 6.5 5 9Q3.5 4.8 0 4.5Z" fill="currentColor"/><circle cx="6.4" cy="-2.6" r="1.55" fill="var(--eye,#13123A)"/><circle cx="6.4" cy="2.6" r="1.55" fill="var(--eye,#13123A)"/></g><rect x="25" y="27" width="14" height="14" rx="3.5" fill="#34D399"/></symbol></svg>
+<header class="nav"><div class="wrap"><a class="logo" href="/" aria-label="Planaria · 首页"><svg viewBox="0 0 64 64"><use href="#mk"/></svg>Planaria</a><nav class="links"><a href="/docs/zh/" aria-current="page">教程与案例</a></nav><a class="switch" hreflang="en" lang="en" href="/docs/en/changelog/">English</a><a class="dl" href="/#download">下载</a></div></header>
+<main class="wrap">
+<div class="layout"><nav class="toc" aria-label="目录"><b>教程</b><ol><li><a href="/docs/zh/first-profile/">建第一个客户档案</a></li><li><a href="/docs/zh/two-clients/">两个客户，两个 Claude 账号</a></li><li><a href="/docs/zh/connect-accounts/">接入或注册云账号</a></li><li><a href="/docs/zh/publish-site/">把网站发布到公开网址</a></li><li><a href="/docs/zh/authorize-tab/">只让 AI 操作一个网页</a></li><li><a href="/docs/zh/fix-problems/">常见提示和处理办法</a></li></ol><b>案例</b><ol><li><a href="/docs/zh/case-real-launch/">一次真实发布：上线、更新、退回</a></li><li><a href="/docs/zh/case-wrong-account/">账号换了，先看见再决定</a></li><li><a href="/docs/zh/case-two-clients-day/">示例：一个人服务两个客户的一天</a></li></ol><b>社区与更新</b><ol><li><a href="/docs/zh/community/">社区与帮助</a></li><li><a href="/docs/zh/changelog/" class="on" aria-current="page">更新日志</a></li></ol></nav><article lang="en"><h1>更新日志</h1>
+<h2>Unreleased</h2>
+<ul><li>Added: <strong>Windows &amp; processes</strong> lists every window, browser, terminal and AI session under its profile, marks the ones whose sign-in or Chrome link changed, and jumps to any of them. Optionally the linked Chrome follows the profile.</li><li>Changed: the Claude account is linked by a real window check. The checkbox for confirming it by hand is gone.</li><li>Fixed: the window check now waits ten minutes, so the first-run questions of Claude Code no longer use it up.</li><li>Fixed: on macOS, Claude Code could not save its sign-in inside a profile (&quot;Couldn't save your login&quot;), and the system could offer to reset the keychain. Each profile now has a keychain of its own.</li><li>Added: while GitHub or Cloudflare waits for you to verify an address, <strong>Find verification email</strong> opens the linked Chrome at that service's messages. Planaria does not read the mailbox.</li><li>Added: <strong>Open new accounts</strong> covers all 14 services. Each shows the cost and what to have ready, opens the official signup page in the linked Chrome, finds the confirmation email and remembers the step. You sign up and pay yourself. Services Planaria cannot check are linked as unverified.</li><li>Fixed: signing in to publish a site, and the pages for buying a domain, opened inside Planaria, where none of your sign-ins exist. They now open in the profile's linked Chrome.</li><li>Changed: sign-in, sign-up, payment and service console pages open only in the Chrome that is linked to the profile. Without a link nothing opens; Planaria asks you to link Chrome first and keeps your progress. The system's default browser is no longer used.</li><li>Changed: buying a domain is marked <strong>Optional</strong> and stays closed until you ask for it. You can skip the step and take it up again later.</li><li>Added: <code>pnpm qa:real</code> launches a real site through the packaged app. The release check now also walks an idea to a public site, a domain purchase and the first Google and GitHub setup, with stand-ins for the outside services.</li><li>Added: licence, contribution and security pages, issue forms and a launch kit.</li><li>Added: six tutorials and three cases in English and Simplified Chinese, on the site and in <code>docs/learn</code>. Each case says whether it is a real record or a fictional example.</li><li>Changed: the home page now speaks to people who work for several clients, and shows the times of one real launch.</li></ul>
+<h2>0.3.5-preview.12</h2>
+<ul><li>Profile-based desktop workspace with linked Chrome profiles and a check of the official Claude extension.</li><li>Account workspace with Skills, resource lists and separately approved tab access.</li><li>Local preview only. It was not published.</li></ul></article></div>
+</main>
+<footer><div class="wrap"><span>Planaria</span><a href="/">首页</a><a href="/docs/zh/">教程与案例</a><span class="sp">© 2026 NGMOB PTE. LTD.</span></div></footer>
+</body>
+</html>

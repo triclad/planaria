@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question
+    url: https://github.com/triclad/planaria/discussions/categories/q-a
+    about: Questions about using Planaria. 中文提问也可以。
+  - name: Report a security problem
+    url: https://github.com/triclad/planaria/security/advisories/new
+    about: Stays private between you and the maintainers.

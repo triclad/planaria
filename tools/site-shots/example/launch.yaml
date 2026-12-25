@@ -1,0 +1,13 @@
+version: 1
+product:
+  name: '出门清单'
+  slug: 'packing-list'
+surfaces:
+  web: {}
+google:
+  create_project: false
+analytics:
+  events:
+    item_created:
+      'on':
+        - 'web'

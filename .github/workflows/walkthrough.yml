@@ -1,0 +1,128 @@
+# The newcomer's walk through the packaged app: idea → product → tests → launch guide → signed Android bundle.
+# Runs only when asked: by hand, or by adding a label to a pull request. `walkthrough` runs Linux and Windows;
+# `walkthrough-mac` runs macOS, whose minutes cost about 10x Linux minutes.
+name: walkthrough
+on:
+  workflow_dispatch:
+    inputs:
+      mac:
+        description: Also run on macOS (about 10x the minutes)
+        type: boolean
+        default: false
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+concurrency:
+  group: walkthrough-${{ github.ref }}-${{ github.event.label.name || 'manual' }}
+  cancel-in-progress: true
+jobs:
+  linux:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'walkthrough'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm dist:linux
+      - name: a desktop with a keychain
+        run: sudo apt-get update -q && sudo apt-get install -yq xvfb gnome-keyring dbus-x11 fonts-noto-cjk
+      - name: walk
+        env:
+          PLANARIA_PASSWORD_STORE: gnome-libsecret
+          PLANARIA_WALK_CACHE: ${{ runner.temp }}/gradle-cache.txt
+        run: |
+          cat > "$RUNNER_TEMP/walk.sh" <<'SH'
+          printf '\n' | gnome-keyring-daemon --unlock --components=secrets > /dev/null
+          node scripts/walkthrough.mjs walkthrough-linux dist/linux-unpacked/planaria; first=$?
+          node scripts/walkthrough-research.mjs walkthrough-linux/research; second=$?
+          node scripts/infrastructure-walk.mjs walkthrough-linux/infrastructure zh-CN dist/linux-unpacked/planaria; third=$?
+          exit $((first + second + third))
+          SH
+          xvfb-run -a -s "-screen 0 1360x900x24" dbus-run-session -- bash "$RUNNER_TEMP/walk.sh"
+      # The bundles from the walk, installed on an Android emulator as Google Play would: as APKs made from the bundle.
+      # The runner's Android SDK comes with its licence accepted; stdin is closed, so nothing here can accept another one.
+      - name: run the bundles on an emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          # The emulator wants 7.4 GB free. These come with the throwaway runner and nothing here uses them.
+          sudo rm -rf /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/dotnet /usr/share/swift
+          df -h /tmp
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator "system-images;android-36;google_apis;x86_64" < /dev/null > "$RUNNER_TEMP/sdk.log" || { tail -20 "$RUNNER_TEMP/sdk.log"; exit 1; }
+          node scripts/android-emulator.mjs walkthrough-linux "$(cat "$RUNNER_TEMP/gradle-cache.txt")"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: walkthrough-linux, path: walkthrough-linux, retention-days: 14 }
+      - uses: actions/upload-artifact@v4
+        with: { name: planaria-linux, path: dist/*.AppImage, retention-days: 3, compression-level: 0 }
+
+  windows:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'walkthrough'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm dist:win
+      - name: walk
+        run: node scripts/walkthrough.mjs walkthrough-windows dist/win-unpacked/Planaria.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: walkthrough-windows, path: walkthrough-windows, retention-days: 14 }
+      - uses: actions/upload-artifact@v4
+        with: { name: planaria-windows, path: 'dist/*.exe', retention-days: 3, compression-level: 0 }
+
+  mac:
+    if: github.event_name == 'workflow_dispatch' && inputs.mac || github.event.label.name == 'walkthrough-mac'
+    runs-on: macos-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      # Signed and notarized when the five secrets exist, ad-hoc and marked as such when none do (docs/mac-package.md).
+      # Only this step sees them. Apple's answer usually takes minutes; the limit keeps a slow one from costing an hour.
+      - name: pack
+        id: pack
+        timeout-minutes: 40
+        run: node scripts/pack-mac.mjs
+        env:
+          MAC_CERTIFICATE_P12: ${{ secrets.MAC_CERTIFICATE_P12 }}
+          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+      - name: check the signature, Apple's notarization and Gatekeeper
+        run: pnpm check:mac
+      - name: walk
+        run: node scripts/walkthrough.mjs walkthrough-mac dist/mac-arm64/Planaria.app/Contents/MacOS/Planaria
+      - name: walk the domain purchase in the same package
+        if: ${{ !cancelled() && steps.pack.outcome == 'success' }}
+        run: node scripts/domain-walk.mjs walkthrough-mac/domain dist/mac-arm64/Planaria.app/Contents/MacOS/Planaria
+      - name: walk the infrastructure profile in the same package
+        if: ${{ !cancelled() && steps.pack.outcome == 'success' }}
+        run: node scripts/infrastructure-walk.mjs walkthrough-mac/infrastructure zh-CN dist/mac-arm64/Planaria.app/Contents/MacOS/Planaria
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: walkthrough-mac, path: walkthrough-mac, retention-days: 14 }
+      # The package that was walked, so nobody needs a second macOS run to get one.
+      - uses: actions/upload-artifact@v4
+        with: { name: '${{ steps.pack.outputs.artifact }}', path: dist/*.dmg, if-no-files-found: error, retention-days: 14, compression-level: 0 }

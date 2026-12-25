@@ -1,0 +1,5 @@
+{
+  "extensionName": { "message": "Planaria · Connect tab" },
+  "extensionDescription": { "message": "Connect one signed-in tab to a Planaria agent or share a single text selection." },
+  "toolbarTitle": { "message": "Connect tab to Planaria" }
+}

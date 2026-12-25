@@ -1,0 +1,48 @@
+.tab-tools, .dialog-controls, .window-controls { display: inline-flex; flex: none; align-items: center; }
+.tab-tools { gap: 9px; }
+.window-controls {
+  padding: 0 1px; gap: 1px; border: 1px solid var(--line); border-radius: 8px;
+  background: color-mix(in srgb, var(--field) 64%, transparent); -webkit-app-region: no-drag;
+}
+.window-controls button.icon[data-window] {
+  width: 27px; height: 26px; min-height: 0; margin: 0; padding: 0; color: var(--muted);
+  border: 0; border-radius: 6px; background: transparent;
+}
+.window-controls button.icon:not(:disabled):hover { background: var(--control); color: var(--text); }
+.window-controls [data-window=close]:not(:disabled):hover { background: #b63232; color: #fff; }
+.tab-tools .window-controls, .terminal-toolbar .window-controls { background: transparent; }
+.tab-strip nav { min-width: 0; }
+.app:has(.sessions[data-maximized=true]) { grid-template-columns: minmax(0, 1fr); }
+.app:has(.sessions[data-maximized=true]) > :is(.sidebar, .inspector) { display: none; }
+.mac .sessions[data-maximized=true] .tab-strip { padding-left: 89px; }
+.app:has(.sessions[data-maximized=true]) .main { border-radius: 0; border-inline: none; }
+.session-close {
+  background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 14px;
+  width: min(420px, 90vw); padding: 24px; box-shadow: 0 20px 60px #0005;
+}
+.session-close::backdrop { background: #0008; }
+.session-close h2 { font-size: 17px; }
+.session-close p { margin: 10px 0 20px; }
+.session-close .actions { flex-wrap: wrap; justify-content: flex-end; }
+.session-close :is([data-action=stop-close],[data-action=cancel-signin-close]) { color: var(--danger); }
+#window-shelf:empty, dialog[data-minimized=true] { display: none; }
+#window-shelf:not(:empty) {
+  display: flex; height: 40px; gap: 6px; align-items: center; background: var(--top);
+  overflow-x: auto; scrollbar-width: thin; padding: 0 10px; border-top: 1px solid var(--line);
+}
+#window-shelf button { flex: none; padding: 4px 9px; font-size: 12px; }
+#window-shelf button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 28vw; }
+#window-shelf [data-verified=true] { color: var(--success); }
+#root:has(#window-shelf:not(:empty)) > :is(.app, .account-trial) { height: calc(100dvh - 40px); }
+dialog:is(.setup,.updates)[open][data-maximized=true] {
+  width: calc(100vw - 16px); max-width: none; height: calc(100dvh - 52px); max-height: none;
+  margin: 44px 8px 8px; border-radius: 10px; display: flex; flex-direction: column;
+}
+dialog.setup[data-maximized=true] > :is(.setup-body,.plan-active,article,form,.guided-steps) {
+  flex: 1; min-height: 0; max-height: none; height: auto;
+}
+dialog.setup[data-maximized=true] .plan-active article { max-height: none; }
+dialog.setup[data-maximized=true] .new-product-body { flex: 1; align-content: start; }
+dialog.setup[data-maximized=true] > header { flex: none; }
+dialog.updates[data-maximized=true] .updates-list { flex: 1; max-height: none; }
+dialog.setup header > strong { min-width: 0; overflow-wrap: anywhere; }

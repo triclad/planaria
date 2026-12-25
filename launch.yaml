@@ -1,0 +1,47 @@
+# launch.yaml — Planaria's launch stack, read by launchkit.
+#
+# Product facts only; organisation settings come from the machine that runs launchkit.
+# Unknown values: "TODO(owner): <what> — <where>" is read as unset. Ids are written back by `launch apply`.
+
+version: 1
+
+product:
+  name: Planaria
+  slug: planaria
+  domain: planaria.dev
+  locales: [en, zh-Hant]
+  timezone: Asia/Singapore
+  currency: USD
+
+surfaces:
+  web:
+    repo: triclad/planaria  # the Planaria app and its site
+
+google:
+  ga4:
+    retention: FOURTEEN_MONTHS
+    enhanced_measurement:
+      outbound_clicks: false
+      form_interactions: false
+    bigquery_export: false
+  gtm:
+    user_provided_data: false
+    events:
+      install_copy: [method]       # copied the install command
+      checklist_view: [product]    # selected an example task in the workspace demo
+  search_console:
+    sitemaps: [sitemap.xml]
+
+cloudflare:
+  pages:
+    project: planaria            # served at planaria.dev and planaria.pages.dev
+    noindex: true                # not indexed until launch
+    subdomain: planaria.pages.dev
+
+conversions:
+  activation: {event: install_copy, import: false}
+
+analytics:
+  events:
+    install_copy: {params: [method], on: [web]}
+    checklist_view: {params: [product], on: [web]}

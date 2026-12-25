@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>只让 AI 操作一个网页 · Planaria</title>
+<meta name="description" content="通过 Planaria 扩展授权一个标签页，每次点击都由你批准。">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://planaria.dev/docs/zh/authorize-tab/">
+<link rel="alternate" hreflang="zh-Hans" href="https://planaria.dev/docs/zh/authorize-tab/">
+<link rel="alternate" hreflang="en" href="https://planaria.dev/docs/en/authorize-tab/">
+<meta property="og:title" content="只让 AI 操作一个网页">
+<meta property="og:description" content="通过 Planaria 扩展授权一个标签页，每次点击都由你批准。">
+<meta property="og:image" content="https://planaria.dev/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/planaria-favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mk" viewBox="0 0 64 64"><path d="M52 34A20 20 0 1 1 42 16.68" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><g transform="translate(42 16.68) rotate(30)"><path d="M0 -4.5Q3.5 -4.8 5 -9Q9 -6.5 12 -1.2Q12.6 0 12 1.2Q9 6.5 5 9Q3.5 4.8 0 4.5Z" fill="currentColor"/><circle cx="6.4" cy="-2.6" r="1.55" fill="var(--eye,#13123A)"/><circle cx="6.4" cy="2.6" r="1.55" fill="var(--eye,#13123A)"/></g><rect x="25" y="27" width="14" height="14" rx="3.5" fill="#34D399"/></symbol></svg>
+<header class="nav"><div class="wrap"><a class="logo" href="/" aria-label="Planaria · 首页"><svg viewBox="0 0 64 64"><use href="#mk"/></svg>Planaria</a><nav class="links"><a href="/docs/zh/" aria-current="page">教程与案例</a></nav><a class="switch" hreflang="en" lang="en" href="/docs/en/authorize-tab/">English</a><a class="dl" href="/#download">下载</a></div></header>
+<main class="wrap">
+<div class="layout"><nav class="toc" aria-label="目录"><b>教程</b><ol><li><a href="/docs/zh/first-profile/">建第一个客户档案</a></li><li><a href="/docs/zh/two-clients/">两个客户，两个 Claude 账号</a></li><li><a href="/docs/zh/connect-accounts/">接入或注册云账号</a></li><li><a href="/docs/zh/publish-site/">把网站发布到公开网址</a></li><li><a href="/docs/zh/authorize-tab/" class="on" aria-current="page">只让 AI 操作一个网页</a></li><li><a href="/docs/zh/fix-problems/">常见提示和处理办法</a></li></ol><b>案例</b><ol><li><a href="/docs/zh/case-real-launch/">一次真实发布：上线、更新、退回</a></li><li><a href="/docs/zh/case-wrong-account/">账号换了，先看见再决定</a></li><li><a href="/docs/zh/case-two-clients-day/">示例：一个人服务两个客户的一天</a></li></ol><b>社区与更新</b><ol><li><a href="/docs/zh/community/">社区与帮助</a></li><li><a href="/docs/zh/changelog/">更新日志</a></li></ol></nav><article><h1>只让 AI 操作一个网页</h1><p class="lede">通过 Planaria 扩展授权一个标签页，每次点击都由你批准。</p>
+<p>有时只想让 AI 看一个网页，不想把整个浏览器交给它。这时用 <strong>Planaria 受管模式</strong>。</p>
+<h2>怎么做</h2>
+<ol><li>打开 <strong>AI 与浏览器</strong>，选 <strong>Planaria 受管模式</strong>，再点 <strong>打开账号工作台</strong>。</li><li>选一项服务，把任务设为 <strong>在授权网页上查看权限</strong>，点 <strong>让 AI 操作</strong>。</li><li>在绑定的 Chrome 里打开那个网页，确认右上角登录的是正确的账号。</li><li>在 Planaria 点 <strong>生成一次性配对码</strong>，到那个标签页点 Planaria 扩展，粘贴代码。</li><li>AI 请求点击时，先看清目标，再决定批准或拒绝。</li></ol>
+<figure><img src="/docs/img/zh/permission.webp" width="1650" height="1050" loading="lazy" alt="网页授权面板"><figcaption>示例账号。连接之前先核对网站和账号。</figcaption></figure>
+<p>第一次使用要安装 Planaria 扩展。它还没有上架 Chrome 应用商店，目前通过 <strong>扩展文件夹</strong> 手动加载。</p>
+<h2>界限</h2>
+<ul><li>一次只授权一个标签页，最多 15 分钟。</li><li>查看权限的任务不能输入文字。</li><li>页面标题和控件文字可能发送给你使用的 AI 服务商。</li><li>随时可以 <strong>断开标签页连接</strong>。断开之前已经发出的内容收不回来。</li></ul>
+<a class="next" href="/docs/zh/fix-problems/"><small>下一篇</small>常见提示和处理办法</a></article></div>
+</main>
+<footer><div class="wrap"><span>Planaria</span><a href="/">首页</a><a href="/docs/zh/">教程与案例</a><span class="sp">© 2026 NGMOB PTE. LTD.</span></div></footer>
+</body>
+</html>

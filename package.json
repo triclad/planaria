@@ -1,0 +1,73 @@
+{
+  "name": "planaria",
+  "productName": "Planaria",
+  "version": "0.3.5-preview.12",
+  "private": true,
+  "description": "Manage service accounts, API keys and MCP connections in one desktop app. Use Skills to guide AI through the controls.",
+  "homepage": "https://planaria.dev",
+  "author": "NGMOB",
+  "license": "MIT",
+  "main": "out/main/index.js",
+  "scripts": {
+    "build:extension": "vite build src/extension --outDir ../../out/extension",
+    "dev": "pnpm build:extension && electron-vite dev",
+    "build": "pnpm build:extension && electron-vite build",
+    "build:launchkit": "node scripts/pack-launchkit.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "dist:dir": "pnpm build && pnpm build:launchkit && electron-builder --dir --config.mac.identity=-",
+    "postinstall": "electron-builder install-app-deps",
+    "dist:mac": "pnpm build && node scripts/pack-mac.mjs",
+    "check:mac": "node scripts/check-mac.mjs",
+    "qa:browser": "node scripts/browser-walk.mjs",
+    "qa:menu": "node scripts/menu-walk.mjs",
+    "qa:enrollment": "node scripts/infrastructure-walk.mjs --enrollment",
+    "qa:signin": "node scripts/signin-walk.mjs",
+    "qa:terminal": "node scripts/terminal-walk.mjs",
+    "qa:updates": "node scripts/updates-walk.mjs",
+    "qa:accounts": "node scripts/release-check.mjs local",
+    "qa:mac": "node scripts/release-check.mjs mac",
+    "qa:verify": "node scripts/release-check.mjs verify",
+    "qa:launch": "node scripts/walkthrough.mjs",
+    "qa:real": "node scripts/real-launch.mjs",
+    "qa:assist": "node scripts/release-check.mjs assist",
+    "qa:gate": "node scripts/release-check.mjs gate",
+    "dist:win": "pnpm build && pnpm build:launchkit && electron-builder --win --x64 --publish never",
+    "dist:linux": "pnpm build && pnpm build:launchkit && electron-builder --linux --x64 --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11",
+    "js-yaml": "4.3.3",
+    "node-pty": "^1.1.0"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron",
+      "node-pty",
+      "esbuild"
+    ]
+  },
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  }
+}

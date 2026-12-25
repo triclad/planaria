@@ -1,0 +1,67 @@
+# macOS DMG, signed and notarized when the repository has the signing secrets. Runs only when asked: by hand, or by adding the
+# `build-mac` label to a pull request (macOS runners cost about 10x Linux minutes).
+name: build-mac
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+jobs:
+  dmg:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'build-mac'
+    runs-on: macos-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      # Signed and notarized when the five secrets exist, ad-hoc and marked as such when none do (docs/mac-package.md).
+      # Only this step sees them. Apple's answer usually takes minutes; the limit keeps a slow one from costing an hour.
+      - name: pack
+        id: pack
+        timeout-minutes: 40
+        run: node scripts/pack-mac.mjs
+        env:
+          MAC_CERTIFICATE_P12: ${{ secrets.MAC_CERTIFICATE_P12 }}
+          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+      - name: Verify the DMG, account signup, resource reads and workbench
+        run: pnpm qa:verify --manifest=dist/mac-package.json
+      - name: Keep the redacted acceptance report
+        if: always() && steps.pack.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-automatic-verification
+          path: |
+            dist/verification/summary.json
+            dist/verification/VERIFICATION.md
+          if-no-files-found: warn
+          retention-days: 14
+      - name: size report
+        run: |
+          ls -l dist/*.dmg
+          APP=dist/mac-arm64/Planaria.app/Contents
+          du -sh dist/mac-arm64/Planaria.app "$APP/Frameworks/Electron Framework.framework" "$APP/Resources/app.asar" "$APP/Resources/app.asar.unpacked" 2>/dev/null
+          du -sh "$APP/Frameworks/Electron Framework.framework/Versions/A/Resources/"*.lproj 2>/dev/null | wc -l
+          du -sh "$APP/Resources/app.asar.unpacked/node_modules/"* 2>/dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.pack.outputs.artifact }}
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/SHA256SUMS
+            dist/mac-package.json
+          if-no-files-found: error
+          retention-days: 14

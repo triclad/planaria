@@ -1,0 +1,31 @@
+.setup.directions { width: min(980px, 95vw); }
+.directions .setup-body { height: min(740px, 86vh); grid-template-columns: 200px minmax(0, 1fr); }
+.directions header .path { margin-left: auto; }
+.directions nav { overflow-y: auto; }
+.directions nav h2 { padding: 12px 6px 6px; }
+.directions button, .directions input, .directions textarea, .directions select { font-size: 12px; }
+.direction-policy { font-size: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--field); line-height: 1.5; }
+.direction-form { display: grid; gap: 10px; }
+.direction-form > label, .direction-row > label { display: grid; gap: 4px; font-size: 12px; font-weight: 500; }
+.direction-form textarea { min-height: 64px; }
+.direction-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.direction-row > input { flex: 1; min-width: 160px; }
+.direction-row fieldset { display: flex; gap: 10px; border: 0; padding: 0; margin: 0; font-size: 12px; }
+.direction-row fieldset label { display: flex; align-items: center; gap: 4px; }
+.direction-row input[type=checkbox] { width: auto; accent-color: var(--focus); }
+.direction-candidate { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; }
+.direction-candidate.chosen { border-color: var(--focus); }
+.direction-candidate ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.direction-candidate li { display: flex; align-items: center; gap: 8px; font-size: 12px; overflow-wrap: anywhere; }
+.direction-badge { font-size: 11px; padding: 2px 7px; border-radius: 5px; white-space: nowrap; }
+.direction-badge.data { color: var(--focus); background: color-mix(in srgb, var(--focus) 12%, var(--field)); }
+.direction-badge.sample { color: var(--wait); background: color-mix(in srgb, var(--wait) 16%, var(--field)); font-weight: 600; }
+.direction-score { font-size: 12px; color: var(--muted); }
+.direction-sample { color: var(--wait); border: 1px solid var(--wait); border-radius: 7px; padding: 8px 10px; font-weight: 600; font-size: 12px; }
+.direction-report { display: grid; gap: 8px; }
+.direction-report pre { white-space: pre-wrap; user-select: text; font-size: 12px; line-height: 1.55; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--field); }
+.direction-row > label.direction-check { display: flex; align-items: center; gap: 6px; font-weight: 400; }
+.direction-check input[type=checkbox] { flex: none; }
+.direction-warning { color: var(--wait); }
+.direction-refused { color: var(--wait); }
+.direction-signin { font-size: 12px; }

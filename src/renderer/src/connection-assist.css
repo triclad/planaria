@@ -1,0 +1,35 @@
+.connection-assist {
+  flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; padding: clamp(16px, 5vh, 62px) 20px;
+  container-type: inline-size; background: var(--surface);
+}
+.assist-content { width: min(100%, 590px); margin: auto; }
+.assist-identity, .assist-agent, .assist-status h1, .assist-buttons, .assist-footer { display: flex; align-items: center; }
+.assist-identity { gap: 12px; margin: 0 0 18px; flex-wrap: wrap; }
+.assist-identity div { display: grid; gap: 3px; }
+.assist-identity b { font-size: 17px; font-weight: 600; }
+.assist-identity small { font-size: 12px; color: var(--muted); }
+.assist-agent { gap: 7px; font-weight: 500; margin-left: auto; }
+.assist-status {
+  background: var(--panel); border: 1px solid var(--line); padding: 26px; border-radius: 14px;
+}
+.assist-status h1 { margin: 0; gap: 10px; font-size: 21px; font-weight: 600; letter-spacing: -.025em; line-height: 1.35; }
+.assist-status p { font-size: 14px; color: var(--muted); margin: 9px 0 0; line-height: 1.65; }
+.assist-status p.assist-warning { color: var(--wait); }
+.assist-status h1 svg { color: var(--success); }
+.assist-buttons { margin-top: 24px; gap: 8px; flex-wrap: wrap; }
+.assist-buttons button, .assist-footer button { white-space: normal; min-height: 33px; }
+.assist-footer { justify-content: space-between; flex-wrap: wrap; margin-top: 10px; gap: 6px; }
+.assist-footer button { width: auto; font-size: 12px; }
+.assist-footer .line { color: var(--focus); }
+.assist-output { height: clamp(146px, 26vh, 290px); display: flex; border: 1px solid var(--line); border-radius: 9px; margin-top: 12px; }
+.assist-spin {
+  display: inline-block; flex: none; width: 16px; height: 16px; border: 2px solid var(--line); border-radius: 50%;
+  border-top-color: var(--focus); animation: assist-rotate 1s linear infinite;
+}
+@keyframes assist-rotate { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .assist-spin { animation: none; } }
+@container (width < 430px) {
+  .assist-status { padding: 16px; }
+  .assist-status h1 { font-size: 18px; }
+  .assist-buttons { margin-top: 16px; }
+}

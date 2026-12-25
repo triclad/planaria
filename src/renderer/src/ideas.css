@@ -1,0 +1,44 @@
+.setup.ideas { width: min(920px, 95vw); }
+.ideas .setup-body { height: min(690px, 82vh); grid-template-columns: 178px minmax(0, 1fr); }
+.ideas header .path { margin-left: auto; }
+.ideas nav { overflow-y: auto; }
+.ideas nav h2 { padding: 14px 10px 6px; }
+.ideas nav .idea-recent { font-size: 12px; }
+.ideas .idea-recent span { color: var(--text); }
+.ideas article { gap: 14px; }
+.ideas article > .actions { min-height: 32px; }
+.ideas button, .ideas select, .ideas input, .ideas textarea { font-size: 12px; }
+.ideas .idea-editor, .idea-report, .idea-summary, .idea-agent { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
+.idea-title { display: grid; gap: 12px; grid-template-columns: minmax(0,1fr) 122px 130px; }
+.idea-fields { display: grid; gap: 10px 14px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.idea-fields > label:last-child { grid-column: 1 / -1; }
+.idea-editor label { display: grid; gap: 5px; font-weight: 500; font-size: 12px; }
+.idea-editor input, .idea-editor textarea, .idea-editor select { font-weight: 400; }
+.ideas .idea-editor select { margin-top: 0; }
+.idea-editor textarea { line-height: 1.42; min-height: 56px; }
+.idea-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.idea-row > :first-child { flex: 1; min-width: 0; margin-right: auto; }
+.idea-row select { width: auto; }
+.idea-save { position: sticky; bottom: -20px; padding: 10px 0; border-top: 1px solid var(--line); background: var(--surface); }
+.idea-report strong { font-size: 17px; }
+.idea-report, .idea-card { overflow-wrap: anywhere; }
+.idea-card {
+  justify-content: flex-start;
+  text-align: left;
+  border-color: var(--line);
+  background: var(--field);
+  padding: 12px;
+}
+.idea-card > span:first-child { min-width: 0; flex: 1; }
+.idea-card strong, .idea-card small { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.idea-card strong { font-size: 14px; }
+.idea-badge { color: var(--focus); border-radius: 5px; font-size: 12px; padding: 3px 8px; background: color-mix(in srgb, var(--focus) 12%, var(--field)); }
+.idea-agent { padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--field); gap: 8px; }
+.idea-agent label { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.idea-agent input[type=checkbox] { width: auto; accent-color: var(--focus); }
+.idea-summary section, .idea-findings { padding-top: 12px; border-top: 1px solid var(--line); }
+.idea-summary p, .idea-findings pre { white-space: pre-wrap; user-select: text; color: var(--text); line-height: 1.55; }
+.idea-summary section p { margin: 4px 0 0; }
+.idea-summary ul { margin: 0; padding-left: 18px; }
+.idea-summary li::marker { color: var(--focus); }
+.idea-findings pre { font: inherit; overflow-wrap: anywhere; }

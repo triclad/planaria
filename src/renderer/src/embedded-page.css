@@ -1,0 +1,25 @@
+dialog.embedded-page {
+  margin: 0; padding: 0; width: 100vw; max-width: none; height: 100vh; max-height: none;
+  background: var(--surface); border: 0; color: var(--text); overflow: hidden;
+}
+.embedded-page header {
+  height: 78px; padding: 8px 18px 8px 84px; display: flex; align-items: center; gap: 6px;
+  background: var(--shell); border-bottom: 1px solid var(--line); -webkit-app-region: drag;
+}
+.embedded-page button, .embedded-address { -webkit-app-region: no-drag; }
+.embedded-page header { overflow: hidden; }
+dialog.embedded-page[data-maximized=false] { margin: 6vh 6vw; width: 88vw; height: 88vh; }
+.embedded-page[data-maximized=false] header { padding-left: 12px; }
+.embedded-page[data-maximized=false]::backdrop { background: #0008; }
+.embedded-page header > button:first-child svg { transform: rotate(180deg); }
+.embedded-page button { flex: none; width: auto; white-space: nowrap; padding-inline: 10px; }
+.embedded-address { flex: 1; margin-inline: 5px; min-width: 0; }
+.embedded-address strong, .embedded-address small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.embedded-address small { color: var(--muted); }
+.embedded-address .warn { white-space: normal; line-height: 1.25; color: var(--wait); }
+.device-link { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 12px 0; }
+.device-link canvas { width: min(230px,100%); height: auto; image-rendering: pixelated; }
+.device-link > div { flex: 1 1 140px; min-width: 0; }
+.device-link button { margin-block: 10px; }
+.device-link summary { cursor: pointer; color: var(--muted); }
+.device-link .infra-address { max-height: 86px; overflow: auto; overflow-wrap: anywhere; user-select: text; }

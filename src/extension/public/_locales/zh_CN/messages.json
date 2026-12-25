@@ -1,0 +1,5 @@
+{
+  "extensionName": { "message": "Planaria · 连接标签页" },
+  "extensionDescription": { "message": "将一个已登录的标签页连接到 Planaria 智能体，或一次性分享所选文字。" },
+  "toolbarTitle": { "message": "将标签页连接到 Planaria" }
+}

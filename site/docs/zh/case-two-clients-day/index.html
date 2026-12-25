@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>示例：一个人服务两个客户的一天 · Planaria</title>
+<meta name="description" content="虚构的自由开发者，说明档案怎么融入日常工作。">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://planaria.dev/docs/zh/case-two-clients-day/">
+<link rel="alternate" hreflang="zh-Hans" href="https://planaria.dev/docs/zh/case-two-clients-day/">
+<link rel="alternate" hreflang="en" href="https://planaria.dev/docs/en/case-two-clients-day/">
+<meta property="og:title" content="示例：一个人服务两个客户的一天">
+<meta property="og:description" content="虚构的自由开发者，说明档案怎么融入日常工作。">
+<meta property="og:image" content="https://planaria.dev/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/planaria-favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mk" viewBox="0 0 64 64"><path d="M52 34A20 20 0 1 1 42 16.68" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><g transform="translate(42 16.68) rotate(30)"><path d="M0 -4.5Q3.5 -4.8 5 -9Q9 -6.5 12 -1.2Q12.6 0 12 1.2Q9 6.5 5 9Q3.5 4.8 0 4.5Z" fill="currentColor"/><circle cx="6.4" cy="-2.6" r="1.55" fill="var(--eye,#13123A)"/><circle cx="6.4" cy="2.6" r="1.55" fill="var(--eye,#13123A)"/></g><rect x="25" y="27" width="14" height="14" rx="3.5" fill="#34D399"/></symbol></svg>
+<header class="nav"><div class="wrap"><a class="logo" href="/" aria-label="Planaria · 首页"><svg viewBox="0 0 64 64"><use href="#mk"/></svg>Planaria</a><nav class="links"><a href="/docs/zh/" aria-current="page">教程与案例</a></nav><a class="switch" hreflang="en" lang="en" href="/docs/en/case-two-clients-day/">English</a><a class="dl" href="/#download">下载</a></div></header>
+<main class="wrap">
+<div class="layout"><nav class="toc" aria-label="目录"><b>教程</b><ol><li><a href="/docs/zh/first-profile/">建第一个客户档案</a></li><li><a href="/docs/zh/two-clients/">两个客户，两个 Claude 账号</a></li><li><a href="/docs/zh/connect-accounts/">接入或注册云账号</a></li><li><a href="/docs/zh/publish-site/">把网站发布到公开网址</a></li><li><a href="/docs/zh/authorize-tab/">只让 AI 操作一个网页</a></li><li><a href="/docs/zh/fix-problems/">常见提示和处理办法</a></li></ol><b>案例</b><ol><li><a href="/docs/zh/case-real-launch/">一次真实发布：上线、更新、退回</a></li><li><a href="/docs/zh/case-wrong-account/">账号换了，先看见再决定</a></li><li><a href="/docs/zh/case-two-clients-day/" class="on" aria-current="page">示例：一个人服务两个客户的一天</a></li></ol><b>社区与更新</b><ol><li><a href="/docs/zh/community/">社区与帮助</a></li><li><a href="/docs/zh/changelog/">更新日志</a></li></ol></nav><article><span class="badge example">虚构示例</span><h1>示例：一个人服务两个客户的一天</h1><p class="lede">虚构的自由开发者，说明档案怎么融入日常工作。</p>
+<p>这是虚构的例子，用来说明用法，不是用户评价。</p>
+<h2>人物</h2>
+<p>阿岚一个人接外包，手上有两个客户。Harbor 用自己的 Cloudflare 和 GitHub 组织，Orchard 只给了 Google Cloud 权限。两家都要求用他们提供的 Claude 账号。</p>
+<h2>以前</h2>
+<p>两个 Chrome 窗口长得几乎一样。每次切换客户，都要在终端里换一次 GitHub 登录，再检查一次 Google Cloud 当前项目。忙起来就会漏掉一步。</p>
+<h2>现在</h2>
+<table><thead><tr><th>时间</th><th>阿岚做什么</th><th>Planaria 里发生什么</th></tr></thead><tbody><tr><td data-h="时间">9:30</td><td data-h="阿岚做什么">点 Harbor 的头像</td><td data-h="Planaria 里发生什么">终端、Claude Code 和 Chrome 都是 Harbor 的</td></tr><tr><td data-h="时间">10:00</td><td data-h="阿岚做什么">让 Claude Code 改网站</td><td data-h="Planaria 里发生什么">启动时核对打开的 Chrome 窗口</td></tr><tr><td data-h="时间">11:00</td><td data-h="阿岚做什么">Orchard 发来急事，点 Orchard 的头像</td><td data-h="Planaria 里发生什么">Harbor 的任务继续运行</td></tr><tr><td data-h="时间">14:00</td><td data-h="阿岚做什么">回到 Harbor，打开发布引导</td><td data-h="Planaria 里发生什么">确认框写明网址和 Harbor 的 Cloudflare 账号</td></tr><tr><td data-h="时间">14:05</td><td data-h="阿岚做什么">看清账号，点确认</td><td data-h="Planaria 里发生什么">上线后从公开网址核对</td></tr></tbody></table>
+<h2>哪些事还是阿岚自己做</h2>
+<p>登录、付款、点确认，以及决定改得对不对。</p>
+<h2>你的情况像吗？</h2>
+<p>如果你也同时服务两个以上的客户，我们想听听你上一次用错账号是怎么发现的。方式见<a href="/docs/zh/community/">社区页</a>。</p>
+<a class="next" href="/docs/zh/community/"><small>下一篇</small>社区与帮助</a></article></div>
+</main>
+<footer><div class="wrap"><span>Planaria</span><a href="/">首页</a><a href="/docs/zh/">教程与案例</a><span class="sp">© 2026 NGMOB PTE. LTD.</span></div></footer>
+</body>
+</html>

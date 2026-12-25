@@ -1,0 +1,366 @@
+<section id="before">
+<h2>开始之前</h2>
+<p>这篇教程会带你做出一个真的能打开的网站。例子叫「出门清单」：选好去哪、去几天，就得到一份能打勾的行李清单。<a href="https://planaria-launch-test-1222.pages.dev/">它现在就在网上</a>，可以先点开玩一下，它会先问你同不同意统计访问。</p>
+<p>这是一份 0.3.3 版的项目实操记录。只想整理账号、使用 Skills 或授权网页时，可以从<a href="/blog/planaria-intro/">账号工作台入门</a>开始。下面的示例使用自己的 AI 工具写代码，发布前仍需核对账号、权限和操作范围。</p>
+<h3>要准备的东西</h3>
+<div class="tbl"><table><thead><tr><th>东西</th><th>用来做什么</th><th>费用</th></tr></thead><tbody>
+<tr><td>一台电脑</td><td>Apple 芯片（M 系列）的 Mac，macOS 12 或更新；或者 Ubuntu 22.04、Debian 12 以上的 Linux。教程的录像在 Linux 上录制，两边的窗口一样</td><td>无</td></tr>
+<tr><td>Git</td><td>保存代码的每个版本。在「终端」里运行 <code>git --version</code>，没装过的 Mac 会自动提示安装</td><td>免费</td></tr>
+<tr><td>Claude Code 或 Codex</td><td>写代码的 AI 工具，两个里装一个就行</td><td>用你自己的账号，按它们的套餐计费</td></tr>
+<tr><td>Cloudflare 账号</td><td>放网站的地方。<a href="#launch">第 8 步</a>才用到，到时再注册</td><td>免费套餐就够，不用绑卡</td></tr>
+</tbody></table></div>
+<p>不需要自己安装 Node.js，也不需要买域名。</p>
+<p class="small">录像里有几处是演示，画面上都有标注：市场数据是虚构的样例，代码是提前写好的，Cloudflare、谷歌、GitHub 和 Google Play 用本机程序代替，统计编号是示例。「出门清单」这个网站是用 Planaria 真实发布的。</p>
+</section>
+
+<section id="install">
+<h2>1. 安装，认识界面</h2>
+<dl class="do">
+<dt class="you">你来做</dt><dd>打开下载的 DMG，把 Planaria 拖进「应用程序」。双击打开。第一次打开时，macOS 可能会问是否打开从网上下载的应用，点「打开」。</dd>
+<dt class="app">Planaria 做</dt><dd>检查这台电脑上有哪些 AI 编程工具。</dd>
+<dt>应该看到</dt><dd>右边「智能体」一栏，Claude Code 或 Codex 旁边是绿点，写着「已检测到」。</dd>
+<dt>如果不对</dt><dd>两个都写「不可用」，说明还没有装。装好一个，再重新打开 Planaria。</dd>
+</dl>
+{{video tour}}
+<h3>Claude Code 和 Codex，选哪个？</h3>
+<p>它们都是在你电脑上写代码的 AI 工具，装一个就够，以后随时可以换。</p>
+<ul>
+<li><strong>已经在用 Claude：</strong>选 Claude Code，用同一个账号登录。</li>
+<li><strong>已经在用 ChatGPT：</strong>选 Codex，用同一个账号登录。</li>
+<li><strong>两个都没有：</strong>选 Claude Code，这篇教程的录像用的就是它。</li>
+</ul>
+<h3>安装 Claude Code</h3>
+<p>打开「终端」，粘贴下面这一行，按回车：</p>
+<pre><code>curl -fsSL https://claude.ai/install.sh | bash</code></pre>
+<p>装好以后运行一次 <code>claude</code>，选一个外观，再按提示在浏览器里登录。每台电脑只要做一次。</p>
+</section>
+
+<section id="direction">
+<h2>2. 选方向</h2>
+<p>最贵的错误，是花几个星期做出一个没人要的东西。所以第一步是把几个想法放在一起比较，先不写代码。</p>
+<dl class="do">
+<dt class="you">你来做</dt><dd>点左边的「方向选型」。写一句话的方向，再写你现在知道的情况，点「保存方向」。然后加两三个候选，每个候选写一句「首版做什么」。</dd>
+<dt class="app">Planaria 做</dt><dd>给每个候选挂上市场数据，用同一套规则打分。</dd>
+<dt>应该看到</dt><dd>候选卡片上出现得分，满分 5 分。</dd>
+<dt>如果不对</dt><dd>卡片写着「还没有市场数据」，得分就不会出现。先点「加样例数据」，或者接上真实数据。</dd>
+</dl>
+{{video direction}}
+<h3>样例数据和真实数据</h3>
+<p>「加样例数据」给的是虚构的数字，应用名都以 SAMPLE 开头，只用来熟悉流程。真的要做决定时，换成下面任意一种：</p>
+<ul>
+<li><strong>让 AI 调研：</strong>先新建一个配置档案，在方向选型里点「添加 AIsa」并登录。AIsa 是一个按次收费的数据服务。你设一个花费上限，Planaria 会在每次收费前先问价，超过上限的调用直接拒绝。</li>
+<li><strong>导入表格：</strong>如果你有 AppMagic 账号，可以把它导出的 CSV 文件导进来。数据只存在你的电脑上。</li>
+</ul>
+{{shot aisa|在配置档案里，方向选型会显示 AIsa 的登录状态、花费上限和「用 MCP 调研」按钮。}}
+<p>第一次用，建议把上限设成 1 美元，先看看一次调研大概花多少。</p>
+</section>
+
+<section id="report">
+<h2>3. 看报告，定停止条件</h2>
+<dl class="do">
+<dt class="you">你来做</dt><dd>点「生成选型报告」，从头读到「停止条件」。同意的话，在选中的候选上点「选定这个候选」，再点「打开这个创意」。</dd>
+<dt class="app">Planaria 做</dt><dd>写出对比表、每个候选最大的几个对手、数据来源、建议和停止条件。</dd>
+<dt>应该看到</dt><dd>一页「产品创意」，里面列着还要验证的问题。</dd>
+<dt>如果不对</dt><dd>报告顶部写着「样例数据」，说明分数里混有虚构的数字，不要拿它做决定。</dd>
+</dl>
+{{shot direction-7|选型报告。这张图里的数字全部是虚构的样例。}}
+<p>三项分数的意思：</p>
+<ul>
+<li><strong>需求：</strong>同类应用有多少下载量。</li>
+<li><strong>收入：</strong>同类应用赚到多少钱。查不到就写「缺失」，不会当成 0 分。</li>
+<li><strong>进入空间：</strong>前三名占的份额越低，新产品的机会越大。</li>
+</ul>
+<p>分数只用来在同一个方向里比较候选，不是对结果的预测。报告最后的「停止条件」更重要：开工前就写下在什么情况下放弃，比如「最多花 200 美元做付费测试，如果拉来一个用户的成本高于他带来的收入，就停」。</p>
+<p>创意页列出的问题，至少先找三五个可能的用户当面问一遍。这一步没有工具能替你做。</p>
+</section>
+
+<section id="start">
+<h2>4. 启动项目</h2>
+<dl class="do">
+<dt class="you">你来做</dt><dd>在创意页点「从创意新建产品」。检查简报的草稿，给「文件夹标识」填一个短的英文名，比如 <code>packing-list</code>，再点「创建产品」。</dd>
+<dt class="app">Planaria 做</dt><dd>建好项目文件夹和 Git 仓库，放进一份能运行的模板，把简报存进项目。</dd>
+<dt>应该看到</dt><dd>产品页，上面有「按简报开发」「本地运行」「运行测试」「发布引导」。点「运行测试」，最后写着 <code>pass 2</code> 和 <code>fail 0</code>。</dd>
+<dt>如果不对</dt><dd>提示没能完成本地设置，多半是没有装 Git，或者同名的文件夹已经存在。装好 Git，或者换一个文件夹标识。</dd>
+</dl>
+{{video create}}
+<h3>四种模板怎么选</h3>
+<p>拿不准，就选「Web 应用」。大多数小工具都属于这一种。</p>
+<ul>
+<li><strong>落地页：</strong>只介绍一件事，让人留下联系方式或点按钮。</li>
+<li><strong>Web 应用：</strong>能操作、能保存内容的网页。「出门清单」用的就是它。</li>
+<li><strong>移动 PWA：</strong>主要在手机上用，可以装到主屏幕的网页。</li>
+<li><strong>JSON API 服务：</strong>给别的程序调用的后台，没有页面，不能走这篇教程的网站发布。</li>
+</ul>
+<h3>简报写什么</h3>
+<p>简报就是交给 AI 的任务说明。Planaria 已经写好了产品名和要解决的问题，你再补上三样：第一版只做哪几件事，页面大概长什么样，怎样算做完。下面这段可以照着改：</p>
+<pre><code>选行程类型和天数，点一下就生成行李清单。
+清单可以打勾，显示还有几样没装。
+可以加自己的东西，下次自动带上。
+刷新页面后内容还在。手机上好按。
+不需要登录，不接任何外部服务。</code></pre>
+</section>
+
+<section id="develop">
+<h2>5. 开发</h2>
+<dl class="do">
+<dt class="you">你来做</dt><dd>点「按简报开发」。AI 请求运行命令或修改文件时，看一眼再同意。写完以后点「运行测试」，再点「本地运行」，亲手用一遍。</dd>
+<dt class="app">Planaria 做</dt><dd>在这个产品的单独副本里启动 Claude Code 或 Codex，把简报交给它。</dd>
+<dt>应该看到</dt><dd>测试全部通过，浏览器里能打开你的产品。</dd>
+<dt>如果不对</dt><dd>直接在 AI 的标签页里用大白话说哪里不对，比如「添加按钮在手机上按不到」。它改完，再测试、再打开看。</dd>
+</dl>
+{{video develop}}
+<p>第一次启动 Claude Code 会先让你选外观，再登录账号，这不是出错：</p>
+{{shot develop-1|Claude Code 第一次启动时的画面。选一个外观，按回车，再按提示登录。}}
+<p>「本地运行」会在终端里打印一个 <code>http://127.0.0.1</code> 开头的网址。点终端上方的「打开预览」就能打开它。它只有这台电脑能打开，别人看不到。</p>
+<h3>亲手检查这几件事</h3>
+<ul>
+<li>从头到尾走一遍最主要的操作。</li>
+<li>什么都不填就点按钮，看它会不会乱掉。</li>
+<li>刷新页面，看内容还在不在。</li>
+<li>把窗口拉窄到手机宽度，看按钮还按不按得到。</li>
+</ul>
+<p>AI 工具会把简报和它读到的代码发给对应的 AI 公司，所以不要把密码、密钥或客户资料写进简报。</p>
+</section>
+
+<section id="rehearse">
+<h2>6. 先彩排一遍</h2>
+<dl class="do">
+<dt class="you">你来做</dt><dd>打开「发布引导」，留在「先彩排」。在「访问统计」里先选「不统计访问量」，再点「开始发布」。</dd>
+<dt class="app">Planaria 做</dt><dd>保存这一版，运行测试，收集网站文件，查有没有混进密码，再在本机架起网站，逐个文件核对。</dd>
+<dt>应该看到</dt><dd>所有步骤打勾，出现「彩排成功」。</dd>
+<dt>如果不对</dt><dd>它会停在出问题的那一步，写明原因。点「让 AI 修复」，修好后点「再试一次」。</dd>
+</dl>
+{{video rehearse}}
+<p>彩排不花钱，也不会让任何人看到你的产品。每次大改以后都值得跑一次。访问统计留到<a href="#data">第 11 步</a>再加，先把网站放上去。</p>
+{{shot rehearse-2|测试没有通过时，发布会停下来。坏的版本不会被发出去。}}
+</section>
+
+<section id="hosting">
+<h2>7. 选网站放在哪里</h2>
+<p>网站做好以后，只在你自己的电脑上。电脑一关，或者换一个人来打开，它就不见了。想让别人随时打开，就要把文件放到一台一直开机、一直联网的电脑上，这件事叫<strong>托管</strong>。</p>
+{{video hosting}}
+<h3>先问一个问题</h3>
+<p>你的网站，需不需要记住每个用户的东西？</p>
+<ul>
+<li><strong>不需要：</strong>打开就能用，内容留在用户自己的浏览器里，比如「出门清单」。这叫<strong>静态网站</strong>，只要一个放文件的地方，今天就能上线。</li>
+<li><strong>需要：</strong>要注册账号，换一台手机还能看到自己的内容。那除了放网站，还要数据库和登录，见<a href="#services">以后可能用到的服务</a>。第一版先不做，等真的有人要，再加。</li>
+</ul>
+<h3>四家常见的静态托管</h3>
+<div class="tbl"><table><thead><tr><th>名字</th><th>免费套餐给什么</th><th>要留意什么</th><th>什么时候选它</th></tr></thead><tbody>
+<tr><td><b>Cloudflare Pages</b><br>推荐</td><td>不限流量，一个网站最多 20,000 个文件</td><td>单个文件不能超过 25 MB，大视频要另外放</td><td>第一次做，或者不想操心流量</td></tr>
+<tr><td>Vercel</td><td>每月 100 GB 流量</td><td>免费套餐只能个人使用，不能商用。付费版每人每月 20 美元起</td><td>用 Next.js 做的个人项目</td></tr>
+<tr><td>Netlify</td><td>每月 300 点，发布和流量都扣点数</td><td>用完以后网站暂停，下个月恢复。下一档每月 9 美元</td><td>已经在用它，访问量不大</td></tr>
+<tr><td>GitHub Pages</td><td>每月约 100 GB 流量</td><td>免费账号的代码必须公开，不能用来开网店或做收费服务</td><td>开源项目的说明页</td></tr>
+</tbody></table></div>
+<p class="small">2026 年 12 月 22 日整理自各家官网：<a href="https://developers.cloudflare.com/pages/platform/limits/">Cloudflare</a>、<a href="https://vercel.com/docs/plans/hobby">Vercel</a>、<a href="https://www.netlify.com/pricing/">Netlify</a>、<a href="https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits">GitHub</a>。价格会变，选之前再看一眼。</p>
+<p>拿不准，就选 <strong>Cloudflare Pages</strong>：流量不用操心，代码不用公开，也不用先付钱。Planaria 用的也是它，下一步就把网站放上去。</p>
+<h3>要不要买域名</h3>
+<p>先不买。Cloudflare 会送一个免费的网址，像 <code>你的名字.pages.dev</code>，手机和电脑都能打开。等你确定要长期做，再买自己的域名，比如 <code>你的名字.com</code>。</p>
+<p>到时候在 Planaria 里就能买，见<a href="#domain">第 9 步</a>。注册商是 Cloudflare，它按成本价卖，不加价。价格看后缀，我们在 2026 年 12 月买的 <code>.dev</code>，续费是每年 12.20 美元。</p>
+</section>
+
+<section id="launch">
+<h2>8. 上线</h2>
+<dl class="do">
+<dt class="you">你来做</dt><dd>在发布引导里选「网站」，起一个网址名字，点「开始发布」。停在登录时点「去登录」，在 Cloudflare 的页面登录并点 Allow（允许）。最后在确认框里看清网址、账号和文件数，点「继续」。</dd>
+<dt class="app">Planaria 做</dt><dd>准备发布工具，等你登录，把文件送上去，再打开公开网址，逐个文件核对。</dd>
+<dt>应该看到</dt><dd>「已经上线」，下面是 <code>https://你的名字.pages.dev</code>。点「打开看看」，再用手机打开一次。</dd>
+<dt>如果不对</dt><dd>见下面的表。没有点「继续」之前，什么都不会公开。</dd>
+</dl>
+<h3>点「继续」之前看什么</h3>
+{{shot launch-4|上线前的确认框。录像里的账号是演示用的替身，你会看到自己的 Cloudflare 账号。}}
+<ul>
+<li><strong>网址：</strong>拼写对不对，以后要发给别人的。</li>
+<li><strong>账号：</strong>是不是你想用的那个 Cloudflare 账号。</li>
+<li><strong>文件数：</strong>小网站一般是几个到几十个。突然变成几百个，就先点「取消」检查。</li>
+</ul>
+<p>如果只是试一试，勾上「不让搜索引擎收录」。知道网址的人仍然能打开，只是搜不到。</p>
+<h3>真实上线的样子</h3>
+<p>「出门清单」在 2026 年 12 月 22 日用 Planaria 发布到了真实的 Cloudflare 免费套餐上。上线、改一版再发布、退回第一版，三次都成功，每次 7 个文件都和公开网址核对一致。</p>
+{{shot real-live|真实发布完成时的画面。账号信息所在的部分已经裁掉。}}
+<h3>常见的停顿</h3>
+<div class="tbl"><table><thead><tr><th>Planaria 说</th><th>怎么办</th></tr></thead><tbody>
+<tr><td>Cloudflare 要你先确认邮箱</td><td>打开 Cloudflare 发来的邮件，点里面的链接，回来点「继续」。</td></tr>
+<tr><td>你的账号里已经有同名的网站</td><td>它不会动原来的网站。换一个网址名字，再试一次。</td></tr>
+<tr><td>网站已发送，但公开网址还没显示出来</td><td>新网址可能要几分钟才能打开。等一下，点「再试一次」。</td></tr>
+<tr><td>文件里好像有密码或密钥</td><td>什么都没有发布。把它从文件里删掉，或点「让 AI 修复」。如果这把密钥给别人看过，到对应的服务里换一把。</td></tr>
+<tr><td>浏览器在另一台电脑上</td><td>点「在另一台设备上登录」，在那台设备上打开网页、输入代码。别人发给你的代码不要用。</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="domain">
+<h2>9. 换上自己的域名（可选）</h2>
+<p>免费的 <code>pages.dev</code> 网址可以一直用。等你确定要长期做，或者准备把网址放进广告、印在名片上，再买自己的域名。</p>
+<dl class="do">
+<dt class="you">你来做</dt><dd>在发布引导的「网站」里往下找到「自己的域名」。第一次先照着它的按钮，在 Cloudflare 设好付款方式、填联系人并接受协议、建一个 7 天有效的密钥贴回来。然后查名字，点「看完整价格」，选好要不要自动续费，再点购买，在系统弹窗里确认。</dd>
+<dt class="app">Planaria 做</dt><dd>查价格，下单前再读一次价格，只下一次单。买好以后把域名接到网站，从外面打开，逐个文件核对。</dd>
+<dt>应该看到</dt><dd>「网站已经在 你的域名 上了」。原来的免费网址也继续能用。</dd>
+<dt>如果不对</dt><dd>写着「还不确定有没有买成」，就不要在这里或别处再买一次，点「再检查一次」，它只查结果，不会再下单。</dd>
+</dl>
+{{video domain}}
+<h3>点购买之前看四样</h3>
+{{shot domain-1|购买前的确认。图里的价格和账号都是演示。}}
+<ul>
+<li><strong>现在扣多少：</strong>从你的 Cloudflare 默认付款方式扣，可能另加税。</li>
+<li><strong>之后每年多少：</strong>有些地方首年便宜、续费很贵，先看这一行。</li>
+<li><strong>不能退款：</strong>域名注册后都不能退，名字多念两遍再买。</li>
+<li><strong>到期以后：</strong>自动续费，还是到期前自己续。它不替你选。</li>
+</ul>
+<p>买完以后，Cloudflare 可能发邮件请你确认邮箱，尽快点一下，不然域名可能被暂停。新域名有时要等一小时才到处都能打开。</p>
+</section>
+
+<section id="update">
+<h2>10. 更新和回滚</h2>
+<dl class="do">
+<dt class="you">你来做</dt><dd>让 AI 改好，自己试一遍，再回到发布引导点「再发布一次」，确认。</dd>
+<dt class="app">Planaria 做</dt><dd>重新测试、发布、核对，把这一版记进「历史版本」。</dd>
+<dt>应该看到</dt><dd>历史版本最上面一行写着「当前在线」。</dd>
+<dt>如果不对</dt><dd>线上出了问题，先点旧版本右边的「回到这个版本」，让网站恢复正常，再慢慢找原因。</dd>
+</dl>
+{{video update}}
+{{shot update-3|每次发布都会留下一行记录，可以随时退回去。}}
+<p>退回旧版本只换掉线上的文件，不会删掉你电脑上的新代码。</p>
+</section>
+
+<section id="data">
+<h2>11. 接上数据</h2>
+<p>网站上线以后，最先要知道的是：有没有人来，来了以后有没有真的用。看这个的工具叫<strong>访问统计</strong>。Planaria 能直接接三种，选一个就够：</p>
+<div class="tbl"><table><thead><tr><th>名字</th><th>擅长什么</th><th>费用</th><th>什么时候选它</th></tr></thead><tbody>
+<tr><td><b>PostHog</b><br>推荐</td><td>看用户点了什么、在哪一步离开</td><td>每月 100 万个事件以内免费，不用绑卡，免费版的数据保留 1 年</td><td>做的是工具或应用</td></tr>
+<tr><td>Google Analytics 4（GA4）</td><td>看用户从哪里来，和 Google 广告配合得好</td><td>标准版免费，明细最多保留 14 个月</td><td>做的是内容网站，或者打算投广告</td></tr>
+<tr><td>Google Tag Manager（GTM）</td><td>它本身不统计，是用来管理各种统计代码的</td><td>标准版免费</td><td>公司里已经在用它</td></tr>
+</tbody></table></div>
+<p>不要两个都装，同一次访问会被算两遍。</p>
+<p class="small">2026 年 12 月 22 日整理自 <a href="https://posthog.com/pricing">PostHog</a> 和 <a href="https://support.google.com/analytics/answer/11202874?hl=en">Google</a> 的官网。</p>
+<dl class="do">
+<dt class="you">你来做</dt><dd>先在你选的服务网站上注册，新建一个项目，拿到编号。PostHog 的编号以 <code>phc_</code> 开头，在项目设置里；GA4 的以 <code>G-</code> 开头，在「管理」的「数据流」里。这种编号本来就会出现在网页里，不是密码。回到「先彩排」，在「访问统计」里选服务、粘贴编号，点「再发布一次」。没问题了，再到「网站」发布一次。</dd>
+<dt class="app">Planaria 做</dt><dd>给每个页面加上统计代码和一条同意提示。访客点「接受」之前，什么都不发送。上线以后，它会访问一次网站，发一个叫 <code>planaria_test</code> 的测试事件。</dd>
+<dt>应该看到</dt><dd>彩排的结果写着「同意条和统计代码都正常，没有发送任何数据」。上线后，在统计服务的实时视图里能找到 <code>planaria_test</code>，看到以后点「我已完成」。</dd>
+<dt>如果不对</dt><dd>五分钟还没有出现，先核对编号。提示「访问会被统计两次」，说明网站里已经有一份统计代码，去掉其中一份。</dd>
+</dl>
+{{video data}}
+{{shot data-3|彩排网站上的同意提示。访客点「拒绝」，就不会加载任何统计代码。}}
+<p>数据通常要等几分钟才会出现。第一次接好以后，到服务自己的实时视图里看一眼，确认 <code>planaria_test</code> 到了。</p>
+<h3>第一周只看三个数</h3>
+<ul>
+<li>有多少人打开了网站。</li>
+<li>有多少人做了最主要的那个动作，比如「列清单」。</li>
+<li>有多少人第二天又回来。</li>
+</ul>
+<p>Planaria 装的代码主要记录打开页面。想准确知道有多少人点了「列清单」，把这段话交给 AI，作为一个新任务：</p>
+<pre><code>访客同意统计以后，再记录两个事件：生成清单、第一次打勾。
+使用网站里已经加载的统计服务，不要再装一份代码。
+不要记录用户输入的内容。更新测试，说明怎么确认数据已经收到。</code></pre>
+</section>
+
+<section id="check">
+<h2>12. 上线检查：还差什么</h2>
+<p>网址打得开，只是上线的第一步。我们把「上线」分成五件事，Planaria 自带的 Launchkit 会逐项检查，告诉你哪里还没做到。</p>
+<dl class="do">
+<dt class="you">你来做</dt><dd>先新建或打开一个配置档案，选中产品，打开「发布」。在「发布检查」里点「离线检查」，网站上线以后再点「在线检查」。</dd>
+<dt class="app">Planaria 做</dt><dd>读你的项目和公开的网站，给五项各一个结果。检查不会改动任何东西。</dd>
+<dt>应该看到</dt><dd>五项各写着通过、未通过或未知，下面列出还没做到的事，每一条后面写着该谁来补。</dd>
+<dt>如果不对</dt><dd>写着「未知」不是坏了，是离线时查不到。改用「在线检查」。</dd>
+</dl>
+{{video check}}
+{{shot check-1|发布检查的结果。每一条后面写着该由代码、基础设施还是负责人来补。}}
+<div class="tbl"><table><thead><tr><th>五件事</th><th>用大白话说</th><th>什么时候补</th></tr></thead><tbody>
+<tr><td>可访问性</td><td>谁都打得开，搜索引擎也找得到</td><td>第一周</td></tr>
+<tr><td>可观测性</td><td>有多少人来、哪里出错，你看得到</td><td>第一周</td></tr>
+<tr><td>可维护性</td><td>改了会自动测试，出事有人知道</td><td>有人天天在用的时候</td></tr>
+<tr><td>可升级性</td><td>能安全发新版，也能退回旧版</td><td>有人天天在用的时候</td></tr>
+<tr><td>变现能力</td><td>真的能付款，每一笔都看得到</td><td>有人愿意付钱的时候</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="iterate">
+<h2>13. 做下一轮</h2>
+<dl class="do">
+<dt class="you">你来做</dt><dd>挑一个最该改的地方，点「新建任务」，写清楚要改什么、怎样算做完。</dd>
+<dt class="app">Planaria 做</dt><dd>给这个任务开一个单独的副本，在里面启动 AI。线上的版本不受影响。</dd>
+<dt>应该看到</dt><dd>右边「工作区」多了一行，名字就是你的任务名。</dd>
+<dt>如果不对</dt><dd>改坏了也没关系，不发布这个副本就行。几个任务可以同时做，互不干扰。</dd>
+</dl>
+{{video iterate}}
+{{shot iterate-3|新建任务。一个任务只改一件事，AI 更容易做对。}}
+<p>发布的时候，在发布引导的「发布哪一份？」里选这个任务的副本，然后照旧彩排、上线。</p>
+<p>「产品旅程」把八个阶段放在一页上，每一步都写着谁来做、现在到哪里了。不知道下一步该干什么，就打开它看看。有些步骤写着「受阻」，意思是要在配置档案里才能做，不影响网站上线，见<a href="#accounts">一次设好云账号</a>。</p>
+</section>
+
+<section id="accounts">
+<h2>一次设好云账号：带我设置</h2>
+<p>只放一个静态网站，前面的步骤已经够了。等你要把代码存到网上、要用数据库，或者同时做好几个产品，再来做这一步。做一次，以后每个新产品自动带上。</p>
+<h3>四个账号，各管什么</h3>
+<div class="tbl"><table><thead><tr><th>账号</th><th>管什么</th><th>什么时候要</th><th>费用</th></tr></thead><tbody>
+<tr><td>Cloudflare</td><td>放网站，买域名</td><td>第一个网站就要</td><td>免费套餐就够</td></tr>
+<tr><td>GitHub</td><td>保存代码和每一个版本</td><td>怕电脑坏了丢代码，或者要和别人一起做</td><td>免费账号的私有仓库数量不限，每月送 2,000 分钟自动运行</td></tr>
+<tr><td>谷歌云</td><td>服务器、数据库和 Google 的各种服务</td><td>产品要记住每个用户的内容</td><td>要绑一张卡。新用户有 300 美元赠金，90 天内有效，试用期间不扣款，之后按用量收费</td></tr>
+<tr><td>Google Analytics 4</td><td>统计有多少人来</td><td>选了 GA4 做统计</td><td>标准版免费</td></tr>
+</tbody></table></div>
+<p class="small">2026 年 12 月 22 日整理自 <a href="https://docs.github.com/en/get-started/learning-about-github/githubs-plans">GitHub</a> 和 <a href="https://docs.cloud.google.com/free/docs/free-cloud-features">Google Cloud</a> 的官网。</p>
+<dl class="do">
+<dt class="you">你来做</dt><dd>新建或打开一个配置档案，点左边的「基础设施档案」。在谷歌云或 GitHub 的卡片上点「带我设置」。登录、条款、银行卡这三样，在它打开的 Chrome 窗口里自己完成。</dd>
+<dt class="app">Planaria 做</dt><dd>建东西之前先列清单：建什么、花多少、怎么撤销。你点「同意，开始做」，它才动手，而且只做清单上写的。</dd>
+<dt>应该看到</dt><dd>最后写着「设置好了」。回到基础设施档案，那张卡片变成「已就绪」。</dd>
+<dt>如果不对</dt><dd>直接关掉也没关系。下次打开，它会查看你的账号，从真正做到的地方继续。</dd>
+</dl>
+{{video google}}
+<h3>AI 带路的时候，它看得到什么</h3>
+{{shot google-1|AI 找到该点的地方，用红框圈出来，再请你来点。图中的页面是演示用的替身。}}
+<ul>
+<li><strong>登录时：</strong>那是一个普通的 Chrome 窗口，AI 进不来。</li>
+<li><strong>登录以后：</strong>它看得到当前这一页的文字和按钮，这些文字会发给你用的 AI 公司。你在框里输入的内容，它看不到。</li>
+<li><strong>条款和付款：</strong>它只圈出位置，由你来点。</li>
+<li><strong>没有装 AI 工具：</strong>点开「不用 AI，自己做」，每一步都有文字说明。</li>
+</ul>
+<h3>GitHub 也一样</h3>
+<p>一共五步：准备账号、连接这台电脑、选放在哪里、建私有仓库、试一次。连接时 Planaria 会显示一个码，填进 GitHub 的页面。只填你自己屏幕上看到的码，别人发给你的不要填。</p>
+{{video github}}
+</section>
+
+<section id="services">
+<h2>以后可能用到的服务</h2>
+<p>第一版不需要这些。等用户提出来，再回来看这张表，一次只加一样。</p>
+<div class="tbl"><table><thead><tr><th>用户说了什么</th><th>你需要的是</th><th>可以先试</th><th>免费能用多少</th></tr></thead><tbody>
+<tr><td>「换了手机，我的内容不见了」</td><td><b>登录和数据库：</b>认出是谁，把内容存在网上</td><td>Supabase，两样都有</td><td>数据库 500 MB，每月 5 万个活跃用户，最多 2 个项目。一周没人用会暂停。付费版每月 25 美元起</td></tr>
+<tr><td>「我想上传照片」</td><td><b>文件存储：</b>放图片、视频这类大文件</td><td>Cloudflare R2，和网站在同一个账号里</td><td>每月 10 GB，下载流量不收费</td></tr>
+<tr><td>「怎么付钱给你？」</td><td><b>收款：</b>安全地收银行卡，自己不碰卡号</td><td>Stripe</td><td>没有月费。美国本土卡每笔收 2.9% 加 0.30 美元，其他地区看当地价格</td></tr>
+<tr><td>「你们的网址是什么？」</td><td><b>域名：</b>好记的地址</td><td>Cloudflare Registrar</td><td>没有免费的，按后缀每年付费。<a href="#domain">第 9 步</a>可以直接买</td></tr>
+</tbody></table></div>
+<p class="small">2026 年 12 月 22 日整理自 <a href="https://supabase.com/pricing">Supabase</a>、<a href="https://developers.cloudflare.com/r2/pricing/">Cloudflare R2</a> 和 <a href="https://stripe.com/pricing">Stripe</a> 的官网。</p>
+<p>决定要加的时候，新建一个任务，把用户的原话和选好的服务一起告诉 AI。注册账号和付款由你自己来，密钥不要写进简报。</p>
+</section>
+
+<section id="android">
+<h2>做成安卓应用，先发给测试员</h2>
+<p>发布引导里的「安卓应用」会做一个小的原生应用。它不是把网站套个壳，所以功能要让 AI 在 <code>android</code> 文件夹里另外开发。先发给最多 100 个你自己挑的人试用，再考虑公开上架。</p>
+<dl class="do">
+<dt class="you">你来做</dt><dd>定应用 ID，装 Android Studio（约 1 GB），注册 Google Play 开发者账号（一次 25 美元，还要验证身份），在 Play Console 建好应用并上传第一个文件。之后每次发新版，只要点一次同意。</dd>
+<dt class="app">Planaria 做</dt><dd>打包、签名，按 Google 的规则检查成品，备好图标、横幅和商店文案。从第二版起，它把文件送到内部测试，再读回来核对。</dd>
+<dt>应该看到</dt><dd>「测试员拿到的是第几版，Google Play 上的文件和这台电脑上的完全一致」。</dd>
+<dt>如果不对</dt><dd>它会停在上传之前，写明 Google 不接受哪一点。点「让 AI 修复」，再试一次。</dd>
+</dl>
+{{video android}}
+{{shot android-1|新版本已经送到测试员手上。图中的 Google Play 是演示用的替身。}}
+<h3>动手之前要知道</h3>
+<ul>
+<li><strong>应用 ID：</strong>第一次上传以后就不能改了。</li>
+<li><strong>签名密钥：</strong>记得备份 <code>keys</code> 文件夹。真丢了，可以在 Play Console 向 Google 申请更换。</li>
+<li><strong>不能退回旧版本：</strong>Google 只收更高的版本号。点「重新发这一版」，它会把旧内容用新号码重新打包。</li>
+<li><strong>公开上架：</strong>新的个人账号，要先有至少 12 个人连续测试 14 天。现在就可以开始找人。</li>
+</ul>
+</section>
+
+<section id="stuck">
+<h2>卡住了怎么办</h2>
+<div class="tbl"><table><thead><tr><th>遇到的情况</th><th>先试这个</th></tr></thead><tbody>
+<tr><td>macOS 说无法打开 Planaria</td><td>你装的可能是旧的 0.1.0。<a href="/#download">重新下载</a>新版本，换掉旧的。</td></tr>
+<tr><td>找不到 AI 工具</td><td>在「终端」里运行 <code>claude --version</code>。有版本号就重新打开 Planaria，没有就先安装。</td></tr>
+<tr><td>AI 停着不动</td><td>到它的标签页看看，多半在等你同意一个操作，或者要重新登录。</td></tr>
+<tr><td>测试通过，但用起来不对</td><td>告诉 AI 你做了什么、看到什么、本来应该怎样，并让它先补一个会失败的测试，再修。</td></tr>
+<tr><td>发布中途关掉了 Planaria</td><td>重新打开发布引导，点「再试一次」。做完的步骤会保留。</td></tr>
+<tr><td>同一步连续失败两次</td><td>点「查看技术细节」，把内容交给 AI。登录链接和密钥已经从里面抹掉了。</td></tr>
+</tbody></table></div>
+</section>
+
+<div class="next"><h2>从一个小想法开始</h2><p>第一个产品越小越好，一个周末能做完最合适。先走完一圈，第二个就快了。</p><p><a href="/#download">下载 Planaria</a></p></div>

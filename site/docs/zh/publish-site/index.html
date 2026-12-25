@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>把网站发布到公开网址 · Planaria</title>
+<meta name="description" content="先在本机彩排，再上线、更新、退回旧版本。购买域名可以跳过。">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://planaria.dev/docs/zh/publish-site/">
+<link rel="alternate" hreflang="zh-Hans" href="https://planaria.dev/docs/zh/publish-site/">
+<link rel="alternate" hreflang="en" href="https://planaria.dev/docs/en/publish-site/">
+<meta property="og:title" content="把网站发布到公开网址">
+<meta property="og:description" content="先在本机彩排，再上线、更新、退回旧版本。购买域名可以跳过。">
+<meta property="og:image" content="https://planaria.dev/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/planaria-favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mk" viewBox="0 0 64 64"><path d="M52 34A20 20 0 1 1 42 16.68" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><g transform="translate(42 16.68) rotate(30)"><path d="M0 -4.5Q3.5 -4.8 5 -9Q9 -6.5 12 -1.2Q12.6 0 12 1.2Q9 6.5 5 9Q3.5 4.8 0 4.5Z" fill="currentColor"/><circle cx="6.4" cy="-2.6" r="1.55" fill="var(--eye,#13123A)"/><circle cx="6.4" cy="2.6" r="1.55" fill="var(--eye,#13123A)"/></g><rect x="25" y="27" width="14" height="14" rx="3.5" fill="#34D399"/></symbol></svg>
+<header class="nav"><div class="wrap"><a class="logo" href="/" aria-label="Planaria · 首页"><svg viewBox="0 0 64 64"><use href="#mk"/></svg>Planaria</a><nav class="links"><a href="/docs/zh/" aria-current="page">教程与案例</a></nav><a class="switch" hreflang="en" lang="en" href="/docs/en/publish-site/">English</a><a class="dl" href="/#download">下载</a></div></header>
+<main class="wrap">
+<div class="layout"><nav class="toc" aria-label="目录"><b>教程</b><ol><li><a href="/docs/zh/first-profile/">建第一个客户档案</a></li><li><a href="/docs/zh/two-clients/">两个客户，两个 Claude 账号</a></li><li><a href="/docs/zh/connect-accounts/">接入或注册云账号</a></li><li><a href="/docs/zh/publish-site/" class="on" aria-current="page">把网站发布到公开网址</a></li><li><a href="/docs/zh/authorize-tab/">只让 AI 操作一个网页</a></li><li><a href="/docs/zh/fix-problems/">常见提示和处理办法</a></li></ol><b>案例</b><ol><li><a href="/docs/zh/case-real-launch/">一次真实发布：上线、更新、退回</a></li><li><a href="/docs/zh/case-wrong-account/">账号换了，先看见再决定</a></li><li><a href="/docs/zh/case-two-clients-day/">示例：一个人服务两个客户的一天</a></li></ol><b>社区与更新</b><ol><li><a href="/docs/zh/community/">社区与帮助</a></li><li><a href="/docs/zh/changelog/">更新日志</a></li></ol></nav><article><h1>把网站发布到公开网址</h1><p class="lede">先在本机彩排，再上线、更新、退回旧版本。购买域名可以跳过。</p>
+<h2>1. 先彩排</h2>
+<p>选中产品，打开 <strong>发布引导</strong>，保留 <strong>先彩排</strong>，点 <strong>开始发布</strong>。</p>
+<figure><img src="/docs/img/shared/rehearsal.webp" width="1280" height="820" loading="lazy" alt="彩排成功"><figcaption>真实画面。彩排只在这台电脑上打开网站，别人看不到。</figcaption></figure>
+<p>Planaria 会保存这一版、运行测试、收集网页文件，再逐个核对。测试不通过就停下，不会发布。</p>
+<h2>2. 上线</h2>
+<p>选左边的 <strong>网站</strong>，确认网址名字。只是试一试的话，勾选 <strong>不让搜索引擎收录</strong>。</p>
+<figure><img src="/docs/img/shared/sign-in.webp" width="1280" height="820" loading="lazy" alt="登录 Cloudflare"><figcaption>示例画面。登录页只在绑定的 Chrome 里打开。</figcaption></figure>
+<p>第一次需要登录 Cloudflare。上线前会弹出确认框，写明网址、账号和文件数。你不确认，就什么都不建。</p>
+<h2>3. 域名是可选的</h2>
+<figure><img src="/docs/img/shared/domain-optional.webp" width="1280" height="820" loading="lazy" alt="域名步骤标有可选"><figcaption>示例画面。网站已经用免费网址上线，这一步可以跳过。</figcaption></figure>
+<p>免费网址已经能用。不想买域名，点 <strong>跳过这一步</strong>。以后改主意，再点 <strong>现在设置域名</strong>。</p>
+<h2>4. 更新和退回</h2>
+<p>改完产品后点 <strong>再发布一次</strong>。想回到旧版本，在 <strong>历史版本</strong> 里点 <strong>回到这个版本</strong>。两种操作都要再次确认，做完都会从公开网址核对。</p>
+<p>真实做一次要多久，见<a href="/docs/zh/case-real-launch/">这次真实发布的记录</a>。</p>
+<a class="next" href="/docs/zh/authorize-tab/"><small>下一篇</small>只让 AI 操作一个网页</a></article></div>
+</main>
+<footer><div class="wrap"><span>Planaria</span><a href="/">首页</a><a href="/docs/zh/">教程与案例</a><span class="sp">© 2026 NGMOB PTE. LTD.</span></div></footer>
+</body>
+</html>

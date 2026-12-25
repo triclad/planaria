@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>出门清单</title>
+  <meta name="description" content="选好去哪、几天，马上得到一份能打勾的行李清单。">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main>
+    <header>出门清单 <small>测试版</small></header>
+    <h1>这次去哪，带什么？</h1>
+    <form id="plan">
+      <label>行程<select id="trip"></select></label>
+      <label>天数<input id="days" type="number" min="1" max="30" value="2" required></label>
+      <label class="check"><input id="rain" type="checkbox">可能下雨</label>
+      <label class="check"><input id="abroad" type="checkbox">要出国</label>
+      <button>列清单</button>
+    </form>
+    <section id="packing" hidden>
+      <h2 id="title" tabindex="-1"></h2>
+      <p id="left" role="status"></p>
+      <progress id="bar" aria-label="已装好的数量"></progress>
+      <ul id="items"></ul>
+      <button id="again" type="button">返程再检查一遍</button>
+      <form id="add">
+        <label for="entry">加一样自己的东西，下次会自动带上</label>
+        <div><input id="entry" required maxlength="60"><button>添加</button></div>
+      </form>
+    </section>
+    <p id="note"></p>
+    <footer>Planaria 发布流程的测试网站。清单只存在你的浏览器里。</footer>
+  </main>
+</body>
+</html>

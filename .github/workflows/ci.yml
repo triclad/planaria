@@ -1,0 +1,75 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm build
+      # The starter and release tests exercise the bundled Launchkit offline.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pnpm build:launchkit
+      - run: pnpm test
+      - run: .cache/launchkit/env/bin/python -m unittest discover -s vendor/launchkit/tests
+      - name: Walk signup, account setup and the workbench with local test accounts
+        env:
+          PLANARIA_PASSWORD_STORE: gnome-libsecret
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq xvfb gnome-keyring dbus-x11 fonts-noto-cjk
+          xvfb-run -a -s "-screen 0 1360x900x24" dbus-run-session -- bash -e <<'SH'
+          printf '\n' | gnome-keyring-daemon --unlock --components=secrets > /dev/null
+          pnpm qa:accounts --built
+          SH
+
+  # Browser lanes and product folders on Windows: path rules, Chrome discovery, a real Chrome lane
+  # (the runner image has Google Chrome), uploads, downloads, and the PowerShell try-script.
+  test-windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      PLANARIA_CHROME: C:\Program Files\Google\Chrome\Application\chrome.exe
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pnpm build:launchkit
+      - run: pnpm test
+      - name: Try-script starts a lane and reuses it
+        shell: pwsh
+        env:
+          PLANARIA_CHROME_ARGS: --headless=new
+        run: |
+          $first = pwsh -File scripts/browser-lane-try.ps1 ci-lane | Out-String
+          Write-Output $first
+          if ($first -notmatch "Chrome at http://127\.0\.0\.1:\d+") { throw 'lane did not start' }
+          $second = pwsh -File scripts/browser-lane-try.ps1 ci-lane | Out-String
+          if ($second -notmatch "Reusing this lane's Chrome") { throw 'lane was not reused' }
+          $prefs = Get-Content -Raw "$env:APPDATA\Planaria\browser-lanes\ci-lane\chrome-data\Default\Preferences" | ConvertFrom-Json
+          Write-Output "download folder: $($prefs.download.default_directory)"
+          Get-CimInstance Win32_Process -Filter "Name = 'chrome.exe'" | Where-Object { $_.CommandLine -like '*browser-lanes\ci-lane*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }

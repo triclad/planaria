@@ -1,0 +1,130 @@
+# Windows and Linux packages: build them, then install, use, update and remove them on clean machines.
+# Runs only when asked: by hand, or by adding a label to a pull request: `packages` for both systems,
+# `packages-linux` or `packages-windows` for one. Nothing is published.
+name: packages
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+concurrency:
+  group: packages-${{ github.ref }}-${{ github.event.label.name || 'manual' }}
+  cancel-in-progress: true
+jobs:
+  build-windows:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'packages' || github.event.label.name == 'packages-windows'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pnpm dist:win
+      - uses: actions/upload-artifact@v4
+        with: { name: planaria-windows, path: 'dist/*.exe', if-no-files-found: error, retention-days: 30, compression-level: 0 }
+
+  # On the oldest Ubuntu we support: the terminal's native part then runs on every newer system too.
+  build-linux:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'packages' || github.event.label.name == 'packages-linux'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pnpm dist:linux
+      - name: what is inside
+        run: |
+          dpkg-deb --info dist/*.deb && dpkg-deb --contents dist/*.deb | grep -E 'apparmor|chrome-sandbox|pty.node|\.desktop'
+          objdump -T dist/linux-unpacked/resources/app.asar.unpacked/node_modules/node-pty/build/Release/pty.node | grep -oE 'GLIBC(XX)?_[0-9.]+' | sort -Vu | tail -3
+      - uses: actions/upload-artifact@v4
+        with: { name: planaria-linux, path: "dist/*.deb\ndist/*.AppImage", if-no-files-found: error, retention-days: 30, compression-level: 0 }
+
+  windows:
+    needs: build-windows
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, full: -Full }
+          - { os: windows-2022 }
+          # The only Windows 11 machine there is here. It runs the x64 app through emulation, and keys sent through its
+          # operating system do not reach the window, so that one check runs on the other two machines only.
+          - { os: windows-11-arm, full: -NoRealKeys }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: planaria-windows, path: packages }
+      - name: install, use, update, remove
+        shell: pwsh
+        run: scripts/packages/try-windows.ps1 (Get-Item packages/*.exe).FullName result ${{ matrix.full }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'result-${{ matrix.os }}', path: result, retention-days: 14 }
+
+  linux:
+    needs: build-linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-26.04 }
+          - { os: ubuntu-24.04, full: --full }
+          - { os: ubuntu-22.04 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: planaria-linux, path: packages }
+      - name: a desktop, as strict as a person's Ubuntu
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq xvfb openbox xdotool wmctrl xclip imagemagick dbus-x11 gnome-keyring libgtk-3-bin desktop-file-utils fonts-noto-cjk
+          # Runner images switch off a protection that Ubuntu desktops have since 24.04, and that stops apps without a rule of their own.
+          if [ "$(lsb_release -rs)" != 22.04 ]; then sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1; fi
+      - name: install, use, update, remove
+        run: scripts/packages/desktop.sh scripts/packages/try-linux.sh packages result ${{ matrix.full }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'result-${{ matrix.os }}', path: result, retention-days: 14 }
+
+  other-linux:
+    needs: build-linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: 'debian:12', name: debian-12 }
+          - { image: 'debian:13', name: debian-13 }
+          - { image: 'fedora:latest', name: fedora }   # AppImage only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: planaria-linux, path: packages }
+      # A container shares this machine's kernel, with an AppArmor limit that Debian and Fedora do not have, and cannot load
+      # the package's own rule for it. So it is off here. The rule itself is proven on the Ubuntu machines above.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: install, use, update, remove
+        run: timeout 1500 docker run --rm --privileged --shm-size=1g -e CI=true -v "$PWD:/work" -v "$(dirname "$(dirname "$(which node)")"):/node:ro" ${{ matrix.image }} bash /work/scripts/packages/in-container.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'result-${{ matrix.name }}', path: result, retention-days: 14 }

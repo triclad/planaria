@@ -1,0 +1,23 @@
+.profile-links.setup { width: min(620px, 92vw); }
+.profile-links article { display: grid; gap: 12px; max-height: 74vh; overflow: auto; align-content: start; }
+.profile-links p, .profile-links small { color: var(--muted); font-size: 12px; line-height: 1.55; }
+.profile-links section { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--panel); display: grid; gap: 6px; }
+.profile-links section[data-current] { border-color: var(--focus); }
+.profile-links h2 { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 610;
+  text-transform: none; letter-spacing: normal; color: var(--text); margin: 0; }
+.profile-links h2 bdi { min-width: 0; overflow-wrap: anywhere; }
+.profile-links h2 > :last-child { margin-left: auto; }
+.profile-links ul { list-style: none; margin: 0; padding: 0; }
+.profile-links li { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, auto) auto; gap: 10px; align-items: center; min-height: 34px; }
+.profile-links li span { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; min-width: 0; overflow-wrap: anywhere; }
+.profile-links li b { font-weight: 540; }
+.profile-links button { font-size: 12px; padding: 4px 9px; }
+.profile-links [data-state="linked"] .link-state { color: var(--success); }
+.profile-links [data-state="checking"] .link-state { color: var(--wait); }
+.profile-links [data-state="changed"] .link-state { color: var(--danger); }
+.profile-count { position: absolute; right: 1px; bottom: 1px; min-width: 15px; height: 15px; padding: 0 4px; display: grid; place-content: center;
+  border-radius: 8px; font-size: 10px; font-weight: 650; background: var(--success); color: var(--bg, #101010); }
+.profile-count[data-attention] { background: var(--danger); color: white; }
+.link-follow { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; cursor: pointer; }
+.link-follow input { width: auto; margin: 3px 0 0; accent-color: var(--focus); }
+.link-follow small { display: block; }

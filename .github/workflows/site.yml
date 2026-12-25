@@ -1,0 +1,62 @@
+# Website: build on every change to site/; deploy to the Cloudflare Pages project "planaria" (planaria.pages.dev)
+# when the repository has the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets. Without them the build
+# is only checked and kept as an artifact; deploy from a launchkit machine with `launch deploy --dir _site`.
+name: site
+on:
+  push:
+    branches: [main]
+    paths: [site/**, releases/mac.json, scripts/mac-download.mjs, scripts/desktop-updates.mjs, src/main/domain/update-asset.ts, src/main/domain/updates.ts, scripts/build-site.sh, launch.yaml, 'google*.html', .github/workflows/site.yml]
+  pull_request:
+    paths: [site/**, releases/mac.json, scripts/mac-download.mjs, scripts/desktop-updates.mjs, src/main/domain/update-asset.ts, src/main/domain/updates.ts, scripts/build-site.sh, launch.yaml, 'google*.html', .github/workflows/site.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # job-level, because a step's `if` can't see that step's own env
+      HAS_CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: scripts/build-site.sh _site
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Match Mac acceptance and validate desktop update metadata
+        run: node scripts/mac-download.mjs _site/release.json
+      - name: Check
+        run: |
+          test -f _site/index.html
+          test -f _site/googlec7c37b63a53df436.html
+          python3 - <<'PY'
+          import json, re
+          release = json.load(open("_site/release.json"))
+          files = [release, release["windows"], release["linux"], release["linux"]["also"]]
+          for f in files:  # no address means "opens soon" or "being updated" on the page
+              assert not f["url"] or f["url"].startswith("https://") and re.fullmatch("[0-9a-f]{64}", f["sha256"]) and f["size"], f
+          PY
+          big=$(find _site -type f -size +24M); [ -z "$big" ] || { echo "Pages refuses files over 25 MiB: $big"; exit 1; }
+      - name: Pictures of the download section for each system
+        run: |
+          mkdir pictures; python3 -m http.server 8123 -d _site > /dev/null 2>&1 & sleep 1
+          for os in mac windows linux; do for lang in zh-TW en-US; do for width in 1360 500; do
+            google-chrome --headless=new --hide-scrollbars --lang=$lang --accept-lang=$lang --window-size=$width,1100 --virtual-time-budget=6000 \
+              --screenshot="pictures/$os-$lang-$width.png" "http://127.0.0.1:8123/?os=$os#download" 2> /dev/null
+          done; done; done; ls -l pictures
+      - uses: actions/upload-artifact@v4
+        with: { name: download-section, path: pictures, retention-days: 7 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: _site
+          retention-days: 7
+      - name: Deploy to Cloudflare Pages
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && env.HAS_CF_TOKEN == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: npx --yes wrangler@4.151.3 pages deploy _site --project-name planaria --branch main --commit-dirty=true

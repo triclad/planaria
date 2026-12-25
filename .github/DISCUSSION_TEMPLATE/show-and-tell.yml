@@ -1,0 +1,18 @@
+body:
+  - type: markdown
+    attributes:
+      value: Use made-up client names and hide account names in pictures.
+  - type: textarea
+    id: setup
+    attributes: { label: "How do you use Planaria?", description: "How many clients, which services, which AI assistant?" }
+    validations: { required: true }
+  - type: textarea
+    id: result
+    attributes: { label: "What changed for you, and what is still annoying?" }
+    validations: { required: true }
+  - type: checkboxes
+    id: quote
+    attributes:
+      label: May we quote this post?
+      options:
+        - label: Yes, Planaria may quote this post with my GitHub name.

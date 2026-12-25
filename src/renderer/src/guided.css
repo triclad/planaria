@@ -1,0 +1,42 @@
+.setup.guided { width: min(960px, 95vw); }
+.guided header .path { margin-left: auto; }
+.guided-body { display: grid; grid-template-columns: 250px minmax(0, 1fr); min-height: 460px; max-height: min(760px, 86vh); }
+.guided-body > nav { padding: 18px 14px; border-right: 1px solid var(--line); overflow: auto; }
+.guided-body > nav ol { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 2px; counter-reset: step; }
+.guided-body > nav li { counter-increment: step; display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 2px 9px; padding: 7px 8px; border-radius: 7px; font-size: 13px; color: var(--muted); }
+.guided-body > nav li::before { content: counter(step); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); font-size: 11px; }
+.guided-body > nav li[data-state=done]::before { content: '✓'; color: var(--success); border-color: var(--success); }
+.guided-body > nav li[data-state=skipped]::before { content: '–'; }
+.guided-body > nav li[data-state=now] { color: var(--text); font-weight: 600; background: color-mix(in srgb, var(--focus) 12%, transparent); }
+.guided-body > nav li button { grid-column: 2; width: fit-content; font-weight: 400; font-size: 12px; padding: 2px 6px; }
+.guided-body > article { padding: 20px 24px; overflow: auto; display: grid; gap: 14px; align-content: start; }
+.guided-step { display: grid; gap: 12px; }
+.guided-step h2 { font-size: 19px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); margin: 0; }
+.guided-step p { font-size: 13.5px; line-height: 1.6; margin: 0; }
+.guided-step .actions { justify-content: flex-start; flex-wrap: wrap; gap: 8px; }
+.guided-who { width: fit-content; font-size: 11.5px; padding: 2px 9px; border-radius: 99px; background: var(--field); color: var(--muted); }
+.guided-who.you { color: var(--wait); background: color-mix(in srgb, var(--wait) 14%, transparent); }
+.guided-who.planaria { color: var(--success); background: color-mix(in srgb, var(--success) 13%, transparent); }
+.guided-field, .guided-agent { font-size: 12.5px; display: grid; gap: 4px; }
+.guided-field select, .guided-agent select { width: 380px; max-width: 100%; }
+.guided-change { border: 1px solid var(--line); border-radius: 9px; padding: 13px 15px; display: grid; gap: 9px; font-size: 13px; }
+.guided-change ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.guided-change li { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 10px; overflow-wrap: anywhere; }
+.guided-change li > span { font-size: 11px; color: var(--muted); padding-top: 2px; }
+.guided-change dl { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 5px 10px; margin: 0; padding-top: 9px; border-top: 1px solid var(--line); font-size: 12.5px; }
+.guided-change dt { color: var(--muted); }
+.guided-change dd { margin: 0; }
+.guided-waiting, .guided-helper { display: grid; gap: 10px; padding: 13px 15px; border-radius: 9px; border: 1px solid var(--focus); background: color-mix(in srgb, var(--focus) 8%, transparent); }
+.setup .guided-helper header { padding: 0; border: 0; background: none; justify-content: flex-start; gap: 8px; font-size: 13px; }
+.guided-helper[data-helper=yours], .guided-helper[data-helper=asking], .guided-helper[data-helper=question] { border-color: var(--wait); background: color-mix(in srgb, var(--wait) 9%, transparent); }
+.guided-helper blockquote { margin: 0; font-size: 15px; line-height: 1.55; font-weight: 500; }
+.guided-ask { display: grid; gap: 9px; }
+.guided-working { display: flex; align-items: center; gap: 9px; color: var(--muted); }
+.guided-working i { width: 13px; height: 13px; flex: none; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--focus); animation: guided-turn 0.9s linear infinite; }
+@keyframes guided-turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .guided-working i { animation: none; } }
+.guided-step details { font-size: 13px; }
+.guided-step details[open] { display: grid; gap: 9px; }
+.guided-step summary { width: fit-content; color: var(--muted); }
+.guided-step details ol { margin: 8px 0; padding-left: 22px; display: grid; gap: 4px; }
+@media (max-width: 900px) { .guided-body { grid-template-columns: 200px minmax(0, 1fr); } }

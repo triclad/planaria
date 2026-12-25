@@ -1,0 +1,57 @@
+.setup.enrollment { width: min(614px, 94vw); max-height: calc(100dvh - 80px); }
+.setup.enrollment[open] { display: flex; flex-direction: column; }
+.enrollment header > strong, .enroll-title, .enroll-mode, .enroll-list > div, .enroll-list label,
+.enroll-list > div > span:last-child, .enroll-agent, .enroll-note, .enroll-meta, .enroll-handoff h3,
+.enroll-handoff > div, .enrollment footer { display: flex; align-items: center; gap: 9px; }
+.enrollment header > strong svg, .enroll-note svg { color: var(--focus); }
+.enrollment :is(header,footer) { flex: none; }
+.enrollment article { min-height: 0; padding: 22px 24px; gap: 15px; }
+.enrollment h2 { font-size: 19px; font-weight: 620; letter-spacing: -.02em; }
+.enrollment :is(h2,h3,p) { margin: 0; }
+.enrollment p { font-size: 13px; line-height: 1.58; color: var(--muted); }
+.enrollment bdi { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.enroll-title bdi { text-align: right; }
+.enroll-title { justify-content: space-between; }
+.enroll-title strong { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.enroll-mode { background: var(--top); border-radius: 10px; padding: 4px; gap: 4px; }
+.enroll-mode button { flex: 1; color: var(--muted); background: transparent; padding: 8px; }
+.enroll-mode button[aria-pressed=true] { color: var(--text); background: var(--control); box-shadow: 0 1px 4px #0002; font-weight: 600; }
+.enroll-mode button[aria-pressed=false]:hover { background: var(--field); }
+.enroll-list { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden; }
+.enroll-list > div { gap: 12px; padding: 11px 14px; min-height: 56px; }
+.enroll-list > div + div { border-top: 1px solid var(--line); }
+.enroll-list label { cursor: pointer; gap: 12px; }
+.enroll-list input { width: 15px; height: 15px; margin: 0; accent-color: var(--focus); padding: 0; }
+.enroll-list > div > span:last-child { margin-left: auto; color: var(--muted); font-size: 12px; gap: 5px; text-align: right; }
+.enroll-list > div[data-step=verified] > span:last-child { color: var(--success); }
+.enroll-list > div[data-current=true] { background: color-mix(in srgb, var(--focus) 9%, transparent); }
+.enroll-list > div[data-current=true]:not([data-step=verified]) > span:last-child { color: var(--focus); }
+.enroll-list > div[data-step=attention] > span:last-child { color: var(--wait); }
+.enrollment select { margin: 0 0 0 auto; width: auto; max-width: 50%; padding: 6px 9px; }
+.enrollment label.enroll-agent select { margin-top: 0; min-width: 160px; }
+.enroll-note { align-items: flex-start; }
+.enroll-note svg { flex: none; margin-top: 2px; }
+.enroll-note p { font-size: 12px; }
+.enrollment progress { width: 100%; height: 5px; appearance: none; }
+.enrollment progress::-webkit-progress-bar { background: var(--line); border-radius: 5px; overflow: hidden; }
+.enrollment progress::-webkit-progress-value { background: var(--success); }
+.enroll-handoff { border-radius: 12px; border: 1px solid color-mix(in srgb, var(--wait) 42%, var(--line)); background: color-mix(in srgb, var(--wait) 5%, var(--panel)); display: grid; gap: 10px; padding: 15px; }
+.enroll-handoff h3 { font-size: 14px; }
+.enroll-handoff h3 svg { color: var(--wait); }
+.enroll-handoff > div { flex-wrap: wrap; }
+.enroll-handoff .primary { margin-left: auto; }
+.enroll-code code { font: 600 21px/1.5 ui-monospace, monospace; letter-spacing: .065em; color: var(--text); user-select: text; }
+.enrollment p[role=alert], .enrollment [data-do=stop] { color: var(--danger); }
+.enroll-log { color: var(--muted); font-size: 12px; }
+.enroll-log summary { cursor: pointer; }
+.enroll-log ol { margin: 8px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.enroll-log li { display: grid; align-items: baseline; gap: 10px; grid-template-columns: auto 105px 1fr; padding: 5px 0; }
+.enroll-log time { font-variant-numeric: tabular-nums; }
+.enroll-log strong { color: var(--text); }
+.enrollment footer { padding: 13px 20px; border-top: 1px solid var(--line); justify-content: flex-end; flex-wrap: wrap; }
+.enrollment [data-do=ask-stop], .enrollment [data-do=reset] { margin-right: auto; }
+.embedded-page[data-registration] .embedded-address small { white-space: normal; line-height: 1.25; }
+@media (max-width: 760px) {
+  .embedded-page[data-registration] header > button:nth-child(-n+3) { display: none; }
+  .enroll-list > div { flex-wrap: wrap; }
+}

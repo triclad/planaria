@@ -1,0 +1,51 @@
+# Buying a domain in the real window, with Cloudflare simulated on the runner: nothing is ordered.
+# Runs only when asked, by a label on a pull request: `domain-walk` for Linux and Windows, `domain-walk-mac` for macOS,
+# whose minutes cost about 10x Linux minutes.
+name: domain-walk
+on:
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+concurrency:
+  group: domain-walk-${{ github.ref }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+jobs:
+  walk:
+    if: github.event.label.name == 'domain-walk' || github.event.label.name == 'domain-walk-mac'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event.label.name == 'domain-walk-mac' && '["macos-latest"]' || '["ubuntu-latest","windows-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - if: runner.os == 'macOS'
+        run: pnpm vitest run tests/own-domain.test.ts tests/publish.test.ts
+      - run: pnpm build
+      - name: a desktop with a keychain
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq xvfb gnome-keyring dbus-x11 fonts-noto-cjk
+      - name: walk (Linux)
+        if: runner.os == 'Linux'
+        env:
+          PLANARIA_PASSWORD_STORE: gnome-libsecret
+        run: |
+          cat > "$RUNNER_TEMP/walk.sh" <<'SH'
+          printf '\n' | gnome-keyring-daemon --unlock --components=secrets > /dev/null
+          node scripts/domain-walk.mjs domain-walk
+          SH
+          xvfb-run -a -s "-screen 0 1360x900x24" dbus-run-session -- bash "$RUNNER_TEMP/walk.sh"
+      - name: walk
+        if: runner.os != 'Linux'
+        run: node scripts/domain-walk.mjs domain-walk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'domain-walk-${{ runner.os }}', path: domain-walk, retention-days: 14 }

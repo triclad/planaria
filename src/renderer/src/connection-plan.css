@@ -1,0 +1,78 @@
+.setup.connection-plan {
+  width: min(840px, 95vw); max-height: 90vh; overflow: hidden;
+}
+.connection-plan[open] { display: flex; flex-direction: column; }
+.connection-plan > header { flex: none; justify-content: flex-start; }
+.connection-plan > header .path { margin-left: auto; max-width: 45%; }
+.connection-plan > .error { margin: 10px 16px 0; max-height: 20vh; overflow: auto; }
+.connection-plan button.line { font-size: 12.5px; color: var(--focus); width: fit-content; }
+.connection-plan article { min-height: 0; }
+.connection-plan .plan-title, .connection-plan .plan-actions {
+  display: flex; gap: 12px; align-items: center; justify-content: space-between;
+}
+.plan-actions { flex: none; padding: 13px 20px; border-top: 1px solid var(--line); background: var(--panel); }
+.plan-title > b { color: var(--success); font-variant-numeric: tabular-nums; }
+.plan-options { display: grid; gap: 8px; }
+.plan-options > label, .plan-options > button {
+  display: flex; align-items: center; justify-content: flex-start; gap: 14px; padding: 13px 15px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; cursor: pointer;
+  font-size: 14px; text-align: left;
+}
+.plan-options > label:hover, .plan-options > button:hover { background: var(--field); }
+.plan-options > label[data-selected=true] {
+  background: color-mix(in srgb, var(--focus) 7%, var(--panel));
+  border-color: color-mix(in srgb, var(--focus) 49%, var(--line));
+}
+.plan-options input { width: 16px; height: 16px; flex: none; }
+.plan-options > :is(label,button) > span { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.connection-plan .plan-options button { white-space: normal; }
+.plan-options small, .plan-active nav span { overflow-wrap: anywhere; }
+.plan-hint { padding: 3px 0; }
+.plan-status[data-complete=true], .plan-number[data-complete=true] { color: var(--success); }
+.plan-active { display: grid; grid-template-columns: 215px minmax(0,1fr); min-height: 0; height: min(510px, 66vh); }
+.plan-active nav { min-height: 0; overflow-y: auto; padding: 18px 10px; }
+.plan-active nav > b { display: block; margin: 1px 10px 15px; font-size: 13px; }
+.plan-active nav > button { font-size: 13px; text-align: left; padding: 10px 8px; white-space: normal; background: transparent; }
+.plan-active nav .plan-status { display: block; margin-top: 4px; font-size: 11.5px; }
+.plan-active nav button[aria-current=step] { background: color-mix(in srgb, var(--focus) 11%, var(--surface)); border-color: color-mix(in srgb, var(--focus) 33%, transparent); }
+.plan-number { display: grid; place-items: center; flex-shrink: 0; border-radius: 50%; width: 22px; height: 22px; color: var(--muted); background: var(--control); font-size: 12px; }
+.plan-number[data-complete=true] { background: color-mix(in srgb, var(--success) 15%, transparent); }
+.plan-active article { padding: 20px; }
+.connection-plan .infra-card { border: none; padding: 0; }
+.connection-plan[data-single=true] { width: min(620px, 95vw); }
+.connection-plan[data-single=true] .plan-active { height: auto; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
+.connection-plan[data-single=true] .plan-active nav { display: none; }
+.connection-plan[data-single=true] .plan-active article { max-height: calc(90vh - 118px); padding: 24px; }
+.connection-plan[data-single=true] .plan-actions { justify-content: flex-end; }
+.connection-plan[data-single=true] .plan-register { margin-top: 2px; }
+.connection-plan .infra-card h2 { font-size: 18px; }
+.connection-plan .infra-card > div { gap: 14px; }
+.connection-plan .infra-card .actions { justify-content: flex-start; flex-wrap: wrap; gap: 8px; }
+.connection-plan .infra-card button { white-space: normal; }
+.connection-plan .infra-card .infra-line { align-items: center; }
+.connection-plan .infra-card .infra-line label { width: 100%; }
+.connection-plan .infra-card .infra-line select { width: 100%; }
+.connection-plan .infra-line small { padding-bottom: 0; }
+.connection-plan .infra-card details { padding-top: 10px; border-top: 1px solid var(--line); }
+.connection-plan .infra-card header small { line-height: 1.5; }
+.connection-plan .infra-card .accounts-inventory { font-size: 13px; }
+.connection-plan .accounts-inventory ul { max-height: 150px; }
+.connection-plan .plan-active article > .line { padding-left: 0; }
+@media (max-width: 770px) {
+  .plan-active { grid-template-columns: 170px minmax(0,1fr); }
+  .plan-active article, .connection-plan > article { padding: 14px; }
+  .plan-active nav > button { gap: 6px; padding: 8px 5px; }
+  .plan-options > label, .plan-options > button { padding: 10px; gap: 9px; }
+  .connection-plan .plan-title { flex-wrap: wrap; }
+  .plan-active .account-resource { flex-direction: column; gap: 3px; }
+}
+@media (max-width: 570px) {
+  .plan-active { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); }
+  .plan-active nav { display: flex; gap: 6px; padding: 6px; border-right: none; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .plan-active nav > b { display: none; }
+  .plan-active nav > button { width: auto; flex: none; margin: 0; white-space: nowrap; }
+  .plan-actions { padding-inline: 10px; }
+  .plan-options .plan-status { max-width: 32%; }
+}
+.connection-plan .plan-register { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 10px; }
+.connection-plan .plan-register p { margin: 2px 0 10px; }

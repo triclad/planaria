@@ -1,0 +1,68 @@
+.discover, .discover-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.discover { gap: 18px; }
+.discover-section + .discover-section {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+.discover button, .discover select { font-size: 12px; }
+.discover-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.discover-controls select { width: auto; }
+.discover-heading, .discover-topics, .discover-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.discover-heading { justify-content: space-between; }
+.discover-topics button {
+  padding: 2px 7px;
+  background: var(--field);
+  border-color: var(--line);
+  color: var(--muted);
+  border-radius: 5px;
+}
+.discover .discover-hypothesis {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  white-space: normal;
+  background: var(--field);
+  padding: 10px 12px;
+  text-align: left;
+  border-color: var(--line);
+  border-radius: 9px;
+}
+.discover-hypothesis svg:first-child { color: var(--focus); }
+.discover-hypothesis svg:last-child { color: var(--muted); }
+.discover-hypothesis span, .discover-result > div:first-child {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+.discover-hypothesis strong { font-size: 14px; }
+.discover ul { margin: 0; padding: 0; }
+.discover-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 15px;
+  padding-block: 11px;
+  border-top: 1px solid var(--line);
+}
+.discover-result > .error { grid-column: 1/-1; }
+.discover-buttons { flex-direction: column; align-items: stretch; }
+.discover-buttons button { padding: 4px 8px; justify-content: space-between; }
+.discover-url { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: text; }
+@media (max-width: 700px) {
+  .discover-controls { grid-template-columns: minmax(0, 1fr) auto; }
+  .discover-controls select { grid-column: 1/-1; }
+}

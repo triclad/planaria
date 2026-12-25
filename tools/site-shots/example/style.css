@@ -1,0 +1,28 @@
+:root { color-scheme: light dark; --bg: light-dark(#f5f3ee, #171816); --card: light-dark(#fff, #21231f); --text: light-dark(#22241f, #eceee8); --soft: light-dark(#666a60, #a3a89b); --line: light-dark(#dcdad2, #393c35); --main: light-dark(#23664a, #7fc9a5); --on: light-dark(#fff, #11241a); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, sans-serif; }
+main { max-width: 620px; margin: auto; padding: 32px 20px 48px; }
+header { font-weight: 700; color: var(--main); }
+small, footer, #note { color: var(--soft); font-size: 14px; font-weight: 400; }
+h1 { font-size: clamp(28px, 7vw, 40px); line-height: 1.2; margin: 8px 0 24px; }
+h2 { margin: 0; font-size: 20px; outline: none; }
+form#plan, #packing { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+#plan { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: end; }
+#plan label { display: grid; gap: 4px; font-size: 14px; color: var(--soft); }
+#plan .check { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 16px; min-height: 44px; }
+#plan button { grid-column: 1 / -1; }
+input, select, button { font: inherit; color: inherit; min-height: 44px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); padding: 0 12px; }
+input[type=checkbox] { width: 22px; height: 22px; min-height: 0; accent-color: var(--main); flex: none; }
+button { background: var(--main); color: var(--on); border: 0; font-weight: 600; cursor: pointer; padding: 0 18px; }
+:focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
+#packing { margin-top: 18px; }
+#left { margin: 2px 0 8px; } #left.ready { color: var(--main); font-weight: 600; }
+progress { width: 100%; height: 8px; accent-color: var(--main); }
+ul { list-style: none; margin: 10px 0 18px; padding: 0; }
+li { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+li label { flex: 1; display: flex; gap: 12px; align-items: center; min-height: 48px; overflow-wrap: anywhere; }
+li:has(:checked) span { color: var(--soft); text-decoration: line-through; }
+li button { background: none; color: var(--soft); font-weight: 400; }
+#add { display: grid; gap: 6px; } #add label { font-size: 14px; color: var(--soft); } #add div { display: flex; gap: 8px; } #entry { flex: 1; min-width: 0; }
+#again { width: 100%; margin-bottom: 18px; }
+footer { margin-top: 28px; }

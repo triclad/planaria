@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One real launch, update and rollback · Planaria</title>
+<meta name="description" content="Done on 25 December 2026 with the packaged app and a real Cloudflare account.">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://planaria.dev/docs/en/case-real-launch/">
+<link rel="alternate" hreflang="zh-Hans" href="https://planaria.dev/docs/zh/case-real-launch/">
+<link rel="alternate" hreflang="en" href="https://planaria.dev/docs/en/case-real-launch/">
+<meta property="og:title" content="One real launch, update and rollback">
+<meta property="og:description" content="Done on 25 December 2026 with the packaged app and a real Cloudflare account.">
+<meta property="og:image" content="https://planaria.dev/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/planaria-favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mk" viewBox="0 0 64 64"><path d="M52 34A20 20 0 1 1 42 16.68" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><g transform="translate(42 16.68) rotate(30)"><path d="M0 -4.5Q3.5 -4.8 5 -9Q9 -6.5 12 -1.2Q12.6 0 12 1.2Q9 6.5 5 9Q3.5 4.8 0 4.5Z" fill="currentColor"/><circle cx="6.4" cy="-2.6" r="1.55" fill="var(--eye,#13123A)"/><circle cx="6.4" cy="2.6" r="1.55" fill="var(--eye,#13123A)"/></g><rect x="25" y="27" width="14" height="14" rx="3.5" fill="#34D399"/></symbol></svg>
+<header class="nav"><div class="wrap"><a class="logo" href="/" aria-label="Planaria · Home"><svg viewBox="0 0 64 64"><use href="#mk"/></svg>Planaria</a><nav class="links"><a href="/docs/en/" aria-current="page">Tutorials and cases</a></nav><a class="switch" hreflang="zh-Hans" lang="zh-Hans" href="/docs/zh/case-real-launch/">简体中文</a><a class="dl" href="/#download">Download</a></div></header>
+<main class="wrap">
+<div class="layout"><nav class="toc" aria-label="Contents"><b>Tutorials</b><ol><li><a href="/docs/en/first-profile/">Set up your first client profile</a></li><li><a href="/docs/en/two-clients/">Two clients, two Claude accounts</a></li><li><a href="/docs/en/connect-accounts/">Connect or open cloud accounts</a></li><li><a href="/docs/en/publish-site/">Publish a website</a></li><li><a href="/docs/en/authorize-tab/">Let AI use a single tab</a></li><li><a href="/docs/en/fix-problems/">Messages and what to do</a></li></ol><b>Cases</b><ol><li><a href="/docs/en/case-real-launch/" class="on" aria-current="page">One real launch, update and rollback</a></li><li><a href="/docs/en/case-wrong-account/">The account changed. See it, then decide</a></li><li><a href="/docs/en/case-two-clients-day/">Example: one developer, two clients, one day</a></li></ol><b>Community and updates</b><ol><li><a href="/docs/en/community/">Community and help</a></li><li><a href="/docs/en/changelog/">Changelog</a></li></ol></nav><article><span class="badge real">Real record</span><h1>One real launch, update and rollback</h1><p class="lede">Done on 25 December 2026 with the packaged app and a real Cloudflare account.</p>
+<p>This is our own launch test, not a customer story. The product was a small site of 6 files and 5 KB. No simulated service was used.</p>
+<h2>Result</h2>
+<table><thead><tr><th>Step</th><th>Time</th><th>Who</th></tr></thead><tbody><tr><td data-h="Step">Create a web product</td><td data-h="Time">1.6 s</td><td data-h="Who">Planaria</td></tr><tr><td data-h="Step">Change it and rehearse locally</td><td data-h="Time">1.2 s</td><td data-h="Who">Planaria</td></tr><tr><td data-h="Step">Break a test on purpose, see it stop, repair it</td><td data-h="Time">0.6 s</td><td data-h="Who">Planaria</td></tr><tr><td data-h="Step">Prepare the Cloudflare tool</td><td data-h="Time">12.9 s</td><td data-h="Who">Planaria</td></tr><tr><td data-h="Step">Sign in, confirm, version one goes live</td><td data-h="Time">249.4 s</td><td data-h="Who">The owner signs in and confirms</td></tr><tr><td data-h="Step">Replace it with version two</td><td data-h="Time">20.6 s</td><td data-h="Who">The owner confirms</td></tr><tr><td data-h="Step">Go back to version one</td><td data-h="Time">14.2 s</td><td data-h="Who">The owner confirms</td></tr></tbody></table>
+<p>The longest step was a person signing in to Cloudflare. After each launch, Planaria compared every file at the public address. It also confirmed that the source could not be reached from the web.</p>
+<figure><img src="/docs/img/shared/rehearsal.webp" width="1280" height="820" loading="lazy" alt="A finished rehearsal"><figcaption>Real screen from this launch, Chinese interface.</figcaption></figure>
+<figure><img src="/docs/img/shared/history.webp" width="696" height="150" loading="lazy" alt="The version history"><figcaption>Real screen, Chinese interface. After going back, version one is marked as live.</figcaption></figure>
+<h2>What it taught us</h2>
+<ul><li><strong>Sign-in opened in the wrong place.</strong> It used the default browser, which may hold another account. It now opens only in the linked Chrome, and stops if none is linked.</li><li><strong>Buying a domain looked required.</strong> It is now marked optional, stays closed and can be skipped.</li></ul>
+<h2>What it does not prove</h2>
+<ul><li>We have not repeated a real launch since sign-in moved to the linked Chrome.</li><li>It was one small site on one computer. It says nothing about how long a large site takes.</li></ul>
+<p>Try it yourself: <a href="/docs/en/publish-site/">Publish a website</a></p>
+<a class="next" href="/docs/en/case-wrong-account/"><small>Next</small>The account changed. See it, then decide</a></article></div>
+</main>
+<footer><div class="wrap"><span>Planaria</span><a href="/">Home</a><a href="/docs/en/">Tutorials and cases</a><span class="sp">© 2026 NGMOB PTE. LTD.</span></div></footer>
+</body>
+</html>

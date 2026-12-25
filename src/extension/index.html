@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Planaria</title>
+  <style>
+    body { width: 340px; margin: 16px; background: #101714; color: #e2eee7; font: 14px/1.5 system-ui; }
+    h1 { font-size: 17px; }
+    input, button, pre { font: inherit; display: block; border: 1px solid #496459; border-radius: 6px; padding: 8px; margin: 8px 0; width: 100%; box-sizing: border-box; }
+    input, pre { color: inherit; background: #18221d; }
+    pre { white-space: pre-wrap; overflow: auto; max-height: 170px; overflow-wrap: anywhere; }
+    button { cursor: pointer; background: #a8eccb; color: #101714; }
+    button:disabled { opacity: .5; }
+    #message { color: #f5ca84; }
+  </style>
+</head>
+<body>
+  <h1 id="heading"></h1>
+  <label><span id="code-label"></span>
+    <input id="code" autocomplete="off" spellcheck="false" type="password">
+  </label>
+  <button id="check"></button>
+  <section hidden>
+    <p id="target"></p>
+    <pre></pre>
+    <p id="limits"></p>
+    <button id="share"></button>
+  </section>
+  <div id="connected" hidden>
+    <p id="binding"></p>
+    <div id="review" hidden>
+      <pre id="request"></pre>
+      <p id="review-warning"></p>
+      <button id="allow"></button>
+      <button id="deny"></button>
+    </div>
+    <button id="stop"></button>
+  </div>
+  <div id="message" role="status"></div>
+  <script type="module" src="./popup.ts"></script>
+</body>
+</html>

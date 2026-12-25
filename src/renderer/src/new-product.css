@@ -1,0 +1,84 @@
+.new-product {
+  --inset: 22px;
+  max-height: none;
+  overflow: hidden;
+}
+.new-product form {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 48px);
+}
+.new-product header .path { margin-left: auto; }
+.new-product header .path svg { vertical-align: -2px; margin-right: 6px; }
+.new-product-body { overflow: auto; padding: 18px var(--inset); display: grid; gap: 16px; }
+.new-product fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.new-product legend, .new-product label, .new-product summary { font-weight: 500; }
+.new-product legend { margin-bottom: 8px; padding: 0; }
+.new-product :is(input, select, textarea, small) { font-weight: 400; }
+.new-product code { font-size: 11px; }
+
+.starter-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+.starter-grid label {
+  display: grid;
+  align-content: start;
+  grid-template-columns: 1fr auto;
+  padding: 11px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  cursor: pointer;
+}
+.starter-grid label:hover { background: var(--field); }
+.starter-grid label:has(:checked) {
+  background: color-mix(in srgb, var(--focus) 9%, var(--surface));
+  border-color: var(--focus);
+}
+.starter-grid label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.starter-grid label:has(:checked) svg { color: var(--focus); }
+.starter-grid input { grid-area: 1/2; width: 14px; margin: 0; padding: 0; accent-color: var(--focus); }
+.starter-grid strong { grid-column: 1/-1; margin: 7px 0 2px; }
+.starter-grid small { grid-column: 1/-1; line-height: 1.35; }
+
+.new-product .brief > div, .new-product .product-location small, .product-actions > div, .product-actions label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.new-product .brief button { padding: 2px 0 2px 6px; color: var(--focus); font-size: 12px; margin-left: auto; }
+.new-product .brief button:hover:enabled { background: transparent; text-decoration: underline; }
+.new-product .brief textarea { margin: 5px 0; min-height: 66px; display: block; }
+.new-product .product-location, .new-product details fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 14px;
+}
+.new-product input:not([type=radio]) { margin-top: 5px; }
+.new-product .product-location small { grid-column: 1/-1; gap: 0; }
+.new-product .product-location small svg { margin-right: 6px; }
+.new-product .product-location small span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; }
+.new-product .product-location small b { color: var(--text); flex-shrink: 0; }
+.new-product summary small { margin-left: 5px; }
+.new-product details fieldset { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 12px 0 6px; }
+
+.product-actions { padding: 14px var(--inset); border-top: 1px solid var(--line); background: var(--panel); }
+.product-actions .error { margin-bottom: 10px; }
+.product-actions label { margin-right: auto; }
+.new-product .product-actions select { width: auto; margin-top: 0; padding: 6px; }
+.product-actions small { display: block; margin-top: 8px; }
+@media (max-height: 680px) {
+  .new-product form { max-height: calc(100dvh - 28px); }
+  .new-product-body { gap: 10px; padding-block: 10px; }
+  .starter-grid label { padding-block: 8px; }
+  .starter-grid strong { margin-top: 4px; }
+  .product-actions { padding-block: 10px; }
+}
+@media (max-width: 680px) {
+  .starter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .product-actions > div { flex-wrap: wrap; }
+  .new-product details fieldset { grid-template-columns: 1fr; }
+}
+.new-product .product-accounts { display: grid; gap: 7px; }
+.product-accounts label { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.new-product .product-accounts input { margin: 0; }
+.product-accounts ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 14px; font-size: 12.5px; }
+.product-accounts li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

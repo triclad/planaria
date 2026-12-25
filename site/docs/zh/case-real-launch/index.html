@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一次真实发布：上线、更新、退回 · Planaria</title>
+<meta name="description" content="2026 年 12 月 25 日，用安装包和真实的 Cloudflare 账号做了一遍。">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://planaria.dev/docs/zh/case-real-launch/">
+<link rel="alternate" hreflang="zh-Hans" href="https://planaria.dev/docs/zh/case-real-launch/">
+<link rel="alternate" hreflang="en" href="https://planaria.dev/docs/en/case-real-launch/">
+<meta property="og:title" content="一次真实发布：上线、更新、退回">
+<meta property="og:description" content="2026 年 12 月 25 日，用安装包和真实的 Cloudflare 账号做了一遍。">
+<meta property="og:image" content="https://planaria.dev/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/planaria-favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mk" viewBox="0 0 64 64"><path d="M52 34A20 20 0 1 1 42 16.68" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><g transform="translate(42 16.68) rotate(30)"><path d="M0 -4.5Q3.5 -4.8 5 -9Q9 -6.5 12 -1.2Q12.6 0 12 1.2Q9 6.5 5 9Q3.5 4.8 0 4.5Z" fill="currentColor"/><circle cx="6.4" cy="-2.6" r="1.55" fill="var(--eye,#13123A)"/><circle cx="6.4" cy="2.6" r="1.55" fill="var(--eye,#13123A)"/></g><rect x="25" y="27" width="14" height="14" rx="3.5" fill="#34D399"/></symbol></svg>
+<header class="nav"><div class="wrap"><a class="logo" href="/" aria-label="Planaria · 首页"><svg viewBox="0 0 64 64"><use href="#mk"/></svg>Planaria</a><nav class="links"><a href="/docs/zh/" aria-current="page">教程与案例</a></nav><a class="switch" hreflang="en" lang="en" href="/docs/en/case-real-launch/">English</a><a class="dl" href="/#download">下载</a></div></header>
+<main class="wrap">
+<div class="layout"><nav class="toc" aria-label="目录"><b>教程</b><ol><li><a href="/docs/zh/first-profile/">建第一个客户档案</a></li><li><a href="/docs/zh/two-clients/">两个客户，两个 Claude 账号</a></li><li><a href="/docs/zh/connect-accounts/">接入或注册云账号</a></li><li><a href="/docs/zh/publish-site/">把网站发布到公开网址</a></li><li><a href="/docs/zh/authorize-tab/">只让 AI 操作一个网页</a></li><li><a href="/docs/zh/fix-problems/">常见提示和处理办法</a></li></ol><b>案例</b><ol><li><a href="/docs/zh/case-real-launch/" class="on" aria-current="page">一次真实发布：上线、更新、退回</a></li><li><a href="/docs/zh/case-wrong-account/">账号换了，先看见再决定</a></li><li><a href="/docs/zh/case-two-clients-day/">示例：一个人服务两个客户的一天</a></li></ol><b>社区与更新</b><ol><li><a href="/docs/zh/community/">社区与帮助</a></li><li><a href="/docs/zh/changelog/">更新日志</a></li></ol></nav><article><span class="badge real">真实记录</span><h1>一次真实发布：上线、更新、退回</h1><p class="lede">2026 年 12 月 25 日，用安装包和真实的 Cloudflare 账号做了一遍。</p>
+<p>这是我们自己做的发布测试，不是客户案例。产品是一个 6 个文件、5 KB 的小网站。没有使用模拟服务。</p>
+<h2>结果</h2>
+<table><thead><tr><th>步骤</th><th>用时</th><th>谁来做</th></tr></thead><tbody><tr><td data-h="步骤">新建网页产品</td><td data-h="用时">1.6 秒</td><td data-h="谁来做">Planaria</td></tr><tr><td data-h="步骤">修改并在本机彩排</td><td data-h="用时">1.2 秒</td><td data-h="谁来做">Planaria</td></tr><tr><td data-h="步骤">故意弄坏一项测试，确认会停下，再修好</td><td data-h="用时">0.6 秒</td><td data-h="谁来做">Planaria</td></tr><tr><td data-h="步骤">准备 Cloudflare 工具</td><td data-h="用时">12.9 秒</td><td data-h="谁来做">Planaria</td></tr><tr><td data-h="步骤">登录、确认，第一版上线</td><td data-h="用时">249.4 秒</td><td data-h="谁来做">本人登录并确认</td></tr><tr><td data-h="步骤">换成第二版</td><td data-h="用时">20.6 秒</td><td data-h="谁来做">本人确认</td></tr><tr><td data-h="步骤">退回第一版</td><td data-h="用时">14.2 秒</td><td data-h="谁来做">本人确认</td></tr></tbody></table>
+<p>最长的一步是人在登录 Cloudflare。每次上线后，Planaria 都从公开网址逐个核对文件，还确认了源码无法从网上访问。</p>
+<figure><img src="/docs/img/shared/rehearsal.webp" width="1280" height="820" loading="lazy" alt="彩排成功"><figcaption>真实画面，拍于这次发布。</figcaption></figure>
+<figure><img src="/docs/img/shared/history.webp" width="696" height="150" loading="lazy" alt="版本记录"><figcaption>真实画面。退回以后，第一版显示为当前在线。</figcaption></figure>
+<h2>这次发现的问题</h2>
+<ul><li><strong>登录页开错了地方。</strong> 当时登录走系统默认浏览器，可能遇到别的账号。现在只在绑定的 Chrome 里打开，没绑定就先停下。</li><li><strong>买域名看起来像必做的步骤。</strong> 现在它标有“可选”，默认收起，可以跳过。</li></ul>
+<h2>还没有证明什么</h2>
+<ul><li>改成绑定 Chrome 登录以后，还没有再做一次真实发布。</li><li>这只是一个小网站、一台电脑。它不能说明大型网站也这么快。</li></ul>
+<p>照着做一遍：<a href="/docs/zh/publish-site/">把网站发布到公开网址</a></p>
+<a class="next" href="/docs/zh/case-wrong-account/"><small>下一篇</small>账号换了，先看见再决定</a></article></div>
+</main>
+<footer><div class="wrap"><span>Planaria</span><a href="/">首页</a><a href="/docs/zh/">教程与案例</a><span class="sp">© 2026 NGMOB PTE. LTD.</span></div></footer>
+</body>
+</html>

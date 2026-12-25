@@ -1,0 +1,5 @@
+{
+  "extensionName": { "message": "Planaria · 連線至分頁" },
+  "extensionDescription": { "message": "將一個已登入的分頁連線至 Planaria 代理程式，或單次分享所選文字。" },
+  "toolbarTitle": { "message": "將分頁連線至 Planaria" }
+}

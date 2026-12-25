@@ -1,0 +1,69 @@
+button.app-version.ghost { font-size: 11px; color: var(--muted); padding: 2px 5px; margin-left: -5px; }
+.update-badge { margin-left: auto; border-radius: 10px; color: var(--ink); background: var(--focus); padding: 0 7px; font-size: 11px; }
+dialog.updates {
+  width: min(858px, 94vw); height: min(735px, 92vh); padding: 0; margin: auto;
+  color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 15px;
+  box-shadow: 0 20px 70px #0005; overflow: hidden;
+}
+.updates[open] { display: flex; flex-direction: column; }
+.updates::backdrop { background: #0008; }
+.updates > :not(.updates-list) { flex: none; }
+.updates > header, .updates h1, .updates-auto, .updates-filter, .updates-filter nav, .update-actions,
+.update-progress, .updates-auto label { display: flex; align-items: center; gap: 9px; }
+.updates > header { padding: 15px 18px 14px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.updates h1 { margin: 0 auto 0 0; font-size: 17px; }
+.updates > header small { margin-right: 6px; }
+.update-planaria {
+  margin: 18px 23px 0; display: flex; align-items: center; gap: 16px; background: var(--field);
+  border-radius: 12px; border: 1px solid var(--line); padding: 16px;
+}
+.update-planaria > div { flex: 1; }
+.update-planaria b { font-size: 16px; }
+.update-planaria code { margin-left: 5px; color: var(--muted); font-size: 12px; }
+.update-planaria p { margin: 2px 0 0; }
+.update-planaria:is([data-stage=available], [data-stage=ready]) { border-color: var(--focus); }
+.update-planaria:is([data-stage=available], [data-stage=ready]) p { color: var(--focus); }
+.update-progress { margin-top: 4px; font-size: 12px; }
+.update-progress progress { accent-color: var(--focus); width: min(360px, 70%); }
+.updates-auto { justify-content: space-between; margin: 11px 24px 16px; font-size: 12px; }
+.updates-auto label { cursor: pointer; gap: 6px; }
+.updates-review, .updates > .update-problem, .update-result { margin: 0 23px 12px; padding: 10px 14px; background: var(--field); border-radius: 9px; }
+.updates-review { border: 1px solid var(--focus); overflow: auto; max-height: 34vh; }
+.updates-review pre { margin: 7px 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font-size: 12px; }
+.updates-review p { margin: 0 0 6px; }
+.updates-review .actions { justify-content: end; }
+.update-problem { font-size: 12px; color: var(--danger); }
+.update-result { font-size: 12px; color: var(--muted); }
+.updates-filter { border-top: 1px solid var(--line); justify-content: space-between; padding: 15px 23px 9px; }
+.updates-filter nav { gap: 3px; }
+.updates-filter button { white-space: nowrap; font-size: 12px; padding: 6px 10px; }
+.updates-filter button[aria-pressed="false"] { background: transparent; color: var(--muted); }
+.updates-filter button[aria-pressed="true"] { background: var(--active); }
+.updates-filter small { font-size: 11px; font-variant-numeric: tabular-nums; }
+.updates-filter input { padding: 6px 10px; width: 175px; font-size: 12px; }
+.updates-list { overflow: auto; min-height: 0; padding: 0 23px 18px; scrollbar-width: thin; flex: 1; }
+.updates-list h2 { margin: 0; padding: 10px 0 4px; font-size: 12px; color: var(--focus); text-transform: none; letter-spacing: 0; }
+.updates-list h2 small { margin-left: 10px; font-weight: 400; }
+.update-row {
+  display: grid; grid-template-columns: minmax(160px, 2.2fr) minmax(80px, 1fr) minmax(80px, 1fr) minmax(83px, 1fr) 118px;
+  align-items: center; gap: 9px; min-height: 51px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 12px;
+}
+.update-row code { font-size: 12px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.update-name { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.update-name b { font-size: 13px; }
+.update-name small { font-size: 11px; }
+.update-actions { justify-content: flex-end; gap: 4px; }
+.update-actions button { font-size: 12px; gap: 6px; white-space: nowrap; }
+.update-row[data-state=available] .update-actions [data-action=tool-review] { color: var(--ink); background: var(--primary); }
+.update-head { min-height: 30px; color: var(--muted); position: sticky; top: 0; z-index: 1; background: var(--surface); }
+.update-status { color: var(--muted); }
+.update-row[data-state=current] .update-status { color: var(--success); }
+.update-row[data-state=incompatible] .update-status, .update-row[data-state=available] .update-status { color: var(--wait); }
+.updates-empty { margin: 46px auto; text-align: center; }
+@media (max-height: 650px) {
+  .updates > header { padding-block: 9px; }
+  .update-planaria { margin-top: 10px; padding: 10px; }
+  .updates-auto { margin-block: 6px 10px; }
+  .updates-filter { padding-block: 8px; }
+  .updates-review { max-height: 27vh; }
+}
