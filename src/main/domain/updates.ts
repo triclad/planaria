@@ -42,6 +42,10 @@ export interface AppUpdate {
   latest?: string
   percent?: number
   size?: number
+  /** When Planaria restarts by itself. The owner sees it coming and can put it off. */
+  restartAt?: number
+  /** Ready, but running work goes first. */
+  waiting?: true
   error?: 'check' | 'download' | 'install' | 'busy' | 'signature' | 'changed'
 }
 export interface UpdateSnapshot {

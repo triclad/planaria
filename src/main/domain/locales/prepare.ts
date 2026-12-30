@@ -1,0 +1,50 @@
+import type { Messages } from '../language'
+
+export const prepareMessages: Messages = {
+  'Command line accounts': ['命令行账号', '命令列帳號'],
+  'Terminals and AI sessions of this profile use only these accounts. A sign-in in Chrome does not sign in a command line tool.': [
+    '这个档案的终端和 AI 会话只使用这里的账号。在 Chrome 登录，不等于命令行工具也登录了。', '這個設定檔的終端機和 AI 工作階段只使用這裡的帳號。在 Chrome 登入，不等於命令列工具也登入了。'],
+  'Not signed in here': ['这个档案里未登录', '這個設定檔裡未登入'],
+  'Same account as {profiles}. Keep it only if you mean to.': ['与 {profiles} 是同一个账号。如果不是有意共用，请重新登录。', '與 {profiles} 是同一個帳號。如果不是有意共用，請重新登入。'],
+  'Sign in': ['登录', '登入'],
+  'Git commits': ['Git 提交身份', 'Git 提交身分'],
+  'Name': ['姓名', '姓名'],
+  'Email': ['邮箱', '電子郵件'],
+  'Fill in from GitHub': ['用 GitHub 账号填写', '用 GitHub 帳號填寫'],
+  'Cancel': ['取消', '取消'],
+  'Save': ['保存', '儲存'],
+  'Set': ['设置', '設定'],
+  'Change': ['修改', '修改'],
+  'No author yet. Git refuses to commit until you set one.': ['还没设置。设置之前，Git 会拒绝提交。', '還沒設定。設定之前，Git 會拒絕提交。'],
+  'Uses the key of this profile.': ['使用这个档案自己的密钥。', '使用這個設定檔自己的金鑰。'],
+  'No key in this profile. GitHub works through the GitHub CLI sign-in.': ['这个档案没有密钥。GitHub 改用 GitHub CLI 的登录。', '這個設定檔沒有金鑰。GitHub 改用 GitHub CLI 的登入。'],
+  'Your personal keys are not used here.': ['不会使用你个人的 SSH 密钥。', '不會使用你個人的 SSH 金鑰。'],
+  'This keeps accounts apart, not programs. All profiles run as the same user of this computer. Open a new terminal after a change.': [
+    '这里分开的是账号，不是程序权限，所有档案仍在同一个系统用户下运行。修改后请新开一个终端。', '這裡分開的是帳號，不是程式權限，所有設定檔仍在同一個系統使用者下執行。修改後請新開一個終端機。'],
+  'Get this profile ready': ['环境准备', '環境準備'],
+  '{ready} of {needed} ready': ['{ready} / {needed} 项就绪', '{ready} / {needed} 項就緒'],
+  'Sign in to every site in the linked Chrome first, then allow each tool once. After that the AI can start work without stopping for a sign-in.': [
+    '先在绑定的 Chrome 里登录每个网站，再逐个授权工具。备齐以后，AI 干活时就不用停下来等你登录。', '先在連結的 Chrome 裡登入每個網站，再逐一授權工具。備齊以後，AI 工作時就不用停下來等你登入。'],
+  'Open all that are left': ['打开全部未确认的网站', '開啟全部未確認的網站'],
+  'Check permissions': ['复查权限', '複查權限'],
+  'Chrome': ['Chrome 登录', 'Chrome 登入'],
+  'Tools': ['工具权限', '工具權限'],
+  'Not confirmed': ['未确认', '未確認'],
+  'Waiting for you': ['已打开，等你确认', '已開啟，等你確認'],
+  'You confirmed · {date}': ['你已确认 · {date}', '你已確認 · {date}'],
+  'Used in Chrome only': ['只在 Chrome 里使用', '只在 Chrome 裡使用'],
+  'Not allowed yet': ['未授权', '未授權'],
+  'Allowed, not checked now': ['已授权，待复查', '已授權，待複查'],
+  'Checked': ['已核对', '已核對'],
+  'Needs attention': ['需要处理', '需要處理'],
+  'Open': ['打开', '開啟'],
+  'I am signed in': ['确认已登录', '確認已登入'],
+  'Not signed in': ['改为未登录', '改為未登入'],
+  'Allow': ['授权', '授權'],
+  'Details': ['查看', '檢視'],
+  'Skip': ['不需要', '不需要'],
+  'Add': ['需要', '需要'],
+  'Optional': ['可选', '可選'],
+  'Planaria cannot see whether a site is signed in, so you confirm it. Check the account in the top corner of the page first. Another linked Chrome starts this list again.': [
+    'Planaria 看不到网站是否已登录，所以由你确认。确认前先看网页右上角是不是正确的账号。更换绑定的 Chrome 后，需要重新确认。', 'Planaria 看不到網站是否已登入，所以由你確認。確認前先看網頁右上角是不是正確的帳號。更換連結的 Chrome 後，需要重新確認。']
+}

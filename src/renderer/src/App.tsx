@@ -1,4 +1,11 @@
+import type { Row as TaskRow } from '../../main/domain/tracker'
+import { TerminalWorkbench } from './TerminalWorkbench'
+import { flowMessages } from '../../main/domain/locales/workflow'
+import { branchLabel, TaskEditor, TaskLocation, TaskPath } from './TaskEditor'
+import { Desktop, PanelGrip } from './ui/Dock'
+import { Button, onEnter } from './ui'
 import { restoreWindow, useWindowState } from './WindowControls'
+import { ChromeLogo } from './ChromeLogo'
 import { ServiceIcon } from './ServiceIcon'
 import { useCommandMenu } from './CommandMenu'
 import type { TerminalCheck } from '../../main/domain/terminal'
@@ -9,6 +16,8 @@ import { Guided } from './Guided'
 import { EnrollmentDialog } from './Enrollment'
 import { enrollmentMessages } from '../../main/domain/locales/enrollment'
 import { LocalSummary, ProfileStart } from './ProfileStart'
+import { Extensions, type ExtensionTab } from './Extensions'
+import { extensionsMessages } from '../../main/domain/locales/extensions'
 import { ConnectionPlan } from './ConnectionPlan'
 import { onboardingMessages } from '../../main/domain/locales/onboarding'
 import { isService, serviceIds, type Checklist, type ServiceId } from '../../main/domain/infrastructure'
@@ -17,9 +26,9 @@ import type { ResourceId } from '../../main/domain/resources'
 import { accountsMessages } from '../../main/domain/locales/accounts'
 import { ErrorText } from './ErrorText'
 import { appMessages } from '../../main/domain/locales/app'
-import { useText, SettingContext } from './i18n'
-import { languageNames, type LanguageSetting } from '../../main/domain/language'
-import { UpdateCenter, useUpdates } from './UpdateCenter'
+import { useText } from './i18n'
+import { AppearanceFields, AppSettings } from './AppSettings'
+import { UpdateCenter, UpdateNotice, useUpdates } from './UpdateCenter'
 import { updateMessages } from '../../main/domain/locales/updates'
 import { version } from '../../../package.json'
 import { ideasMessages } from '../../main/domain/locales/ideas'
@@ -28,11 +37,17 @@ import { Ideas } from './Ideas'
 import { Journey, type JourneyTarget } from './Journey'
 import { Publish } from './Publish'
 import { publishMessages } from '../../main/domain/locales/publish'
+import { onlineMessages } from '../../main/domain/locales/online'
+import { OnlineCard, siteHost, useOnline, YourProducts } from './Online'
+import { ProductNav } from './ProductNav'
+import { productNavMessages } from '../../main/domain/locales/product-nav'
+import { lookOf, type ProductPart } from '../../main/domain/product-nav'
 import { Directions } from './Directions'
 import { directionsMessages } from '../../main/domain/locales/directions'
 import { journeyMessages } from '../../main/domain/locales/journey'
 import type { Idea } from '../../main/domain/ideas'
 import { templates, type BootstrapResult } from '../../main/domain/bootstrap'
+import { Growth } from './Growth'
 import { Release } from './Release'
 import { Setup, type SetupPage } from './Setup'
 import { Workbench } from './Workbench'
@@ -42,8 +57,10 @@ import { keyServices, takesKey, type AccountAction, type Filters, type PanelRequ
 import { isRegistrar, registrars, type Registrar } from '../../main/domain/enrollment'
 import type { ProfileMarker } from '../../main/domain/profile-markers'
 import type { ToolInfo } from '../../main/domain/setup'
-import { useContext, useCallback, useEffect, useLayoutEffect, useState, useRef } from 'react'
-import { THEMES, type Theme } from '../../main/domain/theme'
+import { useCallback, useEffect, useLayoutEffect, useState, useRef } from 'react'
+import { Wallpaper } from './ui/Wallpaper'
+import type { Background } from '../../main/domain/background'
+import { defaultTransparency, type Theme, type Transparency } from '../../main/domain/theme'
 import { AGENT_LABELS as LABELS, AGENT_KINDS, isBrowserAgent, type AgentKind, type BrowserAgent, type Product, type SessionProfile, type Workspace } from '../../main/domain/model'
 import type { BrowserLaneView } from '../../preload/index'
 import mark from './planaria-mark.svg'
@@ -60,7 +77,7 @@ import { ShareTab } from './ShareTab'
 import { Sessions } from './Sessions'
 import { TerminalPanel, TerminalToggle, useTerminalPanel } from './TerminalPanel'
 import { AgentSetup } from './AgentSetup'
-import { launchTask, type BrowserMode } from './task-routing'
+import { launchTask, taskBlocker, type BrowserMode } from './task-routing'
 
 
 export function App() {
@@ -81,23 +98,31 @@ export function App() {
     setOpening(current => ({ id: id ?? current?.id }))
   }
   const browserText = useText(browserMessages)
-  const [start, setStart] = useState<boolean | 'browser'>(window.planaria.desktop.browserSetup ? 'browser' : true)
+  const extensionText = useText(extensionsMessages)
+  const [start, setStart] = useState<boolean | 'browser' | 'extensions'>(window.planaria.desktop.browserSetup ? 'browser' : true)
   const [editChrome, setEditChrome] = useWindowState<{ profile: SessionProfile; returnTo?: boolean }>('chrome-link')
   const [checklist, selectChecks] = useState<ServiceId[]>([...serviceIds])
   const [setupService, selectSetupService] = useState<ServiceId>('github')
   const [expand, setExpand] = useState(0)
   const [quick, setQuick] = useState<{ plan: Checklist; request?: PanelRequest }>()
-  const languageSetting = useContext(SettingContext)
+  const [preferences, setPreferences] = useWindowState('preferences', false)
   const ideaText = useText(ideasMessages)
   const [theme, setTheme] = useState<Theme>('dark')
+  const [background, setBackground] = useState<Background>()
+  const [transparency, setTransparency] = useState(defaultTransparency)
   useEffect(() => {
-    const apply = (value: Theme) => {
-      document.documentElement.dataset.theme = value
+    const apply = (value: Theme, surfaces: Transparency, media?: Background) => {
+      setBackground(media)
+      const root = document.documentElement
+      root.dataset.theme = value
+      root.style.setProperty('--card-transparency', surfaces.cards + '%')
+      root.style.setProperty('--dialog-transparency', surfaces.dialogs + '%')
+      setTransparency(surfaces)
       setTheme(value)
     }
     let changed = false
-    const unsubscribe = window.planaria.theme.subscribe((value) => { changed = true; apply(value) })
-    void window.planaria.theme.current().then(value => { if (!changed) apply(value) })
+    const unsubscribe = window.planaria.theme.subscribe((value, surfaces, media) => { changed = true; apply(value, surfaces, media) })
+    void window.planaria.theme.appearance().then(value => { if (!changed) apply(value.theme, value.transparency, value.background) })
     return unsubscribe
   }, [])
   const [profile, setProfile] = useState<SessionProfile | null>()
@@ -112,13 +137,15 @@ export function App() {
   const [fromIdea, setFromIdea] = useState<Idea>()
   const [journey, setJourney] = useWindowState<{ key?: string }>('journey')
   const journeyText = useText(journeyMessages)
-  const publishText = useText(publishMessages)
+  const navText = useText(productNavMessages)
+  const publishText = useText(publishMessages), onlineText = useText(onlineMessages)
   const [publishing, setPublishing] = useWindowState('publish', false)
   const [domainSite, setDomainSite] = useState<{ product: Product; workspaces: Workspace[] }>()
   const [directions, setDirections] = useWindowState<{ id?: string }>('directions')
   const directionText = useText(directionsMessages)
   const justCreated = useRef<BootstrapResult | null>(null)
-  const [release, setRelease] = useWindowState<'Readiness' | 'Resources' | 'Analytics'>('release')
+  const [growth, setGrowth] = useWindowState<'creatives' | 'social' | 'ads'>('growth')
+  const [release, setRelease] = useWindowState<'Readiness' | 'Resources' | 'Analytics' | 'Tasks'>('release')
   const accountText = useText(accountsMessages)
   const [accounts, setAccounts] = useWindowState<{ id?: ResourceId; mcp?: boolean; returnWeb?: boolean }>('accounts')
   const [panel, setPanel] = useWindowState<TaskScope>('panel')
@@ -176,6 +203,9 @@ export function App() {
   const [starting, setStarting] = useState(false)
   const [active, setActive] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const flowText = useText(flowMessages)
+  const [workflow, showWorkflow] = useWindowState<{ product?: string; task?: TaskRow }>('workflow')
+  const [editingTask, setEditingTask] = useWindowState('task-editor', false)
   const [form, setForm] = useState({ name: '', agent: 'claude' as AgentKind, prompt: '', url: '' })
   const [lane, setLane] = useState<BrowserLaneView | null>(null)
   const [accountDraft, setAccountDraft] = useState('')
@@ -249,8 +279,13 @@ export function App() {
     return () => window.removeEventListener('focus', look)
   }, [noAgent, findAgents])
 
+  // A live product opens at its own page, not at the last terminal that was used for it.
+  const wantsHome = useRef(false), wantsWork = useRef(false)
+  // The part that opens once the product it belongs to, with its copies of the code, is read.
+  const wantsPart = useRef<(() => void) | undefined>(undefined)
   useEffect(() => {
     let ignore = false
+    setEditingTask(false)
     setWorkspaces([])
     setFocusWorkspace(undefined)
     setLane(null)
@@ -260,7 +295,13 @@ export function App() {
     justCreated.current = null
     const wanted = pendingSession.current
     pendingSession.current = undefined
-    setActive(wanted ?? result?.session?.id ?? (result ? 'starter' : selected ? null : 'new'))
+    const home = wantsHome.current
+    wantsHome.current = false
+    const work = wantsWork.current
+    wantsWork.current = false
+    const part = wantsPart.current
+    wantsPart.current = undefined
+    setActive(wanted ?? result?.session?.id ?? (work ? 'new' : result || home && selected ? 'starter' : selected ? null : 'new'))
     setError(result?.warning ?? null)
     if (result) {
       setWorkspaces([result.workspace])
@@ -268,8 +309,8 @@ export function App() {
     }
     if (selected) {
       void window.planaria.workspaces.list(selected).then((list) => {
-        if (!ignore) setWorkspaces(list)
-      }, (e) => { if (!ignore) setError(String(e)) })
+        if (!ignore) { setWorkspaces(list); part?.() }
+      }, (e) => { if (!ignore) { setError(String(e)); part?.() } })
       void window.planaria.lanes.get(selected).then((lane) => {
         if (ignore) return
         setLane(lane)
@@ -316,11 +357,11 @@ export function App() {
     }
   })
 
-  const removeProduct = (): Promise<void> => guard(async () => {
-    if (!selected || !await window.planaria.products.remove(selected)) return
+  const removeProduct = (id = selected): Promise<void> => guard(async () => {
+    if (!id || !await window.planaria.products.remove(id)) return
     const list = await window.planaria.products.list()
     setProducts(list)
-    setSelected(list[0]?.id ?? null)
+    if (id === selected) setSelected(list[0]?.id ?? null)
   })
 
   const startTask = (code?: string): Promise<void> => guard(async () => {
@@ -352,6 +393,7 @@ export function App() {
   })
 
   const product = products.find((p) => p.id === selected)
+  const online = useOnline(products), live = online(product?.id)
   const terminalPanel = useTerminalPanel(profile, product, setError)
   // Another coding tool can hand over a task: its worktree then exists before this page knows it.
   const unknownWork = terminalPanel.sessions.filter(s => !s.panel && s.workspaceId !== 'profile' && !workspaces.some(w => w.id === s.workspaceId)).map(s => s.workspaceId).sort().join()
@@ -370,16 +412,55 @@ export function App() {
   const visibleWorkspaces = workspaces.filter((w) => w.productId === selected)
   const first = visibleWorkspaces.find(w => w.starter)
   const starter = templates.find(t => t.id === first?.starter)
-  const runStarter = (action: 'preview' | 'test' | 'build') => guard(async () => {
-    if (!first) return
-    const session = action === 'build' ? await window.planaria.products.build(first.id, form.agent)
-      : await window.planaria.products.run(first.id, action)
+  const runStarter = (action: 'preview' | 'test' | 'build', id = first?.id) => guard(async () => {
+    if (!id) return
+    const session = action === 'build' ? await window.planaria.products.build(id, form.agent)
+      : await window.planaria.products.run(id, action)
     setActive(session.id)
   })
   const match = (text: string) => text.toLowerCase().includes(search.trim().toLowerCase())
-  const showStarter = first && starter && active !== 'new'
-  const title = product ? t('New task') : profile ? start === 'browser' ? browserText('AI & browser') : start ? on('Local checks') : work('Account workspace') : t('New profile')
+  // With several windows the home page can stay in view while a session is active.
+  const lastHome = useRef('starter')
+  if (!active || active === 'new' || active === 'starter') lastHome.current = active ?? 'starter'
+  const showStarter = first && starter && lastHome.current !== 'new'
+  const divide = useRef<((direction: 'row' | 'column') => void) | undefined>(undefined)
+  // 'send' goes on at once for a product that is already online. The guide still asks before anything is public.
+  const [launching, setLaunching] = useState<false | 'look' | 'send'>(false)
+  const goLive = (workspace: string) => guard(async () => {
+    if (!product || !await window.planaria.publish.merge({ product: product.id, workspace })) return
+    setLaunching('send'); setPublishing(true)
+  })
+  // The main copy already holds these changes, so the guide opens at the website.
+  const openGuide = (how: 'look' | 'send') => { setLaunching(how); setPublishing(true) }
+  const openProduct = (id: string) => { wantsHome.current = id !== selected; setSelected(id); setActive('starter'); setInspector('workspaces') }
+  /** Every part belongs to the product it stands under, so that product is chosen first. */
+  const openPart = (id: string, part: ProductPart) => {
+    const other = id !== selected
+    if (part === 'work') {
+      wantsWork.current = other
+      terminalPanel.setExpanded(false); setSelected(id); setActive('new'); setInspector('workspaces')
+      return
+    }
+    const open = () => {
+      if (part === 'analysis') setJourney({ key: 'product:' + id })
+      else if (part === 'tasks') setRelease('Tasks')
+      else if (part === 'resources') setRelease('Resources')
+      else if (part === 'numbers') setRelease('Analytics')
+      else if (part === 'creatives' || part === 'social' || part === 'ads') setGrowth(part)
+      else if (online(id)) openGuide('look')
+      else { setLaunching(false); setPublishing(true) }
+    }
+    if (!other) { open(); return }
+    wantsHome.current = true
+    wantsPart.current = open
+    setSelected(id)
+  }
+  const onlineCard = (change?: () => void) => live && product && <OnlineCard row={live} busy={starting} change={change} update={() => openGuide('send')} versions={() => openGuide('look')}
+    open={() => guard(() => window.planaria.publish.open({ product: product.id }, 'cloudflare'))} numbers={profile ? () => setRelease('Analytics') : undefined}/>
+  const title = product ? t('New task') : profile ? start === 'browser' ? browserText('AI & browser') : start === 'extensions' ? extensionText('Skills, plugins and MCP') : start ? on('Local checks') : work('Account workspace') : t('New profile')
   const goHome = () => { setWorkspaceMethod('all'); terminalPanel.setExpanded(false); setStart(true); setSelected(null); setActive('new'); setInspector(null) }
+  const [extensionTab, setExtensionTab] = useState<ExtensionTab>('installed')
+  const openExtensions = (tab: ExtensionTab) => { goHome(); terminalPanel.hide(); setExtensionTab(tab); setStart('extensions') }
   const openBrowserCenter = () => { goHome(); terminalPanel.hide(); setStart('browser') }
   const openWorkspace = (method: Filters['method'] = 'all') => {
     goHome()
@@ -438,16 +519,18 @@ export function App() {
   const newTask = () => {
     chooseBrowser('linked')
     setActive('new')
+    if (product) setEditingTask(true)
   }
   const agentNames = AGENT_KINDS
   const unsupported = (shareTab || separate) && !isBrowserAgent(form.agent)
   const needsAccount = separate && (!lane || accountDraft.trim() !== (lane.expectedAccount ?? ''))
+  const blocker = taskBlocker({ mode: browserMode, url: form.url, busy: starting, browserAgent: isBrowserAgent(form.agent), installed: !!agents[form.agent], accountSaved: !needsAccount })
   const runtimeButtons = (id: string) => (
     <div className="launchers">
-      <button disabled={starting} onClick={() => openShell(id, 'shell')}><Icon name="terminal" />{tools && tools.prefs.terminal !== 'Built-in' ? tools.prefs.terminal : id === 'profile' ? t('Terminal') : t('Shell')}</button>
-      {agentNames.map((a) => <button key={a} disabled={!agents[a] || starting} onClick={() => openShell(id, a)}>
+      <Button disabled={starting} onClick={() => openShell(id, 'shell')}><Icon name="terminal" />{tools && tools.prefs.terminal !== 'Built-in' ? tools.prefs.terminal : id === 'profile' ? t('Terminal') : t('Shell')}</Button>
+      {agentNames.filter(a => id === 'profile' || agents[a]).map((a) => <Button key={a} disabled={!agents[a] || starting} onClick={() => openShell(id, a)}>
         <ServiceIcon id={a} size={22}/>{LABELS[a]}
-      </button>)}
+      </Button>)}
     </div>
   )
   const details = {
@@ -528,9 +611,11 @@ export function App() {
     workspace: ready ? () => openWorkspace() : undefined,
     infra: ready ? () => setInfrastructure({}) : undefined,
     connections: profile ? () => setAccounts({}) : undefined,
+    preferences: () => setPreferences(true),
     settings: tools ? () => setSetup('terminal') : undefined,
-    skills: tools ? () => setSetup('local') : undefined,
-    mcp: tools ? () => setSetup('mcp') : undefined,
+    skills: profile && ready ? () => openExtensions('skills') : undefined,
+    plugins: profile && ready ? () => openExtensions('plugins') : undefined,
+    mcp: profile && ready ? () => openExtensions('mcp') : undefined,
     updates: updates.state ? updates.show : undefined,
     sidebar: () => setCollapsed(value => !value),
     inspector: () => setInspector(inspector ? null : 'context'),
@@ -539,6 +624,8 @@ export function App() {
       requestAnimationFrame(() => { const input = searchField.current; input?.focus(); input?.select() })
     },
     browser: () => setInspector('browser'),
+    splitRight: terminalPanel.expanded ? undefined : () => divide.current?.('row'),
+    splitDown: terminalPanel.expanded ? undefined : () => divide.current?.('column'),
     ideas: ready ? () => setIdeas({}) : undefined,
     directions: ready ? () => setDirections({}) : undefined,
     journey: ready ? () => setJourney(product ? { key: 'product:' + product.id } : {}) : undefined,
@@ -547,6 +634,8 @@ export function App() {
     resources: product && profile ? () => setRelease('Resources') : undefined,
     analytics: product && profile ? () => setRelease('Analytics') : undefined,
     release: product && profile ? () => setRelease('Readiness') : undefined,
+    taskList: product && profile ? () => setRelease('Tasks') : undefined,
+    workflow: ready ? () => showWorkflow({ product: product?.id }) : undefined,
     terminal: terminalPanel.ready ? terminalPanel.toggle : undefined,
     newTerminal: canStart ? () => void terminalPanel.start() : undefined,
     expand: terminalPanel.visible ? () => terminalPanel.setExpanded(!terminalPanel.expanded) : undefined,
@@ -560,24 +649,28 @@ export function App() {
   })
 
   return (
+    <TaskLocation.Provider value={{ profile: profile?.name, product: product?.name ?? '', sessions: terminalPanel.sessions,
+      workflow: task => showWorkflow({ product: product?.id, task }) }}>
     <div className={['app', window.planaria.mac ? 'mac' : '', collapsed ? 'collapsed' : '', inspector ? '' : 'wide'].join(' ')}>
-      <aside className="sidebar">
+      {background && <Wallpaper key={background.id} background={background}/>}
+      <Desktop collapsed={collapsed} expanded={terminalPanel.expanded} sidebar={<aside className="sidebar">
         <header className="brand">
-          {!collapsed && <button className="brand-menu" {...menu.trigger}>
+          {!collapsed && <Button className="brand-menu" {...menu.trigger}>
             <img src={mark} width={20} height={20} alt=""/><strong>Planaria</strong><Icon name="collapse" size={13}/><kbd aria-hidden="true">{window.planaria.mac ? '⌘K' : 'Ctrl⇧P'}</kbd>
-          </button>}
-          <button className="icon" title={t('Toggle sidebar')} onClick={() => setCollapsed(!collapsed)}><Icon name="panel" /></button>
+          </Button>}
+          <Button variant="icon" title={t('Toggle sidebar')} onClick={() => setCollapsed(!collapsed)}><Icon name="panel" /></Button>
+          {!collapsed && <PanelGrip name="sidebar"/>}
         </header>
         <div className="rail">
-          {collapsed && <button title={t('Show sidebar')} className="icon" onClick={() => setCollapsed(false)}><Icon name="panel"/></button>}
-          {collapsed && <button className="icon" {...menu.trigger}><Icon name="menu" size={18}/></button>}
-          <button title={t('All profiles')} aria-label={t('All profiles')} className="icon rail-home" aria-current={profile === null || undefined}
-            onClick={showProfiles}><Icon name="profiles" size={19}/></button>
+          {collapsed && <Button title={t('Show sidebar')} variant="icon" onClick={() => setCollapsed(false)}><Icon name="panel"/></Button>}
+          {collapsed && <Button variant="icon" {...menu.trigger}><Icon name="menu" size={18}/></Button>}
+          <Button title={t('All profiles')} aria-label={t('All profiles')} variant="icon" className="rail-home" aria-current={profile === null || undefined}
+            onClick={showProfiles}><Icon name="profiles" size={19}/></Button>
           <nav className="profile-strip" aria-label={on('Switch profile')}>
             {markers.map(({ slot, label, initials, current }) => {
               const group = links.find(g => g.slot === slot)
               const attention = group?.items.filter(item => item.state === 'changed').length ?? 0
-              return <button key={slot} data-profile-slot={slot} ref={current ? activeMarker : undefined}
+              return <Button key={slot} data-profile-slot={slot} ref={current ? activeMarker : undefined}
                 aria-label={(current ? on('Current profile') : on('Switch profile')) + ' · ' + label}
                 aria-current={current || undefined} disabled={starting && !current}
                 title={[label, group?.running && linkText('{count} running', { count: group.running }),
@@ -585,124 +678,105 @@ export function App() {
                 onClick={() => { if (!current) void navigateProfile(slot) }}>
                 <ProfileGlyph slot={slot} initials={initials}/>
                 {!!group?.running && <span className="profile-count" data-attention={attention || undefined} aria-hidden="true">{group.running}</span>}
-              </button>
+              </Button>
             })}
           </nav>
-          <button className="icon" data-action="profile-links" title={linkText('Windows & processes')} aria-label={linkText('Windows & processes')}
-            onClick={() => setShowLinks(true)}><Icon name="link" size={18}/></button>
+          <Button variant="icon" data-action="profile-links" title={linkText('Windows & processes')} aria-label={linkText('Windows & processes')}
+            onClick={() => setShowLinks(true)}><Icon name="link" size={18}/></Button>
           {collapsed && <>
             <TerminalToggle panel={terminalPanel} compact/>
-            <button title={t('New product')} disabled={starting || profile === undefined} className="icon" onClick={createProduct}><Icon name="newProduct" size={18}/></button>
-            <button title={t('Add product')} disabled={starting} className="icon" onClick={addProduct}><Icon name="importFolder" size={18}/></button>
+            <Button title={t('New product')} disabled={starting || profile === undefined} variant="icon" onClick={createProduct}><Icon name="newProduct" size={18}/></Button>
+            <Button title={t('Add product')} disabled={starting} variant="icon" onClick={addProduct}><Icon name="importFolder" size={18}/></Button>
           </>}
-          <button title={t('Session details')} className="icon rail-bottom" onClick={() => setInspector(inspector === 'context' ? null : 'context')}>
+          <Button title={t('Session details')} variant="icon" className="rail-bottom" onClick={() => setInspector(inspector === 'context' ? null : 'context')}>
             <Icon name="right" size={17}/>
-          </button>
+          </Button>
         </div>
         <div className="tree">
           {profile && <div className="profile-context">
-            <button className="item" data-action="all-profiles" title={on('Switch profile') + ' · ' + profile.name} onClick={showProfiles}>
+            <Button className="item" data-action="all-profiles" title={on('Switch profile') + ' · ' + profile.name} onClick={showProfiles}>
               <small>{on('Current profile')}</small>
               <span className="switch-label">{on('Switch profile')}<Icon name="collapse" size={13}/></span>
               <b>{profile.name}</b>
-            </button>
+            </Button>
           </div>}
-          <label className="search"><Icon name="search" /><input ref={searchField} type="search" aria-label={t('Search')}
-            placeholder={on(profile ? 'Search products' : 'Search profiles and products')} value={search} onChange={(e) => setSearch(e.target.value)} /></label>
+          <label className="search"><Icon name="search" /><input ref={searchField} type="search"
+            aria-label={on(profile ? 'Search products' : 'Search profiles and products')}
+            placeholder={profile ? on('Search products') : t('Search')} value={search} onChange={(e) => setSearch(e.target.value)} /></label>
           {search.trim() && !products.some(p => match(p.name)) && (profile || !profiles.some(p => match(p.name + ' ' + (p.email || '')))) &&
             <small className="nav-empty" role="status">{on('No matching profiles or products')}</small>}
           {!profile && <div className="group">
             <div className="section">{t('Profiles')}</div>
-            <button className="subitem" data-action="new-profile" onClick={() => {
+            <Button className="subitem" data-action="new-profile" onClick={() => {
               goHome()
               requestAnimationFrame(() => (document.querySelector<HTMLElement>('.profiles input') ??
                 document.querySelector<HTMLElement>('.profiles button[aria-pressed=true]'))?.focus())
-            }}><Icon name="add"/>{on('Create profile')}</button>
+            }}><Icon name="add"/>{on('Create profile')}</Button>
             {profiles.map((p, slot) => match(p.name + ' ' + (p.email || '')) && (
               <div key={p.id} className="profile-row">
-                <button className="item" title={p.directory} data-action="switch-profile" onClick={() => navigateProfile(p.id)}>
+                <Button className="item" title={p.directory} data-action="switch-profile" onClick={() => navigateProfile(p.id)}>
                   <Avatar name={p.name} marker={markers[slot]}/><span className="label"><b>{p.name}</b><small>{p.email || p.directory || t('Named profile')}</small></span>
-                </button>
-                <button className="icon" data-action="edit-chrome"
+                </Button>
+                <Button variant="icon" data-action="edit-chrome"
                   aria-label={browserText('Link Chrome to {name}', { name: p.name })}
                   title={browserText('Link Chrome to {name}', { name: p.name })}
-                  onClick={() => chooseChrome(p)}><Icon name="link" size={15}/></button>
+                  onClick={() => chooseChrome(p)}><Icon name="link" size={15}/></Button>
               </div>
             ))}
           </div>}
           <div className="group nav-accounts">
             <div className="section">{profile ? on('Service accounts') : t('Local')}</div>
-            {profile !== undefined && <button className="subitem" data-action="local-setup" aria-current={!product && start === true && active === 'new' ? 'page' : undefined} onClick={checkLocal}>
-              <Icon name="scan"/>{on('Local checks')}</button>}
-            {profile && <button className="subitem" data-action="browser-center" onClick={openBrowserCenter}
+            {profile !== undefined && <Button className="subitem" data-action="local-setup" aria-current={!product && start === true && active === 'new' ? 'page' : undefined} onClick={checkLocal}>
+              <Icon name="scan"/>{on('Local checks')}</Button>}
+            {profile && <Button className="subitem" data-action="browser-center" onClick={openBrowserCenter}
               aria-keyshortcuts={window.planaria.mac ? 'Meta+6' : 'Control+6'}
               aria-current={!product && start === 'browser' && active === 'new' ? 'page' : undefined}>
-              <Icon name="globe"/>{browserText('AI & browser')}<kbd>{window.planaria.mac ? '⌘6' : 'Ctrl + 6'}</kbd></button>}
-            {profile && <button className="subitem" data-action="workbench" aria-current={!product && !start && active === 'new' ? 'page' : undefined} onClick={() => openWorkspace()}>
-              <Icon name="desk" />{work('Account workspace')}</button>}
-            {profile && <button className="subitem" data-action="enroll" onClick={() => beginEnrollment()}>
-              <Icon name="agent"/>{enroll('AI account setup')}</button>}
-            {profile && <button className="subitem" data-action="openings" onClick={() => openAccounts()}>
-              <Icon name="user"/>{openingText('Open new accounts')}</button>}
+              <Icon name="globe"/>{browserText('AI & browser')}<kbd>{window.planaria.mac ? '⌘6' : 'Ctrl + 6'}</kbd></Button>}
+            {profile && <Button className="subitem" data-action="extensions" onClick={() => openExtensions('installed')}
+              aria-current={!product && start === 'extensions' && active === 'new' ? 'page' : undefined}>
+              <Icon name="skills"/>{extensionText('Skills, plugins and MCP')}</Button>}
+            {profile && <Button className="subitem" data-action="workbench" aria-current={!product && !start && active === 'new' ? 'page' : undefined} onClick={() => openWorkspace()}>
+              <Icon name="desk" />{work('Account workspace')}</Button>}
+            {profile && <Button className="subitem" data-action="enroll" onClick={() => beginEnrollment()}>
+              <Icon name="agent"/>{enroll('AI account setup')}</Button>}
+            {profile && <Button className="subitem" data-action="openings" onClick={() => openAccounts()}>
+              <Icon name="user"/>{openingText('Open new accounts')}</Button>}
           </div>
-          <div className="group nav-products">
-            <div className="section">{t('Products')}<button title={t('New product')} disabled={starting || profile === undefined} className="icon" onClick={createProduct}><Icon name="add" /></button></div>
-            {products.filter((p) => match(p.name) || p.id === selected).map((p) => (
-              <div key={p.id}>
-                <button disabled={starting} className={p.id === selected ? 'item active' : 'item'} onClick={() => {
-                  setSelected(p.id)
-                  if (p.id === selected && first) setActive('starter')
-                  else newTask()
-                  setInspector('workspaces')
-                }}><Icon name="folder" /><b>{p.name}</b></button>
-                {p.id === selected && <button className="subitem" onClick={() => setJourney({ key: 'product:' + p.id })}>
-                  <Icon name="journey" />{journeyText('Product journey')}</button>}
-                {p.id === selected && <button className="subitem" data-action="launch-guide" onClick={() => setPublishing(true)}>
-                  <Icon name="up" />{publishText('Launch guide')}</button>}
-                {p.id === selected && profile && <>
-                  <button className="subitem" onClick={() => setRelease('Resources')}><Icon name="resources" />{t('Resources')}</button>
-                  <button className="subitem" onClick={() => setRelease('Analytics')}><Icon name="chart" />{t('Analytics')}</button>
-                  <button className="subitem" onClick={() => setRelease('Readiness')}><Icon name="release" />{t('Release')}</button>
-                </>}
-                {p.id === selected && visibleWorkspaces.filter((w) => match(w.name)).map((w) =>
-                  <button key={w.id} className="subitem" title={w.branch} onClick={() => { setInspector('workspaces'); setFocusWorkspace(w.id); if (w.starter) setActive('starter') }}>
-                    <Icon name="branch" size={14} />{w.name}
-                  </button>)}
-              </div>
-            ))}
-            <button className="subitem" disabled={starting || profile === undefined} onClick={createProduct}><Icon name="newProduct" />{t('New product')}</button>
-            <button className="subitem" disabled={starting} onClick={addProduct}><Icon name="importFolder" />{t('Add product')}</button>
-            <details className="nav-more">
-              <summary><Icon name="compass"/>{on('Explore ideas')}<Icon name="collapse" size={14}/></summary>
-              <button className="subitem" disabled={starting || profile === undefined} onClick={() => setJourney({})}><Icon name="journey" />{journeyText('Product journey')}</button>
-              <button className="subitem" disabled={starting || profile === undefined} onClick={() => setDirections({})}><Icon name="compass" />{directionText('Directions')}</button>
-              <button className="subitem" disabled={starting || profile === undefined} onClick={() => setIdeas({})}><Icon name="bulb" />{t('Product ideas')}</button>
-            </details>
-          </div>
+          <ProductNav products={products} selected={selected} named={!!profile} ready={profile !== undefined} busy={starting} match={match} online={online}
+            moment={[publishing, release, journey?.key, visibleWorkspaces.length, terminalPanel.sessions.map(s => s.id + s.status + !!s.endedAt).join()].join(' ')}
+            home={openProduct} go={openPart} changed={() => void refresh(false)} remove={id => void removeProduct(id)}
+            create={createProduct} add={() => void addProduct()} directions={() => setDirections({})} ideas={() => setIdeas({})} journeys={() => setJourney({})}/>
           <div className="group nav-tools">
             <div className="section">{on('Tools and settings')}</div>
             {profile !== undefined && <TerminalToggle panel={terminalPanel}/>}
-            <button className="subitem" data-action="updates" onClick={updates.show} disabled={!updates.state}>
+            <Button className="subitem" data-action="terminal-workbench" disabled={!ready} onClick={() => showWorkflow({ product: product?.id })}>
+              <Icon name="splitRight"/>{flowText('Terminal Workbench')}
+            </Button>
+            <Button className="subitem" data-action="preferences" onClick={() => setPreferences(true)}
+              aria-haspopup="dialog" aria-keyshortcuts={window.planaria.mac ? 'Meta+,' : 'Control+,'}>
+              <Icon name="setup"/>{t('Settings')}<kbd>{window.planaria.mac ? '⌘,' : 'Ctrl + ,'}</kbd>
+            </Button>
+            <Button className="subitem" data-action="updates" onClick={updates.show} disabled={!updates.state}>
               <Icon name="updates"/>{updateText('Update center')}{updates.count > 0 && <b className="update-badge">{updates.count}</b>}
-            </button>
+            </Button>
             <details className="nav-more" data-nav="settings" onToggle={e => {
               if (e.currentTarget.open) e.currentTarget.scrollIntoView({ block: 'nearest' })
             }}>
               <summary><Icon name="setup"/>{on('More settings')}<Icon name="collapse" size={14}/></summary>
-              {profile && <button className="subitem" data-action="accounts" onClick={() => setAccounts({})}>
-                <Icon name="connections" />{accountText('Accounts & connections')}</button>}
-              <button className="subitem" data-action="infrastructure" disabled={profile === undefined} onClick={() => setInfrastructure({})}>
-                <Icon name="infra" />{infrastructureText('Infrastructure profile')}</button>
-              {tools && <button className="subitem" title={t('Profile setup')} onClick={() => setSetup('terminal')}><Icon name="setup" />{t('Profile setup')}</button>}
-              <button className="subitem" onClick={() => setInspector('browser')}><Icon name="globe"/>{t('Browser settings')}</button>
+              {profile && <Button className="subitem" data-action="accounts" onClick={() => setAccounts({})}>
+                <Icon name="connections" />{accountText('Accounts & connections')}</Button>}
+              <Button className="subitem" data-action="infrastructure" disabled={profile === undefined} onClick={() => setInfrastructure({})}>
+                <Icon name="infra" />{infrastructureText('Infrastructure profile')}</Button>
+              {tools && <Button className="subitem" title={t('Profile setup')} onClick={() => setSetup('terminal')}><Icon name="setup" />{t('Profile setup')}</Button>}
+              <Button className="subitem" onClick={() => setInspector('browser')}><Icon name="globe"/>{t('Browser settings')}</Button>
             </details>
           </div>
         </div>
-      </aside>
-
-      <main className="main">
-        {error && <div className="error notice" role="alert"><ErrorText message={error}/><button className="icon" aria-label={t('Dismiss error')} onClick={() => setError(null)}><Icon name="close"/></button></div>}
+      </aside>}
+      main={<main className="main">
+        {error && <div className="error notice" role="alert"><ErrorText message={error}/><Button variant="icon" aria-label={t('Dismiss error')} onClick={() => setError(null)}><Icon name="close"/></Button></div>}
         <Sessions browserCenter={openBrowserCenter} sessions={terminalPanel.sessions} covered={terminalPanel.expanded} workspaces={visibleWorkspaces} profile={profile} active={active} activate={id => id === 'new' ? newTask() : setActive(id)}
+          select={setActive} product={product?.id} agents={agents} divide={divide} goLive={goLive}
           minimize={() => setActive('new')} assistance={{ agents, start: assist, back: checkLocal, manual: id => { selectSetupService(id); quickService(id) },
             signIn: async agent => {
               const login = await window.planaria.agents.signIn(agent)
@@ -713,51 +787,52 @@ export function App() {
           title={title} inspector={!!inspector} toggleInspector={() => setInspector(inspector ? null : 'context')}>
           {product && showStarter && first && starter ? <div className="welcome">
             <div className="intro starter-home">
-              <div className="identity"><Icon name="layers"/>{ideaText(starter.title)} · {profile?.name ?? t('Local')}</div>
-              <h1>{product.name}</h1>
-              <button className="line" title={first.path} disabled={starting} onClick={() => guard(() => window.planaria.products.reveal(first.id))}>
+              <header><span className="product-icon" data-color={lookOf(product).color}><Icon name={lookOf(product).icon} size={22}/></span>
+                <div><h1>{product.name}</h1><small>{ideaText(starter.title)} · {profile?.name ?? t('Local')}</small></div></header>
+              <Button className="line" title={first.path} disabled={starting} onClick={() => guard(() => window.planaria.products.reveal(first.id))}>
                 <Icon name="folder" /><span className="path">{first.path}</span><Icon name="external" />
-              </button>
-              <section>
-                <h2>{t('Build from brief')}</h2>
+              </Button>
+              {onlineCard(newTask)}
+              {!live && <section className="surface-card">
+                <h2><Icon name="agent" size={17}/>{t('Build from brief')}</h2>
                 <p>{t('The agent reads')} <code>.planaria/brief.md</code> {t('in this worktree. It may send the brief to its provider and incur charges.')}</p>
                 {noAgent ? <AgentSetup recheck={findAgents}/> : <div className="actions">
                   <select value={form.agent} aria-label={t('Build agent')} onChange={e => setForm({...form, agent:e.target.value as AgentKind})}>
                     {agentNames.map(a => <option key={a} value={a} disabled={!agents[a]}>{LABELS[a]}{agents[a] ? '' : t(' · unavailable')}</option>)}
                   </select>
-                  <button className="primary" disabled={starting || !agents[form.agent]} onClick={() => runStarter('build')}>
+                  <Button variant="primary" disabled={starting || !agents[form.agent]} onClick={() => runStarter('build')}>
                     <Icon name="agent"/>{t('Build from brief')}
-                  </button>
+                  </Button>
                 </div>}
-              </section>
-              <section>
-                <h2>{t('Test & preview')}</h2>
-                <p>{t('Run the starter on this device.')} {profile?.directory
-                  ? t('{key}-click the terminal URL to open it in {directory}.', { key: window.planaria.mac ? '⌘' : 'Ctrl', directory: profile.directory })
-                  : t('When the preview is ready, press “Open the preview” above the terminal.')}</p>
+              </section>}
+              <section className="surface-card">
+                <h2><Icon name="code" size={17}/>{t('Test & preview')}</h2>
+                <p>{t('Run the starter on this device.')} {t('The page opens here, with buttons to put it online or stop it.')}</p>
                 <div className="actions">
-                  <button disabled={starting} title={t('Run server.mjs')} onClick={() => runStarter('preview')}><Icon name="globe" />{t('Run locally')}</button>
-                  <button disabled={starting} title={t('Run test.mjs')} onClick={() => runStarter('test')}><Icon name="code" />{t('Run tests')}</button>
+                  <Button disabled={starting} title={t('Run server.mjs')} onClick={() => runStarter('preview')}><Icon name="globe" />{t('Run locally')}</Button>
+                  <Button disabled={starting} title={t('Run test.mjs')} onClick={() => runStarter('test')}><Icon name="code" />{t('Run tests')}</Button>
                 </div>
               </section>
-              <section>
-                <h2>{t('Launch')}</h2>
+              {!live && <section className="surface-card">
+                <h2><Icon name="globe" size={17}/>{t('Launch')}</h2>
                 <p>{publishText('Planaria does the technical steps and stops only for what must be you: signing up, signing in, paying and submitting.')}</p>
                 <div className="actions">
-                  <button className="primary" data-action="publish" onClick={() => setPublishing(true)}><Icon name="up" />{publishText('Launch guide')}</button>
-                  {profile && <button onClick={() => setRelease('Readiness')}><Icon name="setup" />{t('Review release')}</button>}
-                  <button className="ghost" onClick={newTask}><Icon name="add" />{t('New task')}</button>
+                  <Button variant="primary" data-action="publish" onClick={() => setPublishing(true)}><Icon name="up" />{publishText('Launch guide')}</Button>
+                  {profile && <Button onClick={() => setRelease('Readiness')}><Icon name="setup" />{t('Review release')}</Button>}
+                  <Button variant="ghost" onClick={newTask}><Icon name="add" />{t('New task')}</Button>
                 </div>
-              </section>
+              </section>}
             </div>
           </div> : product ? <div className="task-view">
-            <header className="task-header">
-              <Icon name="folder" /><b>{product.name}</b><span className="path" title={product.repoPath}>{product.repoPath}</span>
-            </header>
             <div className="task-body">
-              <h1>{t('New task')}</h1>
-              <p>{t('Start the agent in a new worktree for {product}.', { product: product.name })}</p>
-              <input placeholder={t('Task name')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <header className="task-header" title={product.repoPath}>
+                <span className="surface-icon"><Icon name="agent" size={20}/></span><h1>{t('New task')}</h1>
+              </header>
+              <TaskPath agent={form.agent}/>
+              {onlineCard()}
+              <input aria-label={t('Task name')} maxLength={120} placeholder={t('Task name')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <details className="task-browser" open={shareTab || separate || !!form.url}>
+                <summary><Icon name="globe" size={15}/>{t('Browser access')}<Icon name="chevronUp" size={14}/></summary>
               <label className="share-toggle"><input type="checkbox" checked={shareTab} disabled={starting}
                 onChange={e => chooseBrowser(e.target.checked ? 'tab' : 'linked')} /> {t('Use a signed-in Chrome tab')}</label>
               {!shareTab && <label className="share-toggle"><input type="checkbox" checked={separate} disabled={starting}
@@ -767,33 +842,37 @@ export function App() {
                 value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} />
               {browserMode === 'linked' && <p>{profile?.directory
                 ? t('Opens in {profile} · {directory}. Opening a link does not grant the agent tab access.', { profile: profile.name, directory: profile.directory })
-                : profile ? <button type="button" className="ghost" onClick={openBrowserCenter}>
-                  <Icon name="link"/>{browserText('Link Chrome')}<Icon name="arrow"/></button>
+                : profile ? <Button variant="ghost" onClick={openBrowserCenter}>
+                  <Icon name="link"/>{browserText('Link Chrome')}<Icon name="arrow"/></Button>
                   : t('To open URLs in a linked browser, start a session from Load Chrome profiles.')}</p>}
-              {unsupported && <p>{t('Choose Claude Code or Codex for browser tasks.')}</p>}
-              {separate && !form.url.trim() && <p>{t('Enter the site’s address first. The agent’s own Chrome opens there.')}</p>}
-              {noAgent && <AgentSetup recheck={findAgents}/>}
-              {needsAccount &&
-                <button className="line" onClick={() => setInspector('browser')}><Icon name="globe"/>{t('Review and save the site account')}<Icon name="arrow"/></button>}
-            </div>
-            <div className="composer">
-              <textarea placeholder={t('What should the agent do?')} value={form.prompt} onChange={(e) => setForm({ ...form, prompt: e.target.value })} />
-              <div className="composer-bar">
-                <Icon name={form.agent === 'claude' ? 'agent' : 'code'} />
-                <select aria-label={t('Agent')} value={form.agent} onChange={(e) => setForm({ ...form, agent: e.target.value as AgentKind })}>
-                  {agentNames.map((a) => <option key={a} value={a}>{LABELS[a]}{agents[a] ? '' : t(' · unavailable')}</option>)}
-                </select>
-                {!shareTab && <button className="send" title={t('Start in a new worktree')} aria-label={t('Start in a new worktree')} onClick={() => startTask()}
-                  disabled={starting || unsupported || !agents[form.agent] || needsAccount || (separate && !form.url.trim())}><Icon name="up" size={18} /></button>}
-              </div>
               {shareTab && !unsupported && <ShareTab live={liveTab} setLive={setLiveTab} key={JSON.stringify([selected, form.url, accountDraft, lane?.expectedAccount])}
                 productId={product.id} url={form.url.trim()} busy={starting} canStart={agents[form.agent]}
                 saved={!!lane?.expectedAccount && lane.expectedAccount === accountDraft.trim()} start={startTask} />}
+              </details>
+              {noAgent && <AgentSetup recheck={findAgents}/>}
+              {needsAccount &&
+                <Button className="line" onClick={() => setInspector('browser')}><Icon name="globe"/>{t('Review and save the site account')}<Icon name="arrow"/></Button>}
+            </div>
+            <div className="surface-card composer">
+              <textarea placeholder={t('What should the agent do?')} aria-label={t('What should the agent do?')} value={form.prompt} onChange={(e) => setForm({ ...form, prompt: e.target.value })}
+                onKeyDown={e => onEnter(e, () => { if (!blocker && form.prompt.trim()) void startTask() })} />
+              <div className="composer-bar">
+                <Button className="refine" data-action="edit-draft" disabled={starting} onClick={() => setEditingTask(true)}>
+                  <Icon name="agent"/>{t('AI editor')}
+                </Button>
+                <select aria-label={t('Agent')} value={form.agent} onChange={(e) => setForm({ ...form, agent: e.target.value as AgentKind })}>
+                  {agentNames.map((a) => <option key={a} value={a}>{LABELS[a]}{agents[a] ? '' : t(' · unavailable')}</option>)}
+                </select>
+                <small role="status">{t(blocker || 'Enter starts the task, Shift+Enter adds a line')}</small>
+                <Button variant="primary" className="send" data-action="start-task" title={t('Start in a new worktree')} onClick={() => startTask()} disabled={!!blocker}><Icon name="up" size={16} />{t('Start task')}</Button>
+              </div>
             </div>
           </div> : profile && start === 'browser' ? <BrowserCenter profile={profile} sessions={terminalPanel.sessions}
             login={terminalPanel.showSession} updates={updates.state ? updates.show : undefined}
-            activate={id => { terminalPanel.hide(); setActive(id) }} workspace={() => openWorkspace()}/>
-          : profile && start ? <ProfileStart name={profile.name} agents={agents} detected={detected} recheck={findAgents} starting={starting}
+            activate={id => { terminalPanel.hide(); setActive(id) }} workspace={() => openWorkspace()}
+            allow={id => isService(id) ? setInfrastructure({ id }) : openPanel({ id, task: 'key' })}/>
+          : profile && start === 'extensions' ? <Extensions name={profile.name} tab={extensionTab} go={setExtensionTab} update={setTools} openTerminalSetup={() => refreshTools(() => setSetup('mcp'))}/>
+          : profile && start ? <ProfileStart products={<YourProducts products={products} online={online} open={openProduct}/>} name={profile.name} agents={agents} detected={detected} recheck={findAgents} starting={starting}
             selected={checklist} setSelected={selectChecks} service={setupService} setService={selectSetupService} preferred={preferred} prefer={prefer}
             workspace={openWorkspace} open={quickService} enroll={ids => beginEnrollment(ids)} assist={assist} create={createProduct} add={addProduct}/>
           : profile ? <Workbench key={workspaceVisit} initialMethod={workspaceMethod} enroll={ids => beginEnrollment(ids)} register={openAccounts}
@@ -801,7 +880,7 @@ export function App() {
             choice={choice} choose={choose} preferred={preferred} prefer={prefer}
             reload={!!(accounts || setup || infrastructure || panel || guide || directions || domainSite || enrollment || opening)}
             open={openPanel} infrastructure={id => setInfrastructure({ id })} guide={id => setGuide({ id: id === 'gcp' ? 'google' : id })}
-            library={() => setSetup('industry')} manageServers={() => setSetup('mcp')}>
+            library={() => openExtensions('skills')} manageServers={() => openExtensions('mcp')}>
             {runtimeButtons('profile')}
           </Workbench> : <div className="welcome local-welcome">
             {profile === null && <div className="intro">
@@ -810,14 +889,14 @@ export function App() {
                 <div><h1>{on(profiles.length ? 'Choose or create a profile' : 'Create profile')}</h1>
                   <p>{on('Keep accounts, tools and projects separate for each team or personal workspace.')}</p></div>
               </div>
-              <div className="welcome-form">
+              <div className="surface-card welcome-form">
                 {profiles.length > 0 && <section className="welcome-existing">
                   <h2>{on('Open an existing profile')}</h2>
-                  {profiles.slice(0, 3).map((p, slot) => <button key={p.id} className="item" data-action="open-existing-profile"
+                  {profiles.slice(0, 3).map((p, slot) => <Button key={p.id} className="item" data-action="open-existing-profile"
                     onClick={() => navigateProfile(p.id)}>
                     <Avatar name={p.name} marker={markers[slot]}/><span className="label"><b>{p.name}</b>
                       <small>{p.email || p.directory || t('Named profile')}</small></span><Icon name="arrow"/>
-                  </button>)}
+                  </Button>)}
                   {profiles.length > 3 && <small>{on('More profiles are available in the sidebar.')}</small>}
                 </section>}
                 <h2>{profiles.length ? on('Create profile') : on('Profile')}</h2>
@@ -830,21 +909,20 @@ export function App() {
             </div>}
           </div>}
         </Sessions>
-        <TerminalPanel panel={terminalPanel}/>
-      </main>
-
-      {inspector && <aside className="inspector">
+      </main>}
+      terminal={terminalPanel.visible && <TerminalPanel panel={terminalPanel}/>}
+      inspector={inspector && <aside className="inspector">
         <nav>{(Object.keys(details) as (keyof typeof details)[]).map((key) => (
-          <button className={'icon ' + (inspector === key ? 'active' : '')} key={key} title={details[key].title}
-            aria-label={details[key].title} onClick={() => setInspector(key)}><Icon name={details[key].icon}/></button>
-        ))}</nav>
+          <Button variant="icon" className={inspector === key ? 'active' : undefined} key={key} title={details[key].title}
+            aria-label={details[key].title} onClick={() => setInspector(key)}><Icon name={details[key].icon}/></Button>
+        ))}<PanelGrip name="inspector"/></nav>
         <div className="details">
           {inspector === 'context' && <>
             <section><h2>{t('Session')}</h2>
               <div className="identity"><Avatar name={profile?.name ?? t('Local')} marker={activeProfile}/><span className="label"><b>{profile?.name || t('Local')}</b>
                 <small>{profile?.email || profile?.directory || (profile ? t('Named profile') : t('System environment'))}</small></span></div>
               {profile && <p>{t('Sign in to each CLI here. Check the active account before deploying.')}</p>}
-              {tools && <button className="line" onClick={()=>setSetup('terminal')}><Icon name="setup" />{t(tools.prefs.terminal)} · {tools.prefs.shell}<Icon name="arrow"/></button>}
+              {tools && <Button className="line" onClick={()=>setSetup('terminal')}><Icon name="setup" />{t(tools.prefs.terminal)} · {tools.prefs.shell}<Icon name="arrow"/></Button>}
             </section>
             <section><h2>{t('Agents')}</h2>
               {agentNames.map((a) => <div className="agent" key={a}>
@@ -855,13 +933,13 @@ export function App() {
               {profile && (product || (active && active !== 'new')) && runtimeButtons('profile')}
             </section>
             <section><h2>{t('Browser')}</h2>
-              <button className="line" onClick={() => setInspector('browser')}><Icon name="globe" />{profile?.directory || t('Chrome settings')}<Icon name="arrow" /></button>
+              <Button className="line" onClick={() => setInspector('browser')}><ChromeLogo/>{profile?.directory || t('Chrome settings')}<Icon name="arrow" /></Button>
             </section>
           </>}
           {inspector === 'browser' && <>
             <section><h2>{t('Chrome profile')}</h2>
-              {profile && <button className="line" onClick={openBrowserCenter}><Icon name="agent"/>{browserText('AI & browser')}<Icon name="arrow"/></button>}
-              {profile?.directory ? <button className="line" onClick={openBrowser}><Icon name="globe" />{t('Open linked Chrome')}<Icon name="external" /></button>
+              {profile && <Button className="line" onClick={openBrowserCenter}><Icon name="agent"/>{browserText('AI & browser')}<Icon name="arrow"/></Button>}
+              {profile?.directory ? <Button className="line" onClick={openBrowser}><ChromeLogo/>{t('Open linked Chrome')}<Icon name="external" /></Button>
                 : <p>{t('Open your signed-in tab and connect it from the Planaria extension.')}</p>}
               {profile?.directory && <>
                 <div className="identity"><Avatar name={profile.name} marker={activeProfile}/><span className="label"><b>{profile.name}</b><small>{profile.directory}</small></span></div>
@@ -872,35 +950,43 @@ export function App() {
               {profile?.directory ? <>
                 <p>{t('Review permissions and confirm installation in this Chrome profile.')}</p>
                 {(['claude', 'codex', 'planaria'] as const).map(provider =>
-                  <button key={provider} disabled={starting} className="line" onClick={() => guard(() => window.planaria.profiles.store(provider))}>
+                  <Button key={provider} disabled={starting} className="line" onClick={() => guard(() => window.planaria.profiles.store(provider))}>
                     <Icon name={provider === 'claude' ? 'agent' : provider === 'codex' ? 'code' : 'globe'} />
                     {provider === 'claude' ? 'Claude in Chrome' : provider === 'codex' ? 'ChatGPT for Codex' : t('Manage extensions')}<Icon name="external" />
-                  </button>)}
+                  </Button>)}
                 <p>{t('Vendor extensions choose their own connection. Use Planaria’s extension to pair one tab, even if multiple profiles share a login.')}</p>
               </> : <p>{t('Link a Chrome profile to open its store. For manual pairing, load Planaria in your chosen profile.')}</p>}
-              <button className="ghost" onClick={() => guard(() => window.planaria.profiles.extension())}><Icon name="folder" />{t('Show extension folder')}</button>
+              <Button variant="ghost" onClick={() => guard(() => window.planaria.profiles.extension())}><Icon name="folder" />{t('Show extension folder')}</Button>
             </section>
             {lane && lane.productId === selected && <section className="lane"><h2>{t('Site account')}</h2>
               <input placeholder={t('Expected account email')} value={accountDraft} onChange={(e) => setAccountDraft(e.target.value)} />
-              <button disabled={starting || accountDraft.trim() === (lane.expectedAccount ?? '')} onClick={saveAccount}>{t('Save email')}</button>
+              <Button disabled={starting || accountDraft.trim() === (lane.expectedAccount ?? '')} onClick={saveAccount}>{t('Save email')}</Button>
               <h2>{t('Separate agent Chrome')}</h2>
               <p>{t('Uses a dedicated browser for {product}.', { product: product?.name ?? '' })}{lane.port ? ' ' + t('Port') + ' ' + lane.port : ''}</p>
               <p>{t('Open it once and sign in yourself. When a task starts, Planaria closes this window and opens it again for the agent. Your sign-ins stay.')}</p>
-              <button disabled={starting} data-action="open-lane" onClick={openLane}>{t('Open agent Chrome')}<Icon name="external" /></button>
+              <Button disabled={starting} data-action="open-lane" onClick={openLane}>{t('Open agent Chrome')}<Icon name="external" /></Button>
             </section>}
           </>}
           {inspector === 'workspaces' && <section className="workspaces">
-            <h2>{t('Workspaces')} · {visibleWorkspaces.length}</h2>
+            <div className="workspaces-head"><h2>{t('Workspaces')} · {visibleWorkspaces.length}</h2>
+              {product && <Button variant="ghost" onClick={newTask}><Icon name="add" size={14}/>{t('New task')}</Button>}</div>
             {!product ? <p>{t('Choose a product to see its worktrees.')}</p> : <>
-              <button className="line" onClick={newTask}><Icon name="add" />{t('New task')}</button>
-              {visibleWorkspaces.map((w) => <div className={focusWorkspace === w.id ? 'workspace focused' : 'workspace'} id={'work-' + w.id} key={w.id} title={w.path}>
-                <b>{w.name}</b><code><Icon name="branch" size={13}/>{w.branch}</code>{runtimeButtons(w.id)}
+              {visibleWorkspaces.map((w) => <div className={focusWorkspace === w.id ? 'surface-card workspace focused' : 'surface-card workspace'} id={'work-' + w.id} key={w.id} title={w.path}>
+                <div className="workspace-title">
+                  <span className="surface-icon"><Icon name="branch" size={17}/></span>
+                  <div><b>{w.starter && w.name === 'bootstrap' ? navText('First version') : w.name}</b><code title={w.branch}>{branchLabel(w.branch)}</code></div>
+                </div>
+                {runtimeButtons(w.id)}
+                {first && <div className="actions">
+                  <Button data-action="preview-work" disabled={starting} onClick={() => runStarter('preview', w.id)}><Icon name="globe"/>{onlineText('Preview')}</Button>
+                  <Button data-action="work-online" disabled={starting} onClick={() => goLive(w.id)}><Icon name="up"/>{onlineText('Put online')}</Button>
+                </div>}
               </div>)}
-              <button className="ghost" data-action="remove-product" disabled={starting} onClick={removeProduct}>{t('Remove this product from the list…')}</button>
+              <Button variant="ghost" data-action="remove-product" disabled={starting} onClick={() => void removeProduct()}>{t('Remove this product from the list…')}</Button>
             </>}
           </section>}
         </div>
-      </aside>}
+      </aside>}/>
       {showLinks && <ProfileLinks groups={links} close={() => setShowLinks(false)} open={openLink}
         openChrome={() => { setShowLinks(false); void guard(() => window.planaria.desktop.showChrome()) }}/>}
       {profile === null && editChrome && <ChromeLink key={editChrome.profile.id} profile={editChrome.profile}
@@ -909,8 +995,8 @@ export function App() {
         close={() => { setDirections(undefined); refreshTools() }} openIdea={id => { setDirections(undefined); refreshTools(); setIdeas({ id }) }}
         openSetup={tools ? () => { setDirections(undefined); refreshTools(() => setSetup('terminal')) } : undefined}/>}
       {guideProduct && <Publish key={guideProduct.id} product={guideProduct} workspaces={domainSite?.workspaces ?? visibleWorkspaces}
-        initial={domainSite ? 'cloudflare' : undefined} agents={agents} recheck={findAgents}
-        close={() => { setPublishing(false); setDomainSite(undefined) }} activate={setActive}/>}
+        initial={domainSite || launching ? 'cloudflare' : undefined} merged={launching === 'send'} send={launching === 'send'} checks={profile && product && !domainSite ? () => { setPublishing(false); setLaunching(false); setRelease('Readiness') } : undefined} agents={agents} recheck={findAgents}
+        close={() => { setPublishing(false); setLaunching(false); setDomainSite(undefined) }} activate={setActive}/>}
       {journey && profile !== undefined && <Journey profile={profile} initial={journey.key}
         close={() => setJourney(undefined)} go={goJourney}/>}
       {ideas && profile !== undefined && <Ideas profile={profile} agents={agents} products={products} initial={ideas.id}
@@ -919,6 +1005,7 @@ export function App() {
         launch={idea => { setFromIdea(idea); setIdeas(undefined); setNewProduct(true) }}/>}
       {newProduct && profile !== undefined && <NewProduct profile={profile} agents={agents} idea={fromIdea}
         close={() => { setNewProduct(false); if (fromIdea) setIdeas({ id: fromIdea.id }); setFromIdea(undefined) }} created={created} />}
+      {profile && product && growth && <Growth key={'growth-' + product.id} product={product} profile={profile} initial={growth} close={() => setGrowth(undefined)}/>}
       {profile && product && release && <Release key={product.id} profile={profile} product={product} workspaces={visibleWorkspaces}
         initial={release} agents={agents} onAccounts={id => setAccounts({ id })} onGuide={id => setGuide({ id, product: product.id })} close={() => setRelease(undefined)} activate={async id => {
           setWorkspaces(await window.planaria.workspaces.list(product.id))
@@ -976,31 +1063,34 @@ export function App() {
         }}/>}
       {updates.open && updates.state && <UpdateCenter state={updates.state} product={product?.id} close={updates.close}
         terminal={terminalPanel.showSession}/>}
+      {updates.state && <UpdateNotice app={updates.state.app}/>}
+      {workflow && <TerminalWorkbench key={workflow.product ?? product?.id ?? ''} products={products}
+        product={workflow.product ? products.find(p => p.id === workflow.product) : product}
+        task={workflow.task} sessions={terminalPanel.sessions} claude={agents.claude}
+        select={id => showWorkflow({ product: id })} add={() => void addProduct()} close={() => showWorkflow(undefined)}
+        activate={(id, work) => {
+          setInspector('workspaces'); terminalPanel.setExpanded(false)
+          if (work.productId !== selected) { pendingSession.current = id; setSelected(work.productId); return }
+          setWorkspaces(list => list.some(w => w.id === work.id) ? list : [...list, work])
+          setFocusWorkspace(work.id); setActive(id)
+        }}/>}
+      {editingTask && product && <TaskEditor key={product.id} product={product.id} agent={form.agent}
+        initial={{ title: form.name, detail: form.prompt }} close={() => setEditingTask(false)}
+        submit={async draft => setForm(f => ({ ...f, name: draft.title, prompt: draft.detail }))}/>}
+      {preferences && <AppSettings theme={theme} background={background} transparency={transparency} close={() => setPreferences(false)}/>}
       {menu.panel}
       <footer>
-        <button className="app-version ghost" title={updateText('Update center')} data-action="version"
-          onClick={updates.show} disabled={!updates.state}>Planaria {version}{updates.count > 0 && <i className="dot waiting"/>}</button>
+        <Button variant="ghost" className="app-version" title={updateText('Update center')} data-action="version"
+          onClick={updates.show} disabled={!updates.state}>Planaria {version}{updates.count > 0 && <i className="dot waiting"/>}</Button>
         <span><Icon name="laptop" size={13} />{profile?.name ?? t('Local')}</span>
         {agentNames.filter(a => agents[a]).map((a) =>
           <span key={a} title={LABELS[a] + ' · ' + on('Installed')} data-installed-agent={a}>
             <ServiceIcon id={a} size={16}/>{LABELS[a]}
           </span>)}
         {product && <span><Icon name="folder" size={13}/>{product.name}</span>}
-        <label className="theme-switch language-switch"><Icon name="globe" size={14}/>
-          <select id="language" aria-label={t('Language')} title={t('Language for all windows')} value={languageSetting}
-            onChange={e => void window.planaria.language.set(e.target.value as LanguageSetting).catch(e => setError(String(e)))}>
-            <option value="system">{t('System language')}</option>
-            {Object.entries(languageNames).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </select>
-        </label>
-        <label className="theme-switch"><Icon name="palette" size={14}/>
-          <select aria-label={t('Theme')} title={t('Theme for all windows')} value={theme} onChange={(e) => {
-            void window.planaria.theme.set(e.target.value as Theme).catch(e => setError(String(e)))
-          }}>
-            {Object.entries(THEMES).map(([id, name]) => <option key={id} value={id}>{t(name)}</option>)}
-          </select>
-        </label>
+        <AppearanceFields compact theme={theme} onError={setError}/>
       </footer>
     </div>
+    </TaskLocation.Provider>
   )
 }

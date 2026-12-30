@@ -20,7 +20,7 @@
 .board { display: grid; gap: 12px; }
 .board-note { color: var(--wait); }
 .board-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
-.board-total, .board-cards article, .board-now, .board-plan { background: var(--field); border: 1px solid var(--line); border-radius: 9px; padding: 12px; }
+.board-total, .board-cards article, .board-now, .board-plan { padding: 12px; }
 .board-total { display: grid; gap: 2px; align-content: start; }
 .board-total strong { font-size: 22px; line-height: 1.25; }
 .board-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; }
@@ -36,6 +36,7 @@
 .board-trend polyline[data-series="2"] { stroke: var(--series-2); }
 .board-trend line { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .board-trend .cross { stroke: var(--muted); }
+.board-trend .version { stroke: var(--focus); stroke-dasharray: 3 3; }
 .board-axis { display: flex; justify-content: space-between; }
 .board-scroll { max-height: 240px; overflow: auto; }
 .board-scroll table { width: 100%; font-size: 12px; border-spacing: 0; text-align: right; font-variant-numeric: tabular-nums; }
@@ -51,3 +52,40 @@
 .board-now > div { display: grid; gap: 2px; align-content: start; }
 .board-plan li button { margin-left: auto; }
 .board-plan { display: grid; gap: 6px; border-color: var(--focus); }
+.loop-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 12px; }
+.loop-list li { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.loop-list li > span { flex: 1 1 200px; min-width: 0; display: grid; gap: 1px; }
+.loop-list b { font-weight: 550; }
+.loop-list select { width: auto; max-width: 200px; }
+.loop-result { display: grid; gap: 6px; padding: 12px; }
+.loop-result p { margin: 0; }
+.loop-result table { width: 100%; font-size: 12px; border-spacing: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.loop-result th { font-weight: 400; } .loop-result th:first-child { text-align: left; }
+.loop-result td, .loop-result th { padding: 4px 6px; }
+.live-head { display: grid; grid-template-columns: minmax(140px, 1fr) 3fr; gap: 10px; }
+.live-chart { display: grid; gap: 6px; padding: 12px; min-width: 0; }
+.live-bars { display: flex; gap: 2px; height: 72px; border-bottom: 1px solid var(--line); }
+.live-bars span { flex: 1; display: flex; align-items: flex-end; min-width: 0; }
+.live-bars i { width: 100%; border-radius: 4px 4px 0 0; background: var(--series-1); }
+.live-bars span[data-on] { background: var(--line); }
+.board-bars.live-list li { grid-template-columns: minmax(0, 1fr) 64px; }
+.source-skills { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.source-skills > small:first-of-type { flex: 1 1 220px; }
+.loop-list em { font-style: normal; font-weight: 500; color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; margin-right: 3px; white-space: nowrap; }
+.loop-list [data-weight="act"] em, .loop-list [data-stage="waiting"] em, .loop-list [data-stage="review"] em { color: var(--wait); border-color: currentColor; }
+.loop-list > li > .loop-result, .loop-list > li > form { flex: 1 0 100%; min-width: 0; }
+.loop-result .board-scroll td[data-text] { text-align: left; }
+.answer-bar { display: block; height: 3px; margin-left: auto; border-radius: 2px; background: var(--series-1); }
+.question-form { display: grid; gap: 8px; }
+.question-form textarea { width: 100%; font-size: 12px; resize: vertical; }
+.question-form textarea[spellcheck="false"], .boards .mono { font-family: ui-monospace, Menlo, monospace; }
+.question-form button { justify-self: start; }
+.own-head { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.own-head > span { flex: 1 1 220px; min-width: 0; display: grid; gap: 1px; }
+.own-form { background: var(--field); border: 1px solid var(--focus); border-radius: 9px; padding: 12px; }
+.own-form label, .own-field { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; font-size: 12px; }
+.own-form label { justify-content: flex-start; }
+.own-field > span { min-width: 96px; }
+.own-form select { width: auto; max-width: 240px; } .own-form input { flex: 1 1 160px; width: auto; }
+.loop-result .own-table { max-height: 360px; }
+.own-table th[scope="row"] i { display: block; height: 4px; min-width: 2px; margin-top: 3px; border-radius: 0 4px 4px 0; background: var(--series-1); }

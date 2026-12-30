@@ -37,6 +37,8 @@ fs.writeFileSync(path.join(dir, 'bin', 'gh'), '#!/bin/sh\ncat >/dev/null\necho \
   JSON.stringify({ data: { viewer } }) + '\'\n', { mode: 0o700 })
 const exported = path.join(root, 'example-report.md')
 let approvals = 0
+// The app's own panel can only be pressed by a person. A window that counts as hidden asks with the system dialog, which this script answers.
+require('electron').BrowserWindow.prototype.isVisible = () => false
 dialog.showMessageBox = async (_win, opts) => {
   if (opts.message === '验证账号并列出资源？') {
     assert.match(opts.detail, /example-viewer/)
@@ -127,7 +129,7 @@ async function check(main) {
   await wait(b, 'document.querySelectorAll(".desk-service").length === 14')
   await shows(a, '寻找产品创意')
   await shot(a, '01-zh-CN')
-  await click(a, 'button.subitem', '产品创意')
+  await click(a, '[data-action=ideas]')
   await wait(a, 'document.querySelectorAll(".discover-hypothesis").length >= 3')
   await shot(a, '02-ideas')
   await click(a, '.discover-hypothesis')
@@ -161,7 +163,7 @@ async function check(main) {
   await click(a, '[aria-label="Close new product"]')
   await wait(a, '!document.querySelector("dialog.new-product")')
   await click(a, '[aria-label="Close ideas"]')
-  await click(a, 'button.subitem', 'New product')
+  await click(a, '[data-action=new-product]')
   await click(a, '.new-product button', 'Use example')
   await change(b, '#language', 'zh-CN')
   await click(a, 'input[name=template][value=api]')
@@ -196,7 +198,7 @@ async function check(main) {
   assert.deepEqual((await js(a, 'window.planaria.accounts.view()')).connections, [])
   await wait(b, 'document.querySelector(".desk-service[data-service=github]").innerText.includes("example-viewer")')
   await click(b, 'button.item', 'Paper Lantern')
-  await click(b, 'button.subitem', '资源')
+  await click(b, '[data-part=resources]')
   await shows(b, '云服务与基础设施')
   await shot(b, '05-resources')
   await click(b, '[data-resource=github]')
@@ -214,7 +216,7 @@ async function check(main) {
   await shot(b, '06-cloud')
   await click(b, '[aria-label="关闭发布窗口"]')
   await click(b, 'button.subitem', '档案设置')
-  await shows(b, '本地技能')
+  await shows(b, 'MCP 服务器')
   await click(b, '[aria-label="关闭设置"]')
   await click(b, 'button[title="浏览器设置"]')
   await shows(b, '打开绑定的 Chrome')

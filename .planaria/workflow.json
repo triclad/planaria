@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "tool": "duet",
+      "title": "Clarify the change",
+      "brief": "Identify the person using Planaria, the current steps, one concrete improvement, a failure case and two reproducible acceptance checks. Use only the supplied notes. Do not contact anyone or take external action."
+    },
+    {
+      "tool": "claude",
+      "title": "Implement in a worktree",
+      "brief": "Read docs/README.md and AGENTS.md first. Work on Planaria itself in this worktree. Implement the requested change in TypeScript, Electron and React. Add regression tests with fictional fixtures. Keep credentials and personal browser profiles untouched. Stop before installing dependencies, spending, cloud actions, deletion, packaging, publishing or changing the original checkout."
+    },
+    {
+      "tool": "shell",
+      "title": "Verify locally",
+      "brief": "Check git status and the diff. With dependencies available, run pnpm typecheck, pnpm test and pnpm run build. Verify the affected flows with the offline QA scripts described in docs/README.md. Record failures before continuing."
+    },
+    {
+      "tool": "review",
+      "title": "Review the iteration",
+      "brief": "Review the changed files against the acceptance checks. Record remaining risks and the checks run. The owner decides whether to merge. Keep signing, packaging and deployment separate."
+    }
+  ]
+}

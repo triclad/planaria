@@ -1,7 +1,7 @@
 {
   "name": "planaria",
   "productName": "Planaria",
-  "version": "0.3.5-preview.12",
+  "version": "0.3.5-preview.14",
   "private": true,
   "description": "Manage service accounts, API keys and MCP connections in one desktop app. Use Skills to guide AI through the controls.",
   "homepage": "https://planaria.dev",
@@ -21,6 +21,9 @@
     "check:mac": "node scripts/check-mac.mjs",
     "qa:browser": "node scripts/browser-walk.mjs",
     "qa:menu": "node scripts/menu-walk.mjs",
+    "qa:promote": "node scripts/growth-walk.mjs",
+    "qa:panes": "node scripts/panes-walk.mjs",
+    "qa:extensions": "node scripts/extensions-walk.mjs",
     "qa:enrollment": "node scripts/infrastructure-walk.mjs --enrollment",
     "qa:signin": "node scripts/signin-walk.mjs",
     "qa:terminal": "node scripts/terminal-walk.mjs",

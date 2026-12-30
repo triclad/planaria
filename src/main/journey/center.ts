@@ -29,6 +29,7 @@ export interface JourneyHost {
   measured?(product: Product): JourneyFacts['measured']
   /** Version number that Google Play confirmed for the internal test. */
   tested?(product: Product): number | undefined
+  loop?(product: Product): JourneyFacts['loop']
   /** Commits on the checkout's current branch. Undefined when git cannot tell. */
   commits?(repoPath: string): number | undefined
 }
@@ -111,6 +112,8 @@ export class JourneyCenter {
       if (measured) facts.measured = measured
       const tested = quietly(() => host.tested?.(product))
       if (tested) facts.tested = tested
+      const loop = quietly(() => host.loop?.(product))
+      if (loop) facts.loop = loop
       const readiness = quietly(() => host.readiness?.(product))
       if (readiness) facts.readiness = readiness
     }

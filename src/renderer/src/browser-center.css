@@ -6,10 +6,7 @@
 .browser-page small, .chrome-link small { font-size: 12px; }
 .browser-page button { font-size: 12px; padding: 7px 10px; }
 .browser-page button.ghost { color: var(--focus); }
-.browser-accounts, .browser-access { background: var(--panel); border-radius: 13px; border: 1px solid var(--line); }
 .browser-row { display: grid; gap: 14px; grid-template-columns: auto minmax(0,1fr) auto; padding: 18px 20px; align-items: center; }
-.browser-globe { border-radius: 9px; color: var(--focus); width: 31px; height: 31px; display: grid; place-items: center;
-  background: color-mix(in srgb, var(--focus) 14%, transparent); }
 .browser-row + .browser-row { border-top: 1px solid var(--line); }
 .browser-row bdi { display: block; margin-top: 3px; overflow-wrap: anywhere; user-select: text; }
 .browser-row p { font-size: 12px; margin-top: 3px; }

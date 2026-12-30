@@ -18,6 +18,10 @@ export interface Product {
   name: string
   repoPath: string // the user's own checkout
   addedAt: string
+  /** How it looks in the list, and whether its parts are unfolded there. */
+  icon?: string
+  color?: string
+  open?: boolean
 }
 
 export interface Workspace {
@@ -69,6 +73,8 @@ export interface SessionInfo {
   /** This assistant signed in again after the session started. The session may still use the previous account. */
   signInChanged?: true
   id: string
+  /** The assistant's own name for this conversation, when it is known. */
+  conversation?: string
   workspaceId: string
   agent: AgentKind | 'shell'
   mode: SessionMode

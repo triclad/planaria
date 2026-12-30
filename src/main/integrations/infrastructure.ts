@@ -9,7 +9,7 @@ import { finding, type Finding, type Registrar } from '../domain/enrollment'
 import { verificationPage } from '../domain/verification'
 import type { PagePurpose } from '../domain/embedded-page'
 import { linkChromeFirst } from '../domain/account-browser'
-import type { Connection, Inventory } from '../domain/accounts'
+import type { Connection, ConnectionView, Inventory } from '../domain/accounts'
 import type { BootstrapInput } from '../domain/bootstrap'
 import {
   connected, connectionOf, checkScope, googleService, registrationPage, inheritance, isService, judge, pages, signupPages, consolePages, type PageId, parseChecklist, productTarget, relation, serviceIds, services, settle, type ConnectOptions,
@@ -21,12 +21,12 @@ import type { ManifestView } from '../domain/release'
 import type { Binding } from '../domain/resources'
 import { boundedFile } from '../release/manifest'
 import { googleIdentity } from './ga4'
-import { Unreadable, type InfrastructureTools, type ToolContext } from './infrastructure-tools'
+import { readerApis, readerOf, Unreadable, type InfrastructureTools, type ToolContext } from './infrastructure-tools'
 
 export interface InfrastructureHost {
   locate?(name: 'gh' | 'gcloud'): Promise<boolean>
   /** The accounts this profile already has, and where a checked one is kept. */
-  connections(): Connection[]
+  connections(): (Connection & Partial<Pick<ConnectionView, 'status' | 'checkedAt'>>)[]
   keep(connection: Connection, inventory?: Inventory): void
   products(): Product[]
   bindings(product: string): Binding[]
@@ -67,12 +67,13 @@ export class InfrastructureCenter {
   private readonly signing = new Map<ServiceId, SigningIn>()
   private readonly approvedGoogle = new Map<ServiceId, ToolContext>()
   private changing = false
+  private readonly following = new Map<ServiceId, ReturnType<typeof setInterval>>()
   private readonly now: () => number
 
   constructor(root: string, private host: InfrastructureHost, private tools: InfrastructureTools) {
     this.file = join(root, 'infrastructure.json')
     this.planFile = join(root, 'connection-plan.json')
-    this.now = host.now ?? Date.now
+    this.now = host.now ?? (() => Date.now())
   }
 
   pausedPlan() {
@@ -252,7 +253,9 @@ export class InfrastructureCenter {
       // A default for new products is never a preselected grant to consume quota on a new service.
       if (googleService(id) && !account && !this.approvedGoogle.has(id)) row.quotaProject = undefined
       if (row.signing || row.checking) return row
-      if (googleService(id) && !connected(google)) {
+      // Only the Google list is old: this account passed through the same sign-in, and a check reads Google Cloud again first.
+      const older = row.state === 'unchecked' && row.passedAt !== undefined && google?.state === 'unchecked' && google.passedAt !== undefined
+      if (googleService(id) && !connected(google) && !older) {
         return { id, account, target: row.target, state: 'trouble', trouble: 'needs-google', accounts: [], targets: [] }
       }
       if (row.state !== 'unchecked' && row.trouble !== 'tool' && row.trouble !== 'needs-google' && row.state !== 'signed-out') return row
@@ -270,18 +273,25 @@ export class InfrastructureCenter {
     const revision = this.revisions.get(id)
     const binding = this.binding(id)
     if (!binding && !this.approvedGoogle.has(id)) return
+    const google = () => this.serviceViews().find(row => row.id === 'gcp')
+    // After a while or a restart, Google Cloud itself has to be read again. The same yes covers it.
+    const first = googleService(id) && google()?.state === 'unchecked' && google()?.passedAt !== undefined
     const valid = () => revision === this.revisions.get(id) && JSON.stringify(before) === JSON.stringify(this.context(id)) &&
       JSON.stringify(binding) === JSON.stringify(this.binding(id)) &&
-      (!googleService(id) || connected(this.serviceViews().find(row => row.id === 'gcp')))
+      (!googleService(id) || first || connected(google()))
     if (!valid()) throw new Error('Sign in to Google Cloud first.')
     this.changing = true
     try {
-      const detail = [before.account, before.serviceAccount,
+      const detail = [before.account, before.serviceAccount, first && services.gcp.name,
         before.project && this.host.text('API quota · {project}', { project: before.project }),
         this.host.text('List visible resources for this service. This uses API quota. Results stay in memory for 15 minutes.')
       ].filter(Boolean).join('\n')
       if (!await this.host.approve(this.host.text('Check {service} access?', { service: services[id].name }), detail)) return
       if (!valid() || this.host.busy() || this.looking.has(id)) throw new Error(wait)
+      if (first) {
+        await this.look('gcp')
+        if (!connected(google())) { await this.refreshGoogleServices(); throw new Error('Sign in to Google Cloud first.') }
+      }
       await this.look(id)
       if (id === 'gcp') await this.refreshGoogleServices()
     } finally { this.changing = false; this.host.changed() }
@@ -408,15 +418,16 @@ export class InfrastructureCenter {
     return this.check(id)
   }
 
+  /** Each request counts for a project of the owner. gcloud’s own project has neither service switched on. */
   private quotaScope(id: 'firebase' | 'ga4', quota?: string) {
     const google = this.binding('gcp')
     const status = this.readings.get('gcp')
     if (!google || !status || this.signing.has('gcp') || !['choose', 'ready', 'no-target'].includes(judge(google, status, this.now())))
       throw new Error('Sign in to Google Cloud first.')
     const project = quota ?? this.context(id).project
-    if ((id === 'ga4' && !project) || (project && (typeof project !== 'string' || !status.targets.some(row => row.id === project))))
+    if (!project || typeof project !== 'string' || !status.targets.some(row => row.id === project))
       throw new Error('Choose a verified Google Cloud project for API quota.')
-    return { account: google.account, project: project || undefined }
+    return { account: google.account, project }
   }
 
   /** A foreground AI task may request only the owner's chosen step. It never handles provider input. */
@@ -434,7 +445,7 @@ export class InfrastructureCenter {
         if (!row.account) return 'manual'
         await this.verifyService(id)
       } else {
-        if (action !== 'login' || id === 'ga4' && !row.quotaProject || connected(row)) return 'manual'
+        if (action !== 'login' || googleService(id) && !row.quotaProject || connected(row)) return 'manual'
         // Hand over to the normal native confirmation and sign-in UI. Never leave a model waiting for OAuth.
         void this.connect(id, googleService(id) ? { quotaProject: row.quotaProject ?? '' } : {})
           .catch(() => this.host.changed())
@@ -469,7 +480,7 @@ export class InfrastructureCenter {
     if (this.host.busy() || this.changing || (this.signing.size && !this.signing.has(id))) throw new Error(wait)
     const scope = () => {
       if (!googleService(id)) return
-      const firstQuota = id === 'ga4' && !this.binding(id) && !this.approvedGoogle.has(id)
+      const firstQuota = !this.binding(id) && !this.approvedGoogle.has(id)
       return this.quotaScope(id, options.quotaProject ?? (firstQuota ? '' : undefined))
     }
     const requested = scope()
@@ -696,21 +707,61 @@ export class InfrastructureCenter {
       return this.view()
     } finally { this.changing = false; this.host.changed() }
   }
-  /** Turn on the two Analytics interfaces in the owner's project. */
+  /** Make a service account that only reads Analytics. The owner still adds it in Analytics, where Planaria may not. */
+  async setUpReader(quotaProject?: string): Promise<InfrastructureView> {
+    this.idle('ga4')
+    if (this.busy) throw new Error(wait)
+    const { prepare } = this.tools.ga4
+    if (!prepare) throw new Error('There is nothing to repair here.')
+    const scope = this.quotaScope('ga4', quotaProject)
+    const same = () => JSON.stringify(scope) === JSON.stringify(this.quotaScope('ga4', quotaProject))
+    this.changing = true
+    this.host.changed()
+    try {
+      if (!await this.host.approve(this.host.text('Set up reading access to Analytics in {project}?', { project: scope.project }), [
+        this.host.text('Switches on four free Google interfaces: {names}', { names: readerApis.join(', ') }),
+        this.host.text('Creates the service account {reader}. It gets no permission in the project and no key file.', { reader: readerOf(scope.project) }),
+        this.host.text('{account} may act through it to read.', { account: scope.account }),
+        this.host.text('It is free. To undo it, delete the service account in the Google Cloud console. This can take a few minutes.')
+      ].join('\n'))) return this.view()
+      if (!same()) throw new Error(wait)
+      await this.looking.get('ga4')
+      const serviceAccount = await prepare.call(this.tools.ga4, scope)
+      if (!same()) throw new Error(wait)
+      this.approvedGoogle.set('ga4', { ...scope, serviceAccount })
+      await this.look('ga4')
+    } catch (error) {
+      if (!(error instanceof Unreadable)) throw error
+      // The words name the project, so the choice stays with the reading.
+      this.approvedGoogle.set('ga4', { ...scope, serviceAccount: this.binding('ga4')?.serviceAccount })
+      this.readings.set('ga4', { at: this.now(), account: scope.account, accounts: [], targets: [], trouble: error.trouble })
+    } finally { this.changing = false; this.host.changed() }
+    return this.view()
+  }
+  /** Turn on the two Analytics interfaces in the owner's project, or add Firebase to it. */
   async fix(input: unknown): Promise<InfrastructureView> {
     const id = this.service(input)
     this.idle(id)
     const { fix } = this.tools[id]
     const context = this.context(id)
-    if (id !== 'ga4' || !fix || this.readings.get(id)?.trouble !== 'api-off' || !context.project) throw new Error('There is nothing to repair here.')
+    const trouble = this.readings.get(id)?.trouble
+    const known = id === 'ga4' && trouble === 'api-off' || id === 'firebase' && (trouble === 'firebase-off' || trouble === 'firebase-terms')
+    if (!known || !fix || !context.project) throw new Error('There is nothing to repair here.')
     const scope = this.quotaScope(id, context.project)
     this.changing = true
     this.host.changed()
     try {
-      if (!await this.host.approve(this.host.text('Turn on two Google Analytics interfaces in {project}?', { project: context.project }),
+      if (id === 'firebase') {
+        if (!await this.host.approve(this.host.text('Add Firebase to {project}?', { project: context.project }), [
+          context.account, 'firebase.googleapis.com',
+          this.host.text('Google also switches on Firebase’s own interfaces and creates a browser API key and service accounts for it.'),
+          this.host.text('This cannot be fully undone.'),
+          this.host.text('Adding it is free. If the project has billing, it gets Firebase’s pay-as-you-go plan.')
+        ].filter(Boolean).join('\n'))) return this.view()
+      } else if (!await this.host.approve(this.host.text('Turn on two Google Analytics interfaces in {project}?', { project: context.project }),
         'analyticsadmin.googleapis.com\nanalyticsdata.googleapis.com\n' + this.host.text('This changes a setting of your Google Cloud project. It is free, and you can turn it off again in the Google Cloud console.'))) return this.view()
       if (JSON.stringify(scope) !== JSON.stringify(this.quotaScope(id, context.project)) ||
-        JSON.stringify(context) !== JSON.stringify(this.context(id)) || this.readings.get(id)?.trouble !== 'api-off') throw new Error(wait)
+        JSON.stringify(context) !== JSON.stringify(this.context(id)) || this.readings.get(id)?.trouble !== trouble) throw new Error(wait)
       await fix.call(this.tools[id], context)
     } catch (error) {
       this.readings.set(id, { at: this.now(), account: context.account, accounts: [], targets: [], trouble: error instanceof Unreadable ? error.trouble : 'unexpected' })
@@ -723,6 +774,29 @@ export class InfrastructureCenter {
     if (typeof input !== 'string' || !Object.hasOwn(pages, input)) throw new Error('Unknown page.')
     const page = input as PageId
     await this.host.open(pages[page], signupPages.includes(page) ? 'signup' : consolePages.includes(page) ? 'login' : 'help')
+    if (page === 'firebaseHome') this.follow('firebase')
+    if (page === 'ga4New') this.follow('ga4')
+  }
+  /** Whether the owner is finishing something on the provider's page that an approved check here can see. */
+  private unfinished(id: 'firebase' | 'ga4') {
+    const reading = this.readings.get(id)
+    if (!reading) return false
+    if (id === 'firebase') return reading.trouble === 'firebase-off' || reading.trouble === 'firebase-terms' || !reading.trouble && !!this.binding(id) && !reading.targets.length
+    return !!this.context(id).serviceAccount && (reading.trouble === 'reader-waits' || !reading.trouble && !reading.targets.length)
+  }
+  /** After the page was opened, look again every 20 seconds for ten minutes, until the change is there. */
+  private follow(id: 'firebase' | 'ga4') {
+    clearInterval(this.following.get(id))
+    this.following.delete(id)
+    if (!this.unfinished(id)) return
+    let left = 30
+    const timer = setInterval(() => {
+      if (this.looking.has(id)) return
+      if (!left-- || !this.unfinished(id)) { clearInterval(timer); if (this.following.get(id) === timer) this.following.delete(id); return }
+      if (!this.busy && !this.host.busy()) void this.look(id).catch(() => {})
+    }, 20_000)
+    timer.unref?.()
+    this.following.set(id, timer)
   }
 
   // ── Products ───────────────────────────────────────────────────────────────────────────────────────────
@@ -786,6 +860,10 @@ export class InfrastructureCenter {
     const known = [this.binding('cloudflare')?.target, ...this.readings.get('cloudflare')?.targets ?? []].find(row => row?.id === own.target)
     return { id: own.target, name: known?.label ?? own.target }
   }
+  /** Whether the last check of a service listed this resource. */
+  sees(id: ServiceId, target: string): boolean {
+    return this.binding(id)?.target?.id === target || !this.readings.get(id)?.trouble && !!this.readings.get(id)?.targets.some(row => row.id === target)
+  }
   /** For the launch guide: the property's own numbers, so the owner does not have to look them up. */
   counting(productId: string): { measurementId: string; propertyId: string; label: string } | undefined {
     const own = this.host.bindings(productId).find(row => row.id === 'ga4' && row.via === 'native')
@@ -793,7 +871,15 @@ export class InfrastructureCenter {
     return own && target?.measurementId && target.id === own.target ? { measurementId: target.measurementId, propertyId: target.id, label: target.label } : undefined
   }
 
+  /** For the launch guide: makes the number for a product that has none. The product's own Firebase project comes first. */
+  counter(productId: string): { project: string; make(site: { name: string; url: string }): Promise<{ measurementId: string; propertyId: string; label: string }> } | undefined {
+    const account = this.binding('gcp')?.account, { count } = this.tools.firebase
+    const project = this.host.bindings(productId).find(row => row.id === 'firebase' && row.via === 'native')?.target ?? this.binding('firebase')?.target?.id
+    return account && project && count ? { project, make: site => count.call(this.tools.firebase, { account, project }, site) } : undefined
+  }
+
   serviceViews(profile = this.bindings()): ServiceView[] {
+    const connections = this.host.connections()
     return serviceIds.map((id): ServiceView => {
       const binding = profile[id]
       const reading = this.readings.get(id)
@@ -801,8 +887,10 @@ export class InfrastructureCenter {
       const live = reading && state !== 'unchecked' ? reading : undefined
       const trusted = !!live && !live.trouble && !!binding && live.account === binding.account
       const signing = this.signing.get(id)
+      const passed = binding && connections.find(row => row.id === id && row.via === 'native' && row.account === binding.account &&
+        (row.status === 'verified' || row.status === 'expired'))?.checkedAt
       return {
-        id, state, ...(state === 'trouble' ? { trouble: reading?.trouble } : {}), account: binding?.account, target: binding?.target,
+        id, state, ...(passed ? { passedAt: passed } : {}), ...(state === 'trouble' ? { trouble: reading?.trouble } : {}), account: binding?.account, target: binding?.target,
         ...(binding?.serviceAccount ? { serviceAccount: binding.serviceAccount } : {}),
         ...(googleService(id) ? { quotaProject: this.context(id).project } : {}),
         ...(state === 'wrong-account' ? { seen: reading?.account } : {}),
@@ -825,5 +913,9 @@ export class InfrastructureCenter {
       })
     }
   }
-  close() { for (const { stop } of this.signing.values()) stop.abort() }
+  close() {
+    for (const { stop } of this.signing.values()) stop.abort()
+    for (const timer of this.following.values()) clearInterval(timer)
+    this.following.clear()
+  }
 }

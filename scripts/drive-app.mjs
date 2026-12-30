@@ -173,6 +173,9 @@ export async function launch({ command, args = [], home, userHome = home, shots,
     JSON.stringify(join(process.cwd(), 'x.js')) + ')("electron"); const watch = w => { if (w.isVisible()) app.exit(3);' +
     ' w.on("show", () => app.exit(3)) }; process.on("uncaughtException", () => app.exit(4)); dialog.showErrorBox = () => app.exit(4);' +
     ' BrowserWindow.getAllWindows().forEach(watch); app.on("browser-window-created", (_,w) => watch(w)) })()')
+  // The app's own question panel can only be pressed by a person. Where the test window is on the screen, make it count as
+  // hidden: the app then asks with the system dialog, which the walks answer.
+  else await main.evaluate('process.getBuiltinModule("module").createRequire(' + JSON.stringify(join(process.cwd(), 'x.js')) + ')("electron").BrowserWindow.prototype.isVisible = () => false; 0')
   if (answer) {
     await main.evaluate('(() => { const { dialog } = process.getBuiltinModule("module").createRequire(' +
       JSON.stringify(join(process.cwd(), 'x.js')) + ')("electron"); globalThis.__asked = [];' +

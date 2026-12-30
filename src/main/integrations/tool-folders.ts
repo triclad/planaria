@@ -16,6 +16,13 @@ export function toolFolders(home: string, parent: NodeJS.ProcessEnv, platform: N
   return [join(home, 'google-cloud-sdk', 'bin'), '/usr/local/google-cloud-sdk/bin', '/usr/lib/google-cloud-sdk/bin', '/opt/homebrew/share/google-cloud-sdk/bin', '/snap/bin']
 }
 
+/** A program started from the desktop gets no language settings, and a shell without them counts bytes instead of letters: it
+ * puts the cursor in the wrong place as soon as a line holds Chinese. Terminal apps set one too. */
+export function textLocale(system: NodeJS.ProcessEnv, platform: NodeJS.Platform = process.platform): { LANG?: string } {
+  if (platform === 'win32' || system.LANG || system.LC_ALL || system.LC_CTYPE) return {}
+  return { LANG: platform === 'darwin' ? 'en_US.UTF-8' : 'C.UTF-8' }
+}
+
 /** Installer paths for the Local desktop. Keep the same lookup order in the inventory,
  * its shortcut commands and new interactive terminals, even when started from Finder. */
 export function localToolEnvironment(system: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
@@ -23,7 +30,7 @@ export function localToolEnvironment(system: NodeJS.ProcessEnv = process.env): N
   const key = system.PATH === undefined && system.Path !== undefined ? 'Path' : 'PATH'
   const paths = [...(system[key] ?? '').split(delimiter), ...(home ? [join(home, '.local', 'bin'), ...toolFolders(home, system)] : []),
     '/opt/homebrew/bin', '/usr/local/bin']
-  return { ...system, [key]: [...new Set(paths.filter(isAbsolute))].join(delimiter) }
+  return { ...system, ...textLocale(system), [key]: [...new Set(paths.filter(isAbsolute))].join(delimiter) }
 }
 
 /** Where Git's Windows installer puts it: for everybody, or for one person. */

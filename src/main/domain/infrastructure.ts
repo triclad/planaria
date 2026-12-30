@@ -68,6 +68,12 @@ export function accountVerified(row: ServiceView | undefined, now: number) {
     (row.state === 'ready' || row.state === 'choose' || row.state === 'no-target')
 }
 
+/** The account passed its last check and nothing since says otherwise. Its resource list may be too old to choose from,
+ * so this decides what a row says, never what may be used. */
+export function accountConnected(row: ServiceView | undefined, now: number) {
+  return accountVerified(row, now) || !!row?.account && row.state === 'unchecked' && row.passedAt !== undefined && !row.checking && !row.signing
+}
+
 export function checkScope(input: unknown) {
   if (!Array.isArray(input) || !input.length || input.length > serviceIds.length || !input.every(isService) ||
       new Set(input).size !== input.length) throw new Error('Invalid service checklist.')
@@ -83,7 +89,7 @@ export function nextConnection(rows: readonly ServiceView[], skipped: readonly S
 
 /** Why a service could not be read. Each has plain words and a next step in `troubles`. */
 export type Trouble = 'tool' | 'signed-out' | 'expired' | 'offline' | 'denied' | 'api-off' | 'other-user' | 'launchkit' |
-  'needs-google' | 'needs-project' | 'timeout' | 'cancelled' | 'unexpected'
+  'needs-google' | 'needs-project' | 'firebase-off' | 'firebase-terms' | 'reader-waits' | 'not-allowed' | 'timeout' | 'cancelled' | 'unexpected'
 export interface Reading {
   at: number
   /** The account that is signed in now, and every account this profile's tool still knows. */
@@ -179,13 +185,14 @@ export const pages = {
   githubNew: 'https://github.com/signup',
   cloudflareNew: 'https://dash.cloudflare.com/sign-up',
   firebaseHome: 'https://console.firebase.google.com/',
+  firebaseTerms: 'https://console.firebase.google.com/?forceCheckTos=true',
   ga4New: 'https://analytics.google.com/analytics/web/',
   ga4Access: 'https://support.google.com/analytics/answer/9305788'
 } as const
 export type PageId = keyof typeof pages
 export const signupPages: readonly PageId[] = ['googleSignup', 'githubNew', 'cloudflareNew']
 /** Pages that are of use only to someone who is signed in there. */
-export const consolePages: readonly PageId[] = ['gcpNew', 'firebaseHome', 'ga4New']
+export const consolePages: readonly PageId[] = ['gcpNew', 'firebaseHome', 'firebaseTerms', 'ga4New']
 
 /** Account registration is separate from project creation, installation and OAuth consent. */
 export function registrationPage(id: ServiceId): PageId | undefined {
@@ -229,7 +236,7 @@ export const services: Record<ServiceId, ServiceSpec> = {
   firebase: {
     name: 'Firebase', use: 'Lists Firebase projects visible to your Google account.',
     targetName: 'Default Firebase project', asks: 'Use the connected Google account to list Firebase projects. No project or service is created.',
-    start: { page: 'firebaseHome', label: 'Open Firebase' }, empty: 'No Firebase projects are visible to this account.',
+    start: { page: 'firebaseHome', label: 'Open Firebase' }, empty: 'No Firebase projects are visible to this account. Open Firebase to create one or to add it to a Google Cloud project.',
     tool: googleTool
   },
   ga4: {
@@ -248,10 +255,14 @@ export const troubles: Record<Trouble, { title: string; next: string; actions: A
   offline: { title: '{service} did not answer', next: 'Check the internet connection, VPN or proxy, then check again. Nothing was changed.', actions: ['check'] },
   denied: { title: '{service} refused to show the list', next: 'This account may not have access yet. Ask the owner to add it, or sign in with another account.', actions: ['check', 'signin'] },
   'api-off': { title: 'Two free Analytics switches are still off in {project}', next: 'Planaria can turn them on in your Google Cloud project after you approve. It costs nothing.', actions: ['fix', 'check'] },
+  'firebase-off': { title: 'Firebase is not set up in {project} yet', next: 'Planaria can add it after you approve. The first time, accept the Firebase terms on Google’s page with {account}. Google asks for that once per account. A new project made in Firebase also works: it is a Google Cloud project at the same time.', actions: ['fix', 'start', 'check'] },
+  'firebase-terms': { title: 'Google did not add Firebase to {project}', next: 'Usually the Firebase terms are not accepted yet. Open them, accept with {account}, then add Firebase again. {account} must also be an owner or editor of the project.', actions: ['fix', 'start', 'check'] },
+  'reader-waits': { title: 'Google does not let the reading account in yet', next: 'New permissions can take a few minutes. Then check again. If it stays like this, set up reading access again.', actions: ['check'] },
+  'not-allowed': { title: 'Google did not allow this change in {project}', next: 'Choose a project that {account} owns, then set up reading access again. The steps that already worked stay as they are.', actions: [] },
   'other-user': { title: 'Analytics was allowed with a different Google account', next: 'Sign in again and choose {account}, the account this profile uses for Google.', actions: ['signin'] },
   launchkit: { title: 'This profile’s Google key already belongs to Launchkit', next: 'Signing in here would replace it. Read Analytics through a service account instead: enter its email below.', actions: ['access'] },
   'needs-google': { title: 'Sign in to Google Cloud first', next: 'Connect your Google account above. Each service needs its own confirmation.', actions: [] },
-  'needs-project': { title: 'Choose a quota project', next: 'Analytics requests use its API quota. New products do not inherit this choice.', actions: ['signin'] },
+  'needs-project': { title: 'Choose a quota project', next: '{service} requests use its API quota. New products do not inherit this choice.', actions: ['signin'] },
   timeout: { title: 'The sign-in page was open too long', next: 'Nothing was changed. Press Sign in to open a new one.', actions: ['signin'] },
   cancelled: { title: 'The sign-in was not finished', next: 'Nothing was changed. Press Sign in when you are ready.', actions: ['signin'] },
   unexpected: { title: '{service} gave an answer Planaria does not understand', next: 'Check again. If it stays like this, sign in again.', actions: ['check', 'signin'] }
@@ -286,6 +297,8 @@ export interface ServiceView {
   inventory?: Inventory
   partial?: boolean
   checkedAt?: number
+  /** When the saved account last passed a check. Kept across restarts, unlike everything it listed. */
+  passedAt?: number
   checking?: boolean
   signing?: SigningView
 }

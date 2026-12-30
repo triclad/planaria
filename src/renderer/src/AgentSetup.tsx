@@ -1,3 +1,4 @@
+import { Button } from './ui'
 import { useState } from 'react'
 import { appMessages } from '../../main/domain/locales/app'
 import { claudeInstaller } from '../../main/domain/agent-install'
@@ -15,15 +16,15 @@ export function AgentSetup({ recheck }: { recheck(): Promise<boolean> }) {
     <b>{t('This computer has no AI coding tool yet')}</b>
     <p>{t('Planaria lets Claude Code or Codex write the code. Install one of them. Each needs an account with its maker, who may charge for use.')}</p>
     <div className="actions">
-      <button className="primary" data-action="install-claude" onClick={() => open('claude')}><Icon name="external"/>{t('How to install Claude Code')}</button>
-      <button data-action="install-codex" onClick={() => open('codex')}><Icon name="external"/>{t('How to install Codex')}</button>
+      <Button variant="primary" data-action="install-claude" onClick={() => open('claude')}><Icon name="external"/>{t('How to install Claude Code')}</Button>
+      <Button data-action="install-codex" onClick={() => open('codex')}><Icon name="external"/>{t('How to install Codex')}</Button>
     </div>
     <p>{t(window.planaria?.windows ? 'Or install Claude Code with this line in PowerShell:' : 'Or install Claude Code with this line in a terminal:')}</p>
     <div className="agent-command"><code>{command}</code>
-      <button onClick={() => void navigator.clipboard.writeText(command).then(() => setCopied(true), () => {})}>{t(copied ? 'Copied' : 'Copy')}</button></div>
+      <Button onClick={() => void navigator.clipboard.writeText(command).then(() => setCopied(true), () => {})}>{t(copied ? 'Copied' : 'Copy')}</Button></div>
     <div className="actions">
-      <button data-action="recheck-agents" disabled={state === 'checking'} onClick={() => { setState('checking'); void recheck().then(found => setState(found ? '' : 'none'), () => setState('none')) }}>
-        <Icon name="search"/>{t(state === 'checking' ? 'Checking…' : 'I have installed it, check again')}</button>
+      <Button data-action="recheck-agents" disabled={state === 'checking'} onClick={() => { setState('checking'); void recheck().then(found => setState(found ? '' : 'none'), () => setState('none')) }}>
+        <Icon name="search"/>{t(state === 'checking' ? 'Checking…' : 'I have installed it, check again')}</Button>
       {state === 'none' && <small role="status">{t('Not found yet. Wait until the installer has finished, then check again.')}</small>}
     </div>
   </div>

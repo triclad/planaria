@@ -19,14 +19,23 @@ export interface UpdateHost {
 }
 
 type Execute = (id: ToolId, command: Operation, finish: (code: number | null) => void) => SessionInfo
-const day = 24 * 60 * 60 * 1000
+const minute = 60_000
+const hour = 60 * minute
+const day = 24 * hour
+/** Long enough to read the notice and say "later". */
+export const restartNotice = minute
 
-/** One controller for every desktop. Downloads, installations and approvals are never restored on launch. */
+/**
+ * One controller for every desktop. Downloads, installations and approvals are never restored on launch.
+ * With automatic updates on, a newer Planaria is downloaded, checked and installed without being asked for. It restarts
+ * only when nothing runs, after a notice. Tools of the computer are different: the owner reviews each command.
+ */
 export class UpdateCenter {
   private value: UpdateSnapshot
   private asset?: Asset
   private installer?: Installer
   private automaticTimer?: NodeJS.Timeout
+  private restartTimer?: NodeJS.Timeout
   private downloadTask?: AbortController
   private search?: AbortController
   private disposed = false
@@ -59,7 +68,46 @@ export class UpdateCenter {
     writeFileSync(tmp, JSON.stringify({ automatic: value }), { mode: 0o600, flag: 'wx' })
     renameSync(tmp, join(this.host.root, 'updates.json'))
     this.change({ automatic: value })
+    if (!value) this.disarm()
     this.schedule(100)
+  }
+
+  private disarm() {
+    clearTimeout(this.restartTimer)
+    if (this.value.app.restartAt || this.value.app.waiting) this.app({ restartAt: undefined, waiting: undefined })
+  }
+  private later(delay: number) {
+    clearTimeout(this.restartTimer)
+    this.restartTimer = setTimeout(() => this.arm(), delay)
+    this.restartTimer.unref()
+  }
+  /** Announce the restart, or wait for the work that is still running. */
+  private arm() {
+    clearTimeout(this.restartTimer)
+    if (this.disposed || !this.value.automatic || this.value.app.stage !== 'ready') return
+    if (this.value.running || this.host.busy()) {
+      if (!this.value.app.waiting) this.app({ waiting: true, restartAt: undefined })
+      this.later(minute / 2)
+      return
+    }
+    this.app({ waiting: undefined, restartAt: Date.now() + restartNotice, error: undefined })
+    this.restartTimer = setTimeout(() => {
+      if (this.value.running || this.host.busy()) this.arm()
+      else void this.restart().then(() => { if (this.value.app.stage === 'ready' && this.value.automatic) this.later(10 * minute) })
+    }, restartNotice)
+    this.restartTimer.unref()
+  }
+  /** 'typing': something unsaved is open, ask again soon. 'later': the owner said so. */
+  postpone(reason: unknown) {
+    if (reason !== 'typing' && reason !== 'later') throw new Error('Invalid setting.')
+    if (this.value.app.stage !== 'ready' || !this.value.app.restartAt) return
+    this.disarm()
+    this.later(reason === 'later' ? 4 * hour : 2 * minute)
+  }
+  private async upgrade() {
+    await this.download()
+    if (this.value.app.stage === 'ready') this.arm()
+    else if (this.value.app.error === 'download') this.schedule(hour)
   }
 
   async check(manual = true) {
@@ -82,6 +130,7 @@ export class UpdateCenter {
       } catch {
         this.asset = undefined
         this.app({ stage: 'failed', error: 'check' })
+        this.schedule(hour)
       }
     }
     const tools = async () => {
@@ -98,6 +147,9 @@ export class UpdateCenter {
     await Promise.all([app(), tools()])
     this.search = undefined
     this.change({ scanning: false, checked: Date.now() })
+    if (!this.value.automatic) return
+    if (this.value.app.stage === 'available') void this.upgrade()
+    else if (this.value.app.stage === 'ready' && !this.value.app.restartAt && !this.value.app.waiting) this.arm()
   }
 
   /** Download exactly the version offered in the UI. Ignore double clicks and stale tabs. */
@@ -126,7 +178,8 @@ export class UpdateCenter {
     const installer = this.installer
     if (!asset || !installer || this.value.app.stage !== 'ready' || this.disposed) return
     if (this.value.running || this.host.busy()) { this.app({ error: 'busy' }); return }
-    this.app({ stage: 'installing', error: undefined })
+    clearTimeout(this.restartTimer)
+    this.app({ stage: 'installing', error: undefined, restartAt: undefined, waiting: undefined })
     try {
       const current = await this.host.offer().catch(() => undefined)
       if (!current) { this.app({ stage: 'ready', error: 'check' }); return }
@@ -182,6 +235,7 @@ export class UpdateCenter {
     this.disposed = true
     this.plans.clear()
     clearTimeout(this.automaticTimer)
+    clearTimeout(this.restartTimer)
     this.cancel()
     this.search?.abort()
   }

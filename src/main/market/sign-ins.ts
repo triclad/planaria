@@ -13,7 +13,12 @@ export interface TokenVault {
 
 export type SignInState = 'signed-in' | 'expired' | 'signed-out'
 interface Stored extends OAuthTokens { expired?: boolean }
-interface Server { name: string; url: string }
+interface Server {
+  name: string
+  url: string
+  /** Ask only for these permissions instead of everything the server offers. */
+  scope?: string
+}
 interface Waiting { controller: AbortController; url?: string }
 
 const renewEarlyMs = 60_000
@@ -53,7 +58,7 @@ export class McpSignIns {
     const wait: Waiting = { controller }
     this.waiting.set(server.name, wait)
     try {
-      this.save(server, await signIn(server.url, { ...this.deps, signal: controller.signal, open: async url => { wait.url = url; await this.deps.open(url) } }))
+      this.save(server, await signIn(server.url, { ...this.deps, ...(server.scope ? { scope: server.scope } : {}), signal: controller.signal, open: async url => { wait.url = url; await this.deps.open(url) } }))
       return 'signed-in'
     } finally { this.waiting.delete(server.name) }
   }

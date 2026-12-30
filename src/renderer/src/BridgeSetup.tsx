@@ -1,3 +1,4 @@
+import { Button } from './ui'
 import { useState } from 'react'
 import { bridgeCommands } from '../../main/domain/setup'
 import { toolsMessages } from '../../main/domain/locales/tools'
@@ -16,7 +17,7 @@ export function BridgeSetup({ name, launcher, on, busy, change }: { name: string
       {bridgeCommands(launcher).map(({ tool, command }) => <div key={tool}>
         <small>{tool}</small>
         <div className="agent-command"><code>{command}</code>
-          <button aria-label={t('Copy the line for {tool}', { tool })} onClick={() => void navigator.clipboard.writeText(command).then(() => setCopied(tool), () => {})}>{t(copied === tool ? 'Copied' : 'Copy')}</button></div>
+          <Button aria-label={t('Copy the line for {tool}', { tool })} onClick={() => void navigator.clipboard.writeText(command).then(() => setCopied(tool), () => {})}>{t(copied === tool ? 'Copied' : 'Copy')}</Button></div>
       </div>)}
       <small>{t('Gemini CLI and OpenCode sessions in this profile need their line run once in a Planaria terminal. Planaria must be open to answer.')}</small>
     </>}

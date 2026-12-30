@@ -27,8 +27,8 @@ const profileFrames = [
   ['workbench/01-needs-review', '待核对', '在账号工作台筛选需要复核的连接，也可按登录授权、API 密钥、MCP 或资源清单查看。']
 ]
 const menuFrames = [
-  ['menu-zh-CN/01-command-menu', '命令菜单', '点左上角的 Planaria，或在 Mac 按 ⌘K。输入工具名称可以查找命令。'],
-  ['menu-zh-CN/02-shortcuts', '键盘快捷键', '当前平台的组合键与可用条件。此处使用浅色主题和最小窗口。'],
+  ['menu-zh-CN/06-command-menu', '命令菜单', '点左上角的 Planaria，或在 Mac 按 ⌘K。输入工具名称可以查找命令。'],
+  ['menu-zh-CN/07-shortcuts', '键盘快捷键', '当前平台的组合键与可用条件。此处使用浅色主题和最小窗口。'],
   ['menu-zh-CN/01-profile-icons', '服务图标', '本机检测、账号工作台和更新中心共用图标。账号状态另行标注。']
 ]
 const browserFrames = [
@@ -51,7 +51,7 @@ const signinFrames = [
   ['signin-zh-CN/06-workbench-account', '工作台核对账号', '助手未登录时可直接进入服务设置。切换助手保留原任务。']
 ]
 const terminalFrames = [
-  ['terminal-zh-CN/01-local-terminal', '本机命令', '在侧栏点「终端」，可以直接运行 Git 和 Node.js 命令。收起后会保留会话。'],
+  ['terminal-zh-CN/02-local-terminal', '本机命令', '在侧栏点「终端」，可以直接运行 Git 和 Node.js 命令。收起后会保留会话。'],
   ['terminal-zh-CN/01-profile-terminal', '档案检查', '在档案内运行快捷检查。结果显示在独立的标签里，原有命令行仍保留。'],
   ['terminal-zh-CN/02-repository-terminal', '仓库状态', '打开程序后，新终端从仓库目录启动。这里展示 Git 报告的未跟踪文件。']
 ]
@@ -154,7 +154,7 @@ ${metric('界面场景', count + ' / ' + total, '三种语言、工作台与发�
 ${metric('真实服务', results.length + ' / 5', '专用测试账号确认')}
 </div></div>
 <div class="grid"><section><h2>安装包自动测试</h2>
-<div class="table-scroll"><table><thead><tr><th>语言</th><th>注册</th><th>接入清单</th><th>基础设施</th><th>终端</th><th>更新</th><th>菜单</th><th>登录与窗口</th><th>AI 创建账号</th><th>AI 与浏览器</th></tr></thead><tbody>${ui}</tbody></table></div>
+<div class="table-scroll"><table><thead><tr><th>语言</th><th>注册</th><th>接入清单</th><th>基础设施</th><th>终端</th><th>更新</th><th>菜单</th><th>登录与窗口</th><th>AI 创建账号</th><th>AI 与浏览器</th><th>分屏</th></tr></thead><tbody>${ui}</tbody></table></div>
 <ul><li>工作台与 AI 授权边界${status('workbench')}</li><li>从创意到网站上线 · 外部服务为替身${status('launch')}</li><li>购买并连接域名 · 外部服务为替身${status('domain')}</li><li>Google 与 GitHub 首次设置 · 外部服务为替身${status('guided')}</li><li>独立验收窗口启动${status('assisted-startup')}</li>
 <li>${candidate.update ? 'DMG 与更新 ZIP 完整性' : 'DMG 完整性'}${status('mac-image')}</li><li>${candidate.notarized ? '签名与公证' : '本地临时签名'}${status('mac-signature')}</li></ul></section>
 <section><h2>账号持有人验收</h2><ul>${services}</ul><p>本地注册使用三个临时身份。真实验收需要账号持有人在服务商页面完成验证，再回到 Planaria 核对身份和资源。</p><p>验收窗口不会创建云资源、开启 API 或设置默认项目。</p></section></div>

@@ -1,0 +1,22 @@
+.prepare ul { list-style: none; margin: 0; padding: 0; }
+.prepare h2 span { margin-left: 8px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.prepare li { display: grid; grid-template-columns: 26px minmax(90px,1fr) 150px 118px 292px; align-items: center; gap: 6px 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.prepare li strong { font-weight: 580; }
+.prepare li small { display: block; font-size: 11px; line-height: 1.4; }
+.prepare li span { font-size: 12px; }
+.prepare li .browser-buttons { gap: 4px; justify-content: flex-end; }
+.prepare li button { padding: 5px 8px; }
+.prepare-letter { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--control); color: var(--text); font-weight: 600; }
+.prepare-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cli-accounts li { grid-template-columns: 26px 150px minmax(0,1fr) auto; }
+.cli-accounts li > svg { justify-self: center; color: var(--muted); }
+.cli-accounts li bdi { font-size: 12px; overflow-wrap: anywhere; user-select: text; }
+.cli-accounts form { grid-column: 3 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cli-accounts form input { flex: 1 1 160px; min-width: 0; font-size: 12px; padding: 5px 8px; }
+@container (max-width: 860px) {
+  .cli-accounts li > div, .cli-accounts li > form { grid-column: 2 / -1; }
+  .prepare li { grid-template-columns: 26px minmax(0,1fr) minmax(0,1fr); }
+  .prepare li > strong { grid-column: 2 / -1; }
+  .prepare li > div:nth-of-type(1) { grid-column: 2; }
+  .prepare li .browser-buttons { grid-column: 2 / -1; justify-content: flex-start; }
+}

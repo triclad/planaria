@@ -5,15 +5,17 @@ import { appendFileSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtemp
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  channels, helps, links, newRun, nextStep, parseChoices, progress, recipes, restart, StepStop, suggestions, validAppId,
-  type Channel, type LinkId, type Measured, type Note, type PublishChoices, type PublishRun, type PublishView, type Release, type Stop, type StepId, type StopCode
+  channels, helps, links, newRun, nextStep, parseChoices, progress, recipes, restart, siteName, StepStop, suggestions, validAppId,
+  type Channel, type LinkId, type Measured, type Note, type OnlineProduct, type PublishChoices, type PublishRun, type PublishView, type Release, type Stop, type StepId, type StopCode
 } from '../domain/publish'
 import { linkChromeFirst } from '../domain/account-browser'
+import type { Marker } from '../domain/loop'
 import { bundleProblem, highestVersion, standing, type BundleFacts } from '../domain/play'
 import { judgeVisit, type AnalyticsChoice, type Visit } from '../domain/analytics'
 import { boundedFile, digest, readLaunch } from '../release/manifest'
 import { readBundle } from './aab'
 import { tagSite } from './analytics'
+import { mergeWork, planMerge } from '../workspaces/merge'
 import type { Git } from '../workspaces/worktrees'
 import { addAndroidProject, artwork, buildBundle, findToolchain, gradle, listingText, projectAppId, signingKey, type Toolchain, type Vault } from './android'
 import { Cloudflare, type CloudflareAccount, type DevicePrompt } from './cloudflare'
@@ -21,6 +23,7 @@ import { runCommand, type RunCommand } from './commands'
 import { leaks, redact } from './leaks'
 import { PlayStore, type PlayAccess } from './play'
 import { buildSite, finishSite, hash, type SiteFile } from './site-build'
+import { passed, projectTests } from './project-tests'
 import { serveFolder, type LocalSite } from './static-server'
 import { installWrangler, wranglerReady } from './tool'
 
@@ -61,6 +64,8 @@ export interface PublishHost {
   bound?(product: string): { id: string; name: string } | undefined
   /** The GA4 property this product is bound to, offered in the counting form. */
   counting?(product: string): { measurementId: string; propertyId: string; label: string } | undefined
+  /** Makes a measurement ID in the owner's own Firebase project, when this product has one to use. */
+  counter?(product: string): { project: string; make(site: { name: string; url: string }): Promise<{ measurementId: string; propertyId: string; label: string }> } | undefined
   /** Whether a PostHog personal key is saved, for the view. */
   posthogKey?(): boolean
   /**
@@ -149,7 +154,7 @@ export class PublishGuide {
       ...(channel !== 'android' && this.host.posthogKey?.() ? { posthogKey: true } : {}),
       ...(channel === 'android' ? this.playWays() : {}),
       suggested: suggestions(slug), ...(channel === 'cloudflare' && lane.accounts ? { accounts: lane.accounts } : {}),
-      ...(channel === 'cloudflare' ? { bound: this.host.bound?.(target.product) } : {}), ...(channel !== 'android' ? { counting: this.host.counting?.(target.product) } : {}),
+      ...(channel === 'cloudflare' ? { bound: this.host.bound?.(target.product) } : {}), ...(channel !== 'android' ? { counting: this.host.counting?.(target.product), counter: this.host.counter?.(target.product)?.project } : {}),
       ...(channel === 'cloudflare' && lane.signing ? { signing: true, ...(lane.signing.device ? { device: lane.signing.device } : {}) } : {}), ...(channel === 'android' && existsSync(files) ? { files } : {})
     }
   }
@@ -163,9 +168,28 @@ export class PublishGuide {
 
   /** Whether any product of this window is being published, so other release actions wait. */
   get busy() { return [...this.lanes.values()].some(lane => lane.abort) }
+  /** The product list asks this. An unreadable history only means that waiting changes are not counted. */
+  async online(target: PublishTarget): Promise<OnlineProduct | undefined> {
+    const live = this.lane(target).stored.cloudflare.releases.find(r => r.state === 'live')
+    if (!live?.url) return
+    // Git may not know the commit, for example after the folder was replaced. Then nobody can say what is waiting.
+    const count = /^[0-9a-f]{40,64}$/.test(live.commit) ? await this.host.git(['rev-list', '--count', live.commit + '..HEAD'], target.cwd).catch(() => '') : ''
+    return { product: target.product, url: live.url, at: live.at, version: live.commit.slice(0, 7), ...(/^\d+$/.test(count.trim()) ? { ahead: Number(count) } : {}) }
+  }
   /** The journey asks this: the public address of the version that is live. */
   live(target: Pick<PublishTarget, 'product' | 'addedAt'>): string | undefined {
     return this.lane(target).stored.cloudflare.releases.find(r => r.state === 'live')?.url
+  }
+
+  /** The GA4 property that the website was set to count in. */
+  counts(target: Pick<PublishTarget, 'product' | 'addedAt'>): string | undefined {
+    const choice = this.lane(target).stored.cloudflare.choices.analytics
+    return choice && 'propertyId' in choice ? choice.propertyId : undefined
+  }
+
+  /** Every version of the website that went online from here, for comparing the numbers around it. */
+  versions(target: Pick<PublishTarget, 'product' | 'addedAt'>): Marker[] {
+    return this.lane(target).stored.cloudflare.releases.map(({ id, at, commit, restores }) => ({ id, at, label: commit.slice(0, 7), from: 'guide', ...(restores ? { restores: true as const } : {}) }))
   }
 
   /** The journey asks this: whether visits to the live site are counted, as the last test visit showed. */
@@ -208,6 +232,46 @@ export class PublishGuide {
     stored.choices = next
     this.save(lane, channel)
     return this.view(target, channel)
+  }
+  /** Nobody should have to know what a measurement ID is: make one for this website and use it. */
+  async count(target: PublishTarget, input: unknown, name: unknown): Promise<PublishView> {
+    const channel = this.channel(input), lane = this.lane(target), counter = this.host.counter?.(target.product)
+    this.idle(lane)
+    if (!counter || channel === 'android') throw new Error('Connect Firebase in the infrastructure profile first.')
+    if (typeof name !== 'string' || !siteName.test(name)) throw new Error('Check the address name or app ID.')
+    const url = 'https://' + name + '.pages.dev', { text } = this.host
+    if (!await this.host.approve(text('Create a measurement ID for {name}?', { name: target.name }), [
+      text('Firebase project · {project}', { project: counter.project }), text('Website · {url}', { url }), '',
+      text('Adds this website to the project and a web stream to its Google Analytics. It is free. You can delete both there later.'),
+      text('The site asks each visitor first. Nothing is counted before they press Accept.')].join('\n'))) return this.view(target, channel)
+    const abort = lane.abort = new AbortController()
+    this.host.changed()
+    let made: Awaited<ReturnType<typeof counter.make>>
+    // A second website of the same product, or a second try, finds the same entry by its name.
+    try { made = await counter.make({ name: 'Planaria · ' + target.product, url }) } finally { if (lane.abort === abort) lane.abort = undefined; this.host.changed() }
+    const before = lane.stored[channel].choices.analytics, posthog = before && 'posthog' in before ? before.posthog : undefined
+    return this.choose(target, channel, { analytics: { provider: 'ga4', measurementId: made.measurementId, propertyId: made.propertyId, ...(posthog ? { posthog } : {}) } })
+  }
+
+  /** The version the owner tried goes into the main copy, so that what is online is what main holds. Local only. */
+  async merge(target: PublishTarget, { repo, branch, baseRef }: { repo: string; branch: string; baseRef: string }): Promise<boolean> {
+    this.idle(this.lane(target))
+    const { git, text } = this.host
+    const plan = await planMerge(git, repo, branch, baseRef)
+    const open = (await git(['status', '--porcelain=v1', '--untracked-files=all'], target.cwd)).split('\n').filter(Boolean).length
+    if (!open && !plan.commits.length) return true
+    if (!await this.host.approve(text('Merge this version into {branch}?', { branch: plan.into }), [
+      target.name + ' · ' + branch + ' → ' + plan.into, '',
+      ...(open ? [text('{count} changed files are saved first.', { count: open })] : []),
+      ...plan.commits.slice(0, 10).map(line => '· ' + line), ...(plan.commits.length > 10 ? ['…'] : []), '',
+      text('This happens on this computer only. Nothing is pushed or published yet.')].join('\n'))) return false
+    try { if (open) await this.saveWork({ ...target, starter: true }, newRun(randomUUID(), 'cloudflare'), () => {}) } catch (error) {
+      if (error instanceof StepStop) throw new Error(text(helps[error.code].title, error.params))
+      throw error
+    }
+    await mergeWork(git, repo, await planMerge(git, repo, branch, baseRef))
+    this.host.changed()
+    return true
   }
   private idle(lane: Lane) { if (lane.abort) throw new Error('Wait for the current launch, or stop it first.') }
 
@@ -385,7 +449,7 @@ export class PublishGuide {
     if (!stop || !helps[stop.code] || !('actions' in helps[stop.code]) || !(helps[stop.code] as { actions?: string[] }).actions?.includes('agent')) throw new Error('There is nothing for the agent to repair.')
     const tasks: Partial<Record<StopCode, string>> = {
       secret: 'A file contains a credential: ' + stop.params?.file + '. Remove it from the project and read it from outside the repository instead. Never print it.',
-      tests: 'Run node --test test.mjs. Find why it fails and repair the product, not the test, unless the test contradicts .planaria/brief.md.',
+      tests: 'Run ' + (stop.params?.command ?? 'node --test test.mjs') + '. Find why it fails and repair the product, not the test, unless the test contradicts .planaria/brief.md.',
       start: 'Run node server.mjs with PORT=0. It must print its http://127.0.0.1 address and stay running. Repair why it stops.',
       'no-site': 'Add a website that starts with node server.mjs, prints its http://127.0.0.1 address, serves an HTML home page at / and needs no installation step.',
       broken: 'The site links to files that do not load: ' + stop.params?.files + '. Repair the links or add the files, and serve them from routes.mjs.',
@@ -446,12 +510,15 @@ export class PublishGuide {
     switch (id) {
       case 'save': return this.saveWork(target, run, log)
       case 'test': {
-        if (!existsSync(join(cwd, 'test.mjs'))) return { text: 'This project has no tests, so none ran.' }
-        const { code, output } = await this.run(this.host.node, ['--test', 'test.mjs'], { cwd, signal, log, timeout: 180_000,
-          env: { ELECTRON_RUN_AS_NODE: '1', PATH: this.host.env.PATH ?? '', ...(process.env.SYSTEMROOT ? { SYSTEMROOT: process.env.SYSTEMROOT } : {}) } })
-        if (code) throw new StepStop('tests')
-        const count = /^(?:# |ℹ )pass (\d+)/m.exec(output)?.[1]
-        return count ? { text: '{count} tests passed.', params: { count: Number(count) } } : undefined
+        const tests = projectTests(cwd, this.host.node, this.host.env)
+        if (!tests) return { text: 'This project has no tests, so none ran.' }
+        if ('needs' in tests) throw new StepStop('tests-setup', tests)
+        const { code, output } = await this.run(tests.file, tests.args, { cwd, signal, log, timeout: 180_000,
+          // CI: test runners finish instead of waiting for the next change.
+          env: { ...(tests.file === this.host.node ? { ELECTRON_RUN_AS_NODE: '1' } : {}), CI: '1', NO_COLOR: '1', PATH: this.host.env.PATH ?? '', ...(process.env.SYSTEMROOT ? { SYSTEMROOT: process.env.SYSTEMROOT } : {}) } })
+        if (code) throw new StepStop('tests', { command: tests.command })
+        const count = passed(output)
+        return count ? { text: '{count} tests passed.', params: { count } } : undefined
       }
       case 'analytics': {
         const choice = stored.choices.analytics

@@ -88,7 +88,7 @@ export function withCheckedMac({ dmg, version, notarized, update }, use) {
     }
     check('the hardened runtime is on', /flags=0x[0-9a-f]+\([^)]*runtime[^)]*\)/.test(details), details)
     const allowed = run('codesign', ['-d', '--entitlements', '-', '--xml', app]).output
-    for (const key of ['cs.allow-jit', 'cs.disable-library-validation', 'automation.apple-events']) check('entitlement ' + key, allowed.includes('com.apple.security.' + key), allowed)
+    for (const key of ['cs.allow-jit', 'cs.disable-library-validation', 'automation.apple-events', 'device.audio-input']) check('entitlement ' + key, allowed.includes('com.apple.security.' + key), allowed)
 
     if (notarized) {
       check('signed with a Developer ID', /^Authority=Developer ID Application: /m.test(details), details)

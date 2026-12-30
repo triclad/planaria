@@ -50,7 +50,7 @@ button.desk-service[aria-pressed=true], button.desk-service[aria-pressed=true]:h
 .desk-status[data-tone=warn], .desk-warning { color: var(--wait); }
 .desk-servers, .desk-empty, .desk-placeholder { padding: 14px 8px; display: grid; gap: 10px; color: var(--muted); overflow-wrap: anywhere; }
 .desk-placeholder { place-content: center; justify-items: center; }
-.desk-plan, .desk-placeholder { border-radius: 14px; border: 1px solid var(--line); background: var(--panel); padding: 20px; }
+.desk-plan, .desk-placeholder { padding: 20px; }
 .desk-plan { overflow-wrap: anywhere; }
 .desk-target { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .desk-target strong { font-size: 17px; font-weight: 600; }

@@ -1,3 +1,5 @@
+import { SplitBody } from './ui/SplitBody'
+import { Button, Dialog } from './ui'
 import { DialogControls } from './WindowControls'
 import { useEffect, useRef, useState } from 'react'
 import { useLanguage, useText } from './i18n'
@@ -37,7 +39,6 @@ export function Directions({ profile, initial, close, openIdea, openSetup }: Pro
   const t = useText(directionsMessages)
   const lang = useLanguage()
   const api = window.planaria.directions
-  const dialog = useRef<HTMLDialogElement>(null)
   const article = useRef<HTMLElement>(null)
   const [rows, setRows] = useState<Direction[]>([])
   const [selected, setSelected] = useState<Direction>()
@@ -104,7 +105,6 @@ export function Directions({ profile, initial, close, openIdea, openSetup }: Pro
   const update = (row: Direction) => { setSelected(row); setRows(list => [row, ...list.filter(r => r.id !== row.id)]) }
 
   useEffect(() => {
-    dialog.current?.showModal()
     void run(async () => {
       const list = await api.list()
       setRows(list)
@@ -118,27 +118,27 @@ export function Directions({ profile, initial, close, openIdea, openSetup }: Pro
     })
   }, [])
 
-  const addAisa = openSetup && !servers.some(s => s.name === 'aisa') && <button type="button" data-action="add-aisa" disabled={busy} onClick={() => run(async () => {
+  const addAisa = openSetup && !servers.some(s => s.name === 'aisa') && <Button data-action="add-aisa" disabled={busy} onClick={() => run(async () => {
     const found = await api.addPreset('aisa')
     setServers(found)
     setStudy(s => ({ ...s, server: 'aisa', agent: 'claude' }))
     await refreshServer('aisa')
     setMessage('AIsa added to this profile.')
-  })}><Icon name="add"/>{t('Add AIsa')}</button>
+  })}><Icon name="add"/>{t('Add AIsa')}</Button>
   const togglePlatform = (p: Platform, on: boolean) =>
     setDraft(d => ({ ...d, platforms: on ? platforms.filter(x => x === p || d.platforms.includes(x)) : d.platforms.filter(x => x !== p) }))
   const date = (at: number) => new Date(at).toLocaleDateString(lang)
 
-  return <dialog ref={dialog} aria-label={t('Directions')} className="setup directions" onCancel={e => { e.preventDefault(); if (!busy) closePanel() }}>
+  return <Dialog aria-label={t('Directions')} className="setup directions" dismissDisabled={busy} onDismiss={closePanel}>
     <header><Icon name="search" size={16}/><strong>{t('Directions')}</strong><span className="path">{profile?.name ?? t('Local')}</span>
-      <DialogControls name="directions"><button data-window="close" aria-label={t('Close directions')} className="icon" disabled={busy} onClick={closePanel}><Icon name="close"/></button></DialogControls>
+      <DialogControls name="directions" closeLabel={t('Close directions')}/>
     </header>
-    <div className="setup-body">
+    <SplitBody className="setup-body">
       <nav>
-        <button aria-pressed={!selected} disabled={locked} onClick={() => show()}><Icon name="add"/>{t('New direction')}</button>
+        <Button aria-pressed={!selected} disabled={locked} onClick={() => show()}><Icon name="add"/>{t('New direction')}</Button>
         {rows.length > 0 && <h2>{t('Saved directions')}</h2>}
-        {rows.map(row => <button key={row.id} aria-pressed={row.id === selected?.id} disabled={locked} onClick={() => show(row)}>
-          <span className="path">{row.draft.title}</span></button>)}
+        {rows.map(row => <Button key={row.id} aria-pressed={row.id === selected?.id} disabled={locked} onClick={() => show(row)}>
+          <span className="path">{row.draft.title}</span></Button>)}
       </nav>
       <article ref={article} aria-busy={busy}>
         <div className="actions"><h1>{selected ? selected.draft.title : t('New direction')}</h1></div>
@@ -162,8 +162,8 @@ export function Directions({ profile, initial, close, openIdea, openSetup }: Pro
             <label>{t('Paid-test budget per candidate (USD)')}<input type="number" min={0} max={1000000} value={draft.budget ?? ''}
               onChange={e => setDraft({ ...draft, budget: e.target.value === '' ? undefined : Number(e.target.value) })}/></label>
           </div>
-          <div className="direction-row"><button type="submit" disabled={busy || !draft.platforms.length}>{t('Save direction')}</button>
-            {dirty && <button type="button" className="ghost" data-action="discard" disabled={busy} onClick={() => { setDraft(selected?.draft ?? blankDirection); setCandidate({ title: '', note: '' }); setError('') }}>{t('Discard edits')}</button>}
+          <div className="direction-row"><Button type="submit" disabled={busy || !draft.platforms.length}>{t('Save direction')}</Button>
+            {dirty && <Button variant="danger" data-action="discard" disabled={busy} onClick={() => { setDraft(selected?.draft ?? blankDirection); setCandidate({ title: '', note: '' }); setError('') }}>{t('Discard edits')}</Button>}
             {!draft.platforms.length && <small role="status">{t('Choose at least one platform.')}</small>}</div>
         </form>
 
@@ -176,7 +176,7 @@ export function Directions({ profile, initial, close, openIdea, openSetup }: Pro
               onChange={e => setCandidate({ ...candidate, title: e.target.value })}/>
             <input maxLength={1000} aria-label={t('First version in one line')} placeholder={t('First version in one line')} value={candidate.note}
               onChange={e => setCandidate({ ...candidate, note: e.target.value })}/>
-            <button type="submit" disabled={busy}><Icon name="add"/>{t('Add candidate')}</button>
+            <Button type="submit" disabled={busy}><Icon name="add"/>{t('Add candidate')}</Button>
           </form>
           <div className="direction-row direction-study">
             {servers.length ? <>
@@ -197,14 +197,14 @@ export function Directions({ profile, initial, close, openIdea, openSetup }: Pro
                   : signIn === 'signed-in' ? t('Signed in to {server}.', { server: current.name })
                   : signIn === 'expired' ? t('The sign-in to {server} has expired. Sign in again.', { server: current.name })
                   : t('Not signed in to {server}. Sign in before the first research.', { server: current.name })}</span>
-                {!key.saved && signIn !== 'signed-in' && !signingIn && <button className="primary" disabled={busy} onClick={() => void signInTo(current.name)}>{t('Sign in…')}</button>}
+                {!key.saved && signIn !== 'signed-in' && !signingIn && <Button variant="primary" disabled={busy} onClick={() => void signInTo(current.name)}>{t('Sign in…')}</Button>}
                 {signingIn === current.name && <>
-                  <button onClick={() => void api.reopenSignIn(current.name)}>{t('Open the sign-in page again')}</button>
-                  <button onClick={() => void api.cancelSignIn(current.name)}>{t('Cancel sign-in')}</button>
+                  <Button onClick={() => void api.reopenSignIn(current.name)}>{t('Open the sign-in page again')}</Button>
+                  <Button onClick={() => void api.cancelSignIn(current.name)}>{t('Cancel sign-in')}</Button>
                 </>}
-                {signIn !== 'signed-out' && !signingIn && <button disabled={busy} onClick={() => run(async () => {
+                {signIn !== 'signed-out' && !signingIn && <Button disabled={busy} onClick={() => run(async () => {
                   setSignIn(await api.signOut(current.name)); setMessage('Signed out. The sign-in is removed from this computer.')
-                })}>{t('Sign out')}</button>}
+                })}>{t('Sign out')}</Button>}
               </div>}
               <form className="direction-row" onSubmit={e => { e.preventDefault(); void run(async () => {
                 setKey({ value: '', saved: await api.setKey(study.server, key.value) }); setMessage('Key saved in the system keychain.')
@@ -212,8 +212,8 @@ export function Directions({ profile, initial, close, openIdea, openSetup }: Pro
                 <input type="password" autoComplete="off" aria-label={t('API key for {server}', { server: study.server })}
                   placeholder={key.saved ? t('Key saved. Paste a new one to replace it.') : t('Or paste an API key for {server}', { server: study.server })}
                   value={key.value} onChange={e => setKey({ ...key, value: e.target.value })}/>
-                <button type="submit" disabled={busy || !key.value}>{t('Save key')}</button>
-                {key.saved && <button type="button" disabled={busy} onClick={() => run(async () => setKey({ value: '', saved: await api.setKey(study.server, null) }))}>{t('Remove key')}</button>}
+                <Button type="submit" disabled={busy || !key.value}>{t('Save key')}</Button>
+                {key.saved && <Button disabled={busy} onClick={() => run(async () => setKey({ value: '', saved: await api.setKey(study.server, null) }))}>{t('Remove key')}</Button>}
               </form>
               {current?.capped
                 ? <label className="direction-check"><input type="checkbox" checked={study.estimates} onChange={e => setStudy({ ...study, estimates: e.target.checked })}/>
@@ -224,7 +224,7 @@ export function Directions({ profile, initial, close, openIdea, openSetup }: Pro
               <small>{t(openSetup ? 'No MCP server in this profile yet. Add AIsa here, or add another server in Profile setup → MCP servers. You can also import an AppMagic export.'
                 : 'Paid market data needs a named profile, which keeps its own sign-in. Create or open one on the left. Here you can still import an AppMagic export or try the sample data.')}</small>
               {addAisa}
-              {openSetup && <button disabled={busy} onClick={openSetup}><Icon name="setup"/>{t('Open Profile setup')}</button>}
+              {openSetup && <Button disabled={busy} onClick={openSetup}><Icon name="setup"/>{t('Open Profile setup')}</Button>}
             </>}
           </div>
           {selected.candidates.map(c => {
@@ -245,8 +245,8 @@ export function Directions({ profile, initial, close, openIdea, openSetup }: Pro
                         {d.research.cost.guard.refused > 0 && <span className="direction-refused"> · {t('Refused {count} paid calls: {reasons}', { count: d.research.cost.guard.refused, reasons: refusalText(d.research.cost.guard.refusals) })}</span>}</>
                     : <> · {t('agent reports ${spent} of ${cap} spent', { spent: d.research.cost.spentUsd.toFixed(2), cap: d.research.cost.capUsd.toFixed(2) })}</>)}
                   {d.research && d.research.cost.calls.some(call => call.kind === 'estimate') && <> · {t('some prices were estimates only')}</>}</small>
-                <button className="icon" aria-label={t('Remove data set')} disabled={busy}
-                  onClick={() => run(async () => update(await api.removeDataset(ref()!, d.id)))}><Icon name="close" size={13}/></button></li>)}
+                <Button variant="icon" aria-label={t('Remove data set')} disabled={busy}
+                  onClick={() => run(async () => update(await api.removeDataset(ref()!, d.id)))}><Icon name="close" size={13}/></Button></li>)}
                 {!sets.length && <li><small>{t('No market data yet.')}</small></li>}
               </ul>
               {spending[c.id] && <small role="status" className={spending[c.id]!.refused ? 'direction-refused' : undefined}>
@@ -255,11 +255,11 @@ export function Directions({ profile, initial, close, openIdea, openSetup }: Pro
                 {spending[c.id]!.refused ? <> · {t('Refused {count} paid calls: {reasons}', { count: spending[c.id]!.refused!, reasons: refusalText(spending[c.id]!.refusals) })}</> : null}
               </small>}
               <div className="direction-row">
-                <button className="primary" disabled={busy || !!signingIn || !study.server || (!current?.capped && !study.uncapped)} onClick={() => run(async () => {
+                <Button variant="primary" disabled={busy || !!signingIn || !study.server || (!current?.capped && !study.uncapped)} onClick={() => run(async () => {
                   const next = await api.research(ref()!, c.id, study.server, study.agent, study.cap, { estimates: study.estimates, uncapped: study.uncapped })
                   if (next) { update(next); setMessage('Research started in a terminal. When it ends, load the result here.') }
-                })}><Icon name="search"/>{t('Research with MCP…')}</button>
-                <button disabled={busy || !(selected.studies ?? []).some(s => s.candidate === c.id && !s.dataset)} onClick={() => run(async () => {
+                })}><Icon name="search"/>{t('Research with MCP…')}</Button>
+                <Button disabled={busy || !(selected.studies ?? []).some(s => s.candidate === c.id && !s.dataset)} onClick={() => run(async () => {
                   const result = await api.loadResearch(ref()!, c.id)
                   update(result.direction)
                   setSpending(s => ({ ...s, [c.id]: undefined }))
@@ -270,36 +270,36 @@ export function Directions({ profile, initial, close, openIdea, openSetup }: Pro
                     : result.guard ? t('Loaded {rows} rows. Planaria counted ${spent} spent.', { rows: result.rows, spent: result.spentUsd.toFixed(3) })
                     : result.estimated.length ? t('Loaded {rows} rows. These calls had only an estimated price: {tools}.', { rows: result.rows, tools: result.estimated.join(', ') })
                     : t('Loaded {rows} rows.', { rows: result.rows }))
-                })}>{t('Load research result')}</button>
-                {(selected.studies ?? []).some(s => s.candidate === c.id && !s.dataset) && <button disabled={busy} onClick={() => run(async () => {
+                })}>{t('Load research result')}</Button>
+                {(selected.studies ?? []).some(s => s.candidate === c.id && !s.dataset) && <Button disabled={busy} onClick={() => run(async () => {
                   const now = await api.spend(ref()!, c.id)
                   setSpending(s => ({ ...s, [c.id]: now }))
-                })}>{t('Check spending')}</button>}
-                <button disabled={busy} onClick={() => run(async () => {
+                })}>{t('Check spending')}</Button>}
+                <Button disabled={busy} onClick={() => run(async () => {
                   const result = await api.importFile(ref()!, c.id)
                   if (!result) return
                   update(result.direction)
                   setMessage(result.skipped ? t('Imported. {count} rows without an app name or number were skipped.', { count: result.skipped }) : 'Imported.')
-                })}><Icon name="folder"/>{t('Import AppMagic export (optional)…')}</button>
-                <button disabled={busy} onClick={() => run(async () => update(await api.addSample(ref()!, c.id)))}>{t('Add sample data')}</button>
-                <button disabled={busy} onClick={() => run(async () => {
+                })}><Icon name="folder"/>{t('Import AppMagic export (optional)…')}</Button>
+                <Button disabled={busy} onClick={() => run(async () => update(await api.addSample(ref()!, c.id)))}>{t('Add sample data')}</Button>
+                <Button disabled={busy} onClick={() => run(async () => {
                   const result = await api.choose(ref()!, c.id)
                   update(result.direction); setChosenIdea(result.idea); setMessage('This candidate is now an idea in the product journey.')
-                })}><Icon name="bulb"/>{t('Choose this candidate')}</button>
-                <button disabled={busy} onClick={() => run(async () => update(await api.removeCandidate(ref()!, c.id)))}>{t('Remove')}</button>
+                })}><Icon name="bulb"/>{t('Choose this candidate')}</Button>
+                <Button disabled={busy} onClick={() => run(async () => update(await api.removeCandidate(ref()!, c.id)))}>{t('Remove')}</Button>
               </div>
             </section>
           })}
           <div className="direction-row">
-            <button className="primary" disabled={busy || !selected.candidates.length} onClick={() => run(async () => {
+            <Button variant="primary" disabled={busy || !selected.candidates.length} onClick={() => run(async () => {
               const result = await api.report(ref()!)
               update(result.direction); setReport({ report: result.report, markdown: result.markdown })
-            })}><Icon name="chart"/>{t('Build the report')}</button>
-            {chosenIdea && <button disabled={busy} onClick={() => openIdea(chosenIdea)}><Icon name="arrow"/>{t('Open the idea')}</button>}
+            })}><Icon name="chart"/>{t('Build the report')}</Button>
+            {chosenIdea && <Button disabled={busy} onClick={() => openIdea(chosenIdea)}><Icon name="arrow"/>{t('Open the idea')}</Button>}
           </div>
           {report && <ReportView {...report}/>}
         </>}
       </article>
-    </div>
-  </dialog>
+    </SplitBody>
+  </Dialog>
 }

@@ -7,7 +7,7 @@ import { translate } from '../src/main/domain/language'
 
 function input(combo: string) {
   const key = combo.split('+').at(-1)!
-  const code = ({ '/': 'Slash', ',': 'Comma', '`': 'Backquote' } as Record<string, string>)[key]
+  const code = ({ '/': 'Slash', ',': 'Comma', '`': 'Backquote', '\\': 'Backslash' } as Record<string, string>)[key]
     ?? (/^[A-Z]$/.test(key) ? 'Key' : /^\d$/.test(key) ? 'Digit' : '') + key
   return { code, metaKey: combo.includes('Cmd'), ctrlKey: combo.includes('Ctrl'),
     shiftKey: combo.includes('Shift'), altKey: false, isComposing: false }
@@ -26,6 +26,8 @@ describe('desktop menu and command shortcuts', () => {
       expect(ariaShortcut(combo)).toMatch(/^(Meta|Control)\+/)
     }
     expect(accelerator('commands', mac)).toBe(mac ? 'Cmd+K' : 'Ctrl+Shift+P')
+    expect(accelerator('preferences', mac)).toBe(mac ? 'Cmd+,' : 'Ctrl+,')
+    expect(unavailable('settings')).toBe('Choose a profile first')
     expect(accelerator('terminal', mac)).toBe('Ctrl+`')
     expect(accelerator('aiBrowser', mac)).toBe(mac ? 'Cmd+6' : 'Ctrl+6')
   })

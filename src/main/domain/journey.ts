@@ -102,6 +102,8 @@ export interface JourneyFacts {
   readiness?: { online: boolean; readings: Reading[] }
   /** Last successful GA4 read in this app session. */
   ga4Read?: number
+  /** Versions that can be compared, and changes asked for because of the numbers. */
+  loop?: { versions: number; open: number; closed: number }
 }
 
 export interface JourneyView {
@@ -289,14 +291,18 @@ export function journeySteps(facts: JourneyFacts, plan: JourneyPlan): JourneySte
   add('track', measured ? events : profiled(events))
   add('track', profiled({ id: 'ga4-read', title: 'Read a GA4 report for this product', actor: 'planaria', panel: 'ga4',
     state: state(!!facts.ga4Read), detail: 'Counted for this app session only.' }))
-  later('track', 'snapshots', 'Daily snapshots and release markers', 4)
+  const loop = facts.loop
+  add('track', profiled({ id: 'versions', title: 'Mark when each version went online', actor: 'planaria', panel: 'ga4', state: built ? state(!!loop?.versions) : 'todo',
+    detail: loop?.versions ? '{count} versions are marked in Analytics.' : 'The launch guide marks its own versions. Add the others in Analytics.', ...(loop?.versions ? { params: { count: loop.versions } } : {}) }))
 
   // 8 · Iterate: readiness gaps that the code owns become development tasks.
   const codeGaps = ready?.readings.flatMap(r => r.missing.filter(slot => routeSlot(slot) === 'code')) ?? []
   add('iterate', profiled({ id: 'gaps', title: 'Turn code gaps from readiness into development tasks', actor: 'planaria', panel: 'release',
     state: !ready ? 'todo' : state(codeGaps.length === 0),
     ...(codeGaps.length ? { detail: '{count} code gaps open.', params: { count: codeGaps.length } } : {}) }))
-  later('iterate', 'loop', 'Signals become tasks and the next check verifies them', 5)
+  add('iterate', profiled({ id: 'loop', title: 'Make one change because of the numbers, then check it', actor: 'planaria', panel: 'ga4',
+    state: loop?.closed ? 'done' : loop?.open ? 'running' : 'todo',
+    detail: loop?.open ? '{count} changes are not decided yet.' : 'An assistant proposes one change. You approve it, publish it, and compare the days before and after.', ...(loop?.open ? { params: { count: loop.open } } : {}) }))
   return steps
 }
 

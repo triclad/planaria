@@ -9,6 +9,8 @@ Planaria 是桌面应用，给同时服务几个客户的开发者用。每个�
 ![档案里的 AI 与浏览器页面](site/docs/img/en/organization.webp)
 
 > **目前是预览阶段，还没有公开下载。** 截图使用虚构账号，除非图下另有说明。
+>
+> [Nightly 预览版](https://github.com/triclad/planaria/releases)提供源码归档和 SHA-256 校验文件。新工作流见[终端工作台](docs/terminal-workbench.md)。
 
 ## 能做什么
 

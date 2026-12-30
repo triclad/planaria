@@ -55,10 +55,11 @@ export function serviceRows(data: WorkbenchData, now = Date.now()): ServiceRow[]
  * API key on its own is neither a verified login nor a broken connection. */
 export function needsAccountReview({ saved, infrastructure: service }: ServiceRow) {
   if (service?.pending || (!saved && !service?.account)) return false
-  if (saved && saved.status !== 'verified') return true
+  const older = saved?.status === 'expired'
+  if (saved && saved.status !== 'verified' && !older) return true
   if (saved && saved.via !== 'native') return false
   return !!service && (!!service.seen || (!!saved && !!service.account && service.account !== saved.account) ||
-    ['expired', 'wrong-account', 'trouble', 'signed-out', 'unchecked'].includes(service.state))
+    ['expired', 'wrong-account', 'trouble', 'signed-out'].includes(service.state) || (!older && service.state === 'unchecked'))
 }
 
 export interface Filters { query: string; group: string; method: Method | 'all' | 'resources'; configured: boolean; review?: boolean }

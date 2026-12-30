@@ -1,7 +1,7 @@
 import { join, resolve } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import { defaultGa4Config, ga4Templates, type Ga4Config } from '../src/main/domain/ga4'
-import { ga4Binding, ga4Config, runGa4Report } from '../src/main/integrations/ga4'
+import { ga4Binding, ga4Config, makeWebStream, runGa4Report } from '../src/main/integrations/ga4'
 import { ReleaseError } from '../src/main/release/manifest'
 
 const home = resolve('test-profile', 'home')
@@ -48,6 +48,59 @@ it('accepts only non-secret binding fields and curated GA4 configurations', () =
     { ...defaultGa4Config, url: 'https://example.invalid/' }, { ...defaultGa4Config, dimension: 'pagePath' }]) {
     expect(() => ga4Config(input)).toThrow(ReleaseError)
   }
+})
+
+it('makes one web stream per website through Firebase, and only once', async () => {
+  const project = 'garden-demo', apps: { appId: string; displayName: string }[] = [], calls: string[] = []
+  let linked = true, streams = false
+  const gcloud = vi.fn(async (args: string[]) => args.includes('print-access-token') ? 'sample-token' : binding.account)
+  const fetch = vi.fn(async (url: string, init: RequestInit) => {
+    if (url.includes('/userinfo')) return Response.json(identity)
+    const path = url.split('/v1beta1/')[1]
+    calls.push(init.method + ' ' + path)
+    expect((init.headers as Record<string, string>)['x-goog-user-project']).toBe(project)
+    if (path.endsWith('/analyticsDetails')) return linked ? Response.json({ analyticsProperty: { id: '12345', displayName: 'Garden' } }) : new Response('{}', { status: 404 })
+    if (path.endsWith('/webApps') && init.method === 'POST') { apps.push({ appId: '1:2:web:3', displayName: JSON.parse(String(init.body)).displayName }); return Response.json({ name: 'operations/x' }) }
+    if (path === 'operations/x') return Response.json({ done: true, response: {} })
+    if (path.includes('/webApps?')) return Response.json({ apps })
+    if (path.endsWith(':addGoogleAnalytics')) { streams = true; return Response.json({ done: true }) }
+    if (path.endsWith('/config')) return Response.json(streams ? { measurementId: 'G-ABC123DEF4' } : {})
+    return new Response('{}', { status: 500 })
+  })
+  const make = () => makeWebStream(profile, project, { account: binding.account }, { name: 'Planaria · kite', url: 'https://kite.pages.dev' }, { gcloud, fetch } as never, async () => {})
+  expect(await make()).toEqual({ measurementId: 'G-ABC123DEF4', propertyId: '12345', label: 'Garden' })
+  await make()
+  expect(apps).toHaveLength(1)
+  expect(calls.filter(call => call.startsWith('POST') && call.endsWith('/webApps'))).toHaveLength(1)
+  linked = false
+  await expect(make()).rejects.toThrow('no Google Analytics yet')
+})
+
+it.each(['operations/workflows/YWJj_-1=', 'workflows/YWJj', 'projects/garden-demo/operations/x'])('follows the work Google calls %s and waits for the new app to be listed', async name => {
+  const asked: string[] = []
+  let made = false, lists = 0
+  const gcloud = vi.fn(async (args: string[]) => args.includes('print-access-token') ? 'sample-token' : binding.account)
+  const fetch = vi.fn(async (url: string, init: RequestInit) => {
+    if (url.includes('/userinfo')) return Response.json(identity)
+    const path = url.split('/v1beta1/')[1]
+    asked.push(path)
+    if (path.endsWith('/analyticsDetails')) return Response.json({ analyticsProperty: { id: '12345' } })
+    if (path.endsWith('/webApps') && init.method === 'POST') { made = true; return Response.json({ name }) }
+    if (path === name) return Response.json({ name, done: true, response: {} })
+    if (path.includes('/webApps?')) return Response.json(made && ++lists > 2 ? { apps: [{ appId: '1:2:web:3', displayName: 'Garden' }] } : {})
+    return Response.json({ measurementId: 'G-ABC123DEF4' })
+  })
+  const make = () => makeWebStream(profile, 'garden-demo', { account: binding.account }, { name: 'Garden', url: 'https://kite.pages.dev' }, { gcloud, fetch } as never, async () => {})
+  expect(await make()).toMatchObject({ measurementId: 'G-ABC123DEF4' })
+  expect(asked).toContain(name)
+})
+it.each(['operations/../projects', 'https://example.invalid/x', 'operations/x?y=1', 'other/x', 'operations/'])('never follows %s', async name => {
+  const gcloud = vi.fn(async (args: string[]) => args.includes('print-access-token') ? 'sample-token' : binding.account)
+  const fetch = vi.fn(async (url: string, init: RequestInit) => url.includes('/userinfo') ? Response.json(identity) :
+    url.endsWith('/analyticsDetails') ? Response.json({ analyticsProperty: { id: '12345' } }) : Response.json(init.method === 'POST' ? { name } : {}))
+  await expect(makeWebStream(profile, 'garden-demo', { account: binding.account }, { name: 'Garden', url: 'https://kite.pages.dev' }, { gcloud, fetch } as never, async () => {}))
+    .rejects.toThrow('Unexpected Google inventory response')
+  expect(fetch.mock.calls.filter(([, init]) => init.method === 'POST')).toHaveLength(1)
 })
 
 it('pins user ADC, verifies the token identity and reads full calendar days only', async () => {

@@ -346,7 +346,7 @@ try {
   await click('[data-action=library]')
   await click('dialog.desk-library [data-action=more-skills]')
   await w.see('infra-preflight')
-  await click('dialog.setup header [data-window=close]')
+  await click('[data-action=workbench]')
 
   // A verification belongs to this service and this profile, even when AI requests it.
   await click('.desk-service[data-service=github]')
@@ -501,6 +501,14 @@ try {
     await page.session.send('Emulation.setDeviceMetricsOverride', { width: 840, height: 580, deviceScaleFactor: 1, mobile: false })
     await page.until('document.querySelector(".profile-strip [aria-current=true]")?.title===' + JSON.stringify(names[slot]))
     await page.until('document.querySelector(".profile-start [data-action=rescan]:enabled")')
+    // The dock sizes its regions after Chromium switches to the narrower viewport.
+    // Measure scrolling only once the sidebar uses the new viewport height.
+    await page.until(`(() => {
+      const stage = document.querySelector('.layout-stage')
+      const sidebar = document.querySelector('.sidebar')
+      return innerWidth === 840 && innerHeight === 580 && stage.clientHeight > 0 &&
+        stage.clientHeight === sidebar.clientHeight
+    })()`, 'the profile sidebar to fill the resized dock')
     await page.until(`(() => {
       const nav = document.querySelector(".profile-strip")
       const current = nav.querySelector("[aria-current]")

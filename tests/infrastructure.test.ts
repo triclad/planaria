@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { linkChromeFirst } from '../src/main/domain/account-browser'
 import { inventoryLifetimeMs, type Connection } from '../src/main/domain/accounts'
 import {
-  connected, connectionOrder, inheritance, judge, nextConnection, parseChecklist, relation, serviceIds, services, settle,
+  accountConnected, connected, connectionOrder, inheritance, judge, nextConnection, parseChecklist, relation, serviceIds, services, settle,
   troubles, type Reading, type ServiceId, type Target
 } from '../src/main/domain/infrastructure'
 import { translate } from '../src/main/domain/language'
@@ -23,7 +23,7 @@ import { ResourceCenter } from '../src/main/integrations/resources'
 import { gcloudCommand, profileProgram, rememberProgram, toolFolders } from '../src/main/integrations/tool-folders'
 import { runCommand, type RunCommand } from '../src/main/publish/commands'
 import { Cloudflare } from '../src/main/publish/cloudflare'
-import { analyticsOff } from '../src/main/integrations/ga4'
+import { analyticsOff, firebaseOff, firebaseRefused } from '../src/main/integrations/ga4'
 import { ReleaseError } from '../src/main/release/manifest'
 import type { ProfileRuntime } from '../src/main/terminals/profile-env'
 
@@ -241,6 +241,30 @@ function fixture(over: Partial<InfrastructureHost> = {}) {
   return { root, accounts, resources, tools, approve, opened, center, make, row, all, later: (ms: number) => { now += ms } }
 }
 
+describe('accounts stay connected when only their lists are old', () => {
+  it('after fifteen minutes and after a restart, until a check fails', async () => {
+    const f = fixture()
+    await f.all()
+    const states = (center: InfrastructureCenter) => center.connectionPlan().map(row => [row.id, accountConnected(row, Date.now() + 2 * inventoryLifetimeMs)])
+    const everything = serviceIds.map(id => [id, true])
+    f.later(inventoryLifetimeMs + 1)
+    expect(states(f.center)).toEqual(everything)
+    const again = f.make()
+    expect(states(again)).toEqual(everything)
+    // Old lists are not offered as choices.
+    for (const row of again.connectionPlan()) { expect(row.targets).toEqual([]); expect(row.inventory).toBeUndefined(); expect(connected(row)).toBe(false) }
+    // Checking Analytics reads Google Cloud first, with one question.
+    f.approve.mockClear()
+    await again.verifyService('ga4')
+    expect(f.approve).toHaveBeenCalledTimes(1)
+    expect(again.connectionPlan().filter(connected).map(row => row.id).sort()).toEqual(['ga4', 'gcp'])
+    expect(states(again)).toContainEqual(['firebase', true])
+    f.tools.github.trouble = new Unreadable('signed-out')
+    await again.verifyService('github')
+    expect(accountConnected(again.connectionPlan().find(row => row.id === 'github'), Date.now())).toBe(false)
+  })
+})
+
 describe('scoped enrollment checks', () => {
   it('links only a profile login, leaving unrelated services and project defaults untouched', async () => {
     const f = fixture()
@@ -443,10 +467,15 @@ describe('self-service connection checklist', () => {
     const before = counts()
     const fresh = f.make()
     expect(fresh.connectionPlan()[0].state).toBe('unchecked')
-    expect(fresh.view(true).services[3].trouble).toBe('needs-google')
+    // Its Google account passed before, so only the lists are missing.
+    expect(fresh.view(true).services[3]).toMatchObject({ state: 'unchecked', passedAt: expect.any(Number) })
     expect(counts()).toEqual(before)
     expect(f.approve).not.toHaveBeenCalled()
-    await expect(fresh.verifyService('ga4')).rejects.toThrow('Google Cloud first')
+    // Analytics would read Google Cloud first. A no reads neither.
+    f.approve.mockResolvedValueOnce(false)
+    await fresh.verifyService('ga4')
+    expect(f.approve.mock.lastCall![1]).toContain('Google Cloud')
+    expect(counts()).toEqual(before)
     f.approve.mockResolvedValueOnce(false)
     await fresh.verifyService('gcp')
     expect(counts()).toEqual(before)
@@ -606,7 +635,7 @@ describe('infrastructure profile · explicit service consent', () => {
   it('connects five services separately and remembers explicit API quota without any defaults', async () => {
     const f = fixture()
     for (const id of serviceIds) {
-      await f.center.connect(id, id === 'ga4' ? { quotaProject: 'kite-prod' } : {})
+      await f.center.connect(id, id === 'ga4' || id === 'firebase' ? { quotaProject: 'kite-prod' } : {})
       expect(f.approve).toHaveBeenLastCalledWith('Connect ' + services[id].name + '?', expect.stringContaining(services[id].asks))
     }
     expect(f.approve).toHaveBeenCalledTimes(5)
@@ -614,7 +643,7 @@ describe('infrastructure profile · explicit service consent', () => {
     expect(f.center.view().services.every(row => row.state === 'choose' && !row.target && row.inventory)).toBe(true)
     expect(f.center.offer('kite')).toEqual([])
     expect(f.center.view().products[0].open).toBe(0)
-    expect(f.center.binding('firebase')?.quotaProject).toBeUndefined()
+    expect(f.center.binding('firebase')?.quotaProject).toBe('kite-prod')
     expect(f.make().binding('ga4')).toEqual({ account: mail, quotaProject: 'kite-prod' })
     expect(f.tools.ga4.asked.at(-1)).toMatchObject({ account: mail, project: 'kite-prod' })
     expect((await f.make().refresh()).services.every(row => row.state === 'choose' && !row.target)).toBe(true)
@@ -658,6 +687,7 @@ describe('infrastructure profile · explicit service consent', () => {
     await expect(f.center.connect('firebase')).rejects.toThrow('Google Cloud first')
     await f.center.connect('gcp')
     await expect(f.center.connect('ga4')).rejects.toThrow('API quota')
+    await expect(f.center.connect('firebase')).rejects.toThrow('API quota')
     await expect(f.center.connect('firebase', { quotaProject: 'not-listed' })).rejects.toThrow('API quota')
     f.approve.mockResolvedValueOnce(false)
     await f.center.connect('firebase', { quotaProject: 'kite-prod' })
@@ -686,7 +716,7 @@ describe('infrastructure profile · explicit service consent', () => {
     expect(f.approve).toHaveBeenCalledOnce()
     finish(true)
     await first
-    await f.center.connect('firebase')
+    await f.center.connect('firebase', { quotaProject: 'kite-prod' })
     await f.center.connect('ga4', { quotaProject: 'kite-prod' })
     f.tools.gcp.next = other
     await f.center.connect('gcp', { replace: true })
@@ -712,6 +742,72 @@ describe('infrastructure profile · explicit service consent', () => {
     await Promise.all([check, pending])
     expect(f.tools.gcp.signIns).toHaveLength(1)
     expect(f.center.busy).toBe(false)
+  })
+  it('looks again by itself after the Firebase page was opened, and stops once Firebase is there', async () => {
+    const f = fixture()
+    await f.center.connect('gcp')
+    vi.useFakeTimers()
+    try {
+      f.tools.firebase.signIn = async () => { f.tools.firebase.account = mail; f.tools.firebase.trouble = new Unreadable('firebase-off') }
+      await f.center.connect('firebase', { quotaProject: 'kite-prod' })
+      expect(f.row('firebase')).toMatchObject({ state: 'trouble', trouble: 'firebase-off', quotaProject: 'kite-prod' })
+      const before = f.tools.firebase.asked.length
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(f.tools.firebase.asked).toHaveLength(before)
+      await f.center.openPage('firebaseHome')
+      expect(f.opened.at(-1)).toBe('https://console.firebase.google.com/')
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(f.tools.firebase.asked).toHaveLength(before + 1)
+      f.tools.firebase.trouble = undefined
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(f.row('firebase').state).toBe('choose')
+      await vi.advanceTimersByTimeAsync(120_000)
+      expect(f.tools.firebase.asked).toHaveLength(before + 2)
+      f.center.close()
+    } finally { vi.useRealTimers() }
+  })
+  it('adds Firebase only after a yes that says it cannot be undone, and keeps the way open when Google refuses', async () => {
+    const f = fixture()
+    await f.center.connect('gcp')
+    f.tools.firebase.signIn = async () => { f.tools.firebase.account = mail; f.tools.firebase.trouble = new Unreadable('firebase-off') }
+    const fix = vi.fn(async (_: ToolContext) => { f.tools.firebase.trouble = undefined })
+    Object.assign(f.tools.firebase, { fix })
+    await f.center.connect('firebase', { quotaProject: 'kite-prod' })
+    f.approve.mockResolvedValueOnce(false)
+    await f.center.fix('firebase')
+    expect(fix).not.toHaveBeenCalled()
+    expect(f.approve).toHaveBeenLastCalledWith('Add Firebase to kite-prod?', expect.stringContaining('cannot be fully undone'))
+    fix.mockRejectedValueOnce(new Unreadable('firebase-terms'))
+    await f.center.fix('firebase')
+    expect(f.row('firebase')).toMatchObject({ trouble: 'firebase-terms', quotaProject: 'kite-prod' })
+    await f.center.fix('firebase')
+    expect(fix).toHaveBeenLastCalledWith(expect.objectContaining({ account: mail, project: 'kite-prod' }))
+    expect(f.row('firebase')).toMatchObject({ state: 'choose', account: mail })
+    await expect(f.center.fix('firebase')).rejects.toThrow('nothing to repair')
+  })
+  it('makes a reading account only after a yes that names every change, and reads through it', async () => {
+    const f = fixture()
+    const reader = 'planaria-reader@kite-prod.iam.gserviceaccount.com'
+    const prepare = vi.fn(async (_: ToolContext) => reader)
+    Object.assign(f.tools.ga4, { prepare })
+    await expect(f.center.setUpReader('kite-prod')).rejects.toThrow('Google Cloud first')
+    await f.center.connect('gcp')
+    await expect(f.center.setUpReader('not-listed')).rejects.toThrow('API quota')
+    f.approve.mockResolvedValueOnce(false)
+    await f.center.setUpReader('kite-prod')
+    expect(prepare).not.toHaveBeenCalled()
+    for (const text of ['iam.googleapis.com, iamcredentials.googleapis.com, analyticsadmin.googleapis.com, analyticsdata.googleapis.com', reader, mail])
+      expect(f.approve.mock.lastCall![1]).toContain(text)
+    prepare.mockRejectedValueOnce(new Unreadable('not-allowed'))
+    await f.center.setUpReader('kite-prod')
+    expect(f.row('ga4')).toMatchObject({ state: 'trouble', trouble: 'not-allowed', quotaProject: 'kite-prod' })
+    f.tools.ga4.account = mail
+    f.tools.ga4.targets = []
+    await f.center.setUpReader('kite-prod')
+    expect(prepare).toHaveBeenLastCalledWith({ account: mail, project: 'kite-prod' })
+    expect(f.tools.ga4.asked.at(-1)).toEqual({ account: mail, project: 'kite-prod', serviceAccount: reader })
+    expect(f.row('ga4')).toMatchObject({ state: 'no-target', serviceAccount: reader })
+    expect(f.tools.ga4.signIns).toEqual([])
   })
   it('keeps a service-account read local to its confirmation and makes no default', async () => {
     const f = fixture()
@@ -847,6 +943,7 @@ describe('infrastructure profile · centre', () => {
     expect(f.resources.identities('kite')).toMatchObject({ gcp: { account: mail }, github: { account: 'mina' }, ga4: { account: mail, quotaProject: 'kite-prod' } })
     expect(f.center.hosting('kite')).toEqual({ id: cloud, name: 'Kites' })
     expect(f.center.counting('kite')).toEqual({ measurementId: 'G-KITE1234', propertyId: '4100200', label: 'Kite site' })
+    expect([f.center.sees('ga4', '4100200'), f.center.sees('ga4', '999')]).toEqual([true, false])
 
     f.approve.mockResolvedValueOnce(false)
     await f.center.assign('kite', 'github', 'mina')
@@ -984,6 +1081,50 @@ describe('infrastructure profile · tools', () => {
     await tool.signIn(signIn(), { account: mail })
     expect(await tool.read({ account: mail, project: 'kite-prod' })).toMatchObject({ inventory, targets: [{ id: 'kite-prod' }] })
     expect(list).toHaveBeenCalledWith(env, 'firebase', expect.objectContaining({ account: mail, quotaProject: 'kite-prod' }))
+  })
+  it('asks for a project before listing Firebase, and says when Firebase is not in it', async () => {
+    const env = programs(['gcloud'])
+    const { run } = script(() => ({ output: mail + '\tACTIVE\n' }))
+    const list = vi.fn(async () => { throw new ReleaseError(firebaseOff) })
+    expect(await trouble(firebaseTool({ env, run }, list).read({ account: mail }))).toBe('needs-project')
+    expect(list).not.toHaveBeenCalled()
+    expect(await trouble(firebaseTool({ env, run }, list).read({ account: mail, project: 'kite-prod' }))).toBe('firebase-off')
+  })
+  it('switches the Firebase interface on before adding Firebase, and names a refusal', async () => {
+    const env = programs(['gcloud'])
+    const { run, calls } = script(() => ({}))
+    const add = vi.fn(async () => {})
+    await firebaseTool({ env, run }, undefined, add).fix!({ account: mail, project: 'kite-prod' })
+    expect(calls.map(call => call.args)).toEqual([expect.stringMatching(/services enable firebase.googleapis.com --project=kite-prod --account=mina@/)])
+    expect(add).toHaveBeenCalledWith(env, 'kite-prod', { account: mail })
+    add.mockRejectedValueOnce(new ReleaseError(firebaseRefused))
+    expect(await trouble(firebaseTool({ env, run }, undefined, add).fix!({ account: mail, project: 'kite-prod' }))).toBe('firebase-terms')
+  })
+  it('makes the reading account without a role or key, waits for Google, and repeats without a second one', async () => {
+    const env = programs(['gcloud'])
+    let there = false, tries = 0
+    const { run, calls } = script(args => {
+      if (args.includes('describe')) return { code: there ? 0 : 1, output: there ? 'email' : 'NOT_FOUND' }
+      if (args.includes('service-accounts create')) there = true
+      return args.includes('add-iam-policy-binding') && !tries++ ? { code: 1, output: 'does not exist' } : {}
+    })
+    const pause = vi.fn(async () => {})
+    let refused = 2
+    const list = vi.fn(async () => { if (refused-- > 0) throw new ReleaseError('Check the IAM Credentials API and Service Account Token Creator permission.'); return { resources: [], truncated: false } })
+    const reader = 'planaria-reader@kite-prod.iam.gserviceaccount.com'
+    const tool = analyticsTool({ env, run }, list, async () => undefined, pause)
+    expect(await tool.prepare!({ account: mail, project: 'kite-prod' })).toBe(reader)
+    expect(pause).toHaveBeenCalledTimes(3)
+    expect(list).toHaveBeenLastCalledWith(env, 'ga4', { account: mail, quotaProject: 'kite-prod', serviceAccount: reader })
+    const lines = calls.map(call => call.args)
+    expect(lines[0]).toContain('services enable iam.googleapis.com iamcredentials.googleapis.com analyticsadmin.googleapis.com analyticsdata.googleapis.com')
+    expect(lines.some(line => /projects add-iam-policy-binding|keys create/.test(line))).toBe(false)
+    expect(lines.every(line => line.includes('--project=kite-prod --account=' + mail))).toBe(true)
+    await tool.prepare!({ account: mail, project: 'kite-prod' })
+    expect(calls.filter(call => call.args.includes('service-accounts create'))).toHaveLength(1)
+    const refusedBy = script(args => args.includes('services enable') ? { code: 1, output: 'PERMISSION_DENIED' } : {})
+    expect(await trouble(analyticsTool({ env, run: refusedBy.run }, list, async () => undefined, pause).prepare!({ account: mail, project: 'kite-prod' }))).toBe('not-allowed')
+    expect(refusedBy.calls).toHaveLength(1)
   })
   it('reads the active Google account, and opens only Google’s own page', async () => {
     const env = programs(['gcloud'])

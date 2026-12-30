@@ -60,3 +60,18 @@ describe('worktrees', () => {
     }
   })
 })
+
+it('starts a product workflow from the current development branch and leaves uncommitted files behind', async () => {
+  const r = repo(), root = mkdtempSync(join(tmpdir(), 'planaria-flow-'))
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: r })
+  git('checkout', '-q', '-b', 'develop')
+  writeFileSync(join(r, 'feature'), 'New feature')
+  git('add', 'feature')
+  git('commit', '-qm', 'Feature')
+  writeFileSync(join(r, 'draft'), 'Local draft')
+  const tree = await createWorktree(r, root, 'iteration', undefined, '', 'checkout')
+  expect(tree.baseRef).toBe('develop')
+  expect(existsSync(join(tree.path, 'feature'))).toBe(true)
+  expect(existsSync(join(tree.path, 'draft'))).toBe(false)
+  expect(existsSync(join(r, 'draft'))).toBe(true)
+})

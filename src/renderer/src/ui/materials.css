@@ -1,0 +1,70 @@
+/* The isolated confirmation page reads this same stylesheet. Keep these surfaces
+   independent of the renderer DOM and avoid opacity on text or controls. */
+:root {
+  --card-opacity: calc(100% - var(--preview-cards, var(--card-transparency, 0%)));
+  --dialog-opacity: calc(100% - var(--preview-dialogs, var(--dialog-transparency, 0%)));
+  --surface-line: color-mix(in srgb, var(--text) 14%, transparent);
+  --surface-rim: light-dark(#fffffff5, #ffffff29);
+  --surface-glint: light-dark(#ffffffea, #ffffff0e);
+  --surface-base: light-dark(white, color-mix(in srgb, var(--field) 66%, var(--control)));
+  --surface-accent: color-mix(in srgb, var(--focus) 10%, transparent);
+  --surface-edge: inset 0 1px var(--surface-rim), inset 0 -1px light-dark(#ffffffa6, #ffffff05);
+  --surface-sheen: linear-gradient(124deg, var(--surface-glint), transparent 38%, transparent 68%, var(--surface-glint) 145%);
+  --card-shadow: 0 2px 4px light-dark(#16234608, #0002), 0 8px 22px -10px light-dark(#18284928, #0007);
+  --dialog-shadow: 0 3px 9px light-dark(#14254514, #0004), 0 26px 80px -14px light-dark(#14254555, #000b);
+  --dialog-bar: color-mix(in srgb, var(--shell) 34%, transparent);
+  --dialog-inset: color-mix(in srgb, var(--surface) 54%, transparent);
+  --dialog-scrim: light-dark(#19244142, #07080c85);
+  --dialog-blur: blur(22px) saturate(1.25);
+  --backdrop-blur: blur(4px);
+}
+.surface-card {
+  border: 1px solid var(--surface-line);
+  border-radius: calc(var(--dialog-radius) - 3px);
+  background:
+    radial-gradient(ellipse 85% 190px at 0 0, var(--card-accent, var(--surface-accent)), transparent),
+    var(--surface-sheen),
+    color-mix(in srgb, var(--surface-base) var(--card-opacity), transparent);
+  background-clip: padding-box;
+  box-shadow: var(--surface-edge), var(--card-shadow);
+}
+.surface-icon {
+  display: inline-grid; place-items: center; flex: none;
+  width: 34px; height: 34px; border-radius: 10px; color: var(--focus);
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  background: linear-gradient(150deg, color-mix(in srgb, currentColor 18%, transparent), var(--surface-accent));
+  box-shadow: var(--surface-edge), 0 2px 5px #0001;
+}
+:where(dialog:not(.embedded-page), .surface-dialog) {
+  color: var(--text);
+  border-radius: var(--dialog-radius);
+  border: 1px solid color-mix(in srgb, var(--text) 19%, transparent);
+  background:
+    radial-gradient(ellipse 80% 190px at 0 0, var(--surface-accent), transparent),
+    var(--surface-sheen),
+    color-mix(in srgb, var(--surface-base) var(--dialog-opacity), transparent);
+  box-shadow: var(--surface-edge), var(--dialog-shadow);
+  backdrop-filter: var(--dialog-blur);
+}
+dialog:not(.embedded-page)::backdrop, .question-scrim {
+  background: var(--dialog-scrim);
+  backdrop-filter: var(--backdrop-blur);
+}
+/* The view behind a privileged prompt belongs to another process. Its pixels
+   cannot be blurred here. Attenuate them before compositing the dialog. */
+.question-scrim { background: color-mix(in srgb, var(--dialog-scrim), var(--surface) 50%); }
+dialog.product-page[data-maximized=true] {
+  background: var(--surface); border: none; backdrop-filter: none; box-shadow: none;
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  :root {
+    --card-opacity: 100%; --dialog-opacity: 100%;
+    --dialog-blur: none; --backdrop-blur: none;
+    --surface-sheen: none; --surface-accent: transparent;
+  }
+}
+@media (forced-colors: active) {
+  .surface-card, .surface-icon, dialog, .surface-dialog {
+    border-color: CanvasText; background: Canvas; color: CanvasText; box-shadow: none;
+  }
+}

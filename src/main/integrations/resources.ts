@@ -267,7 +267,7 @@ export class ResourceCenter {
     const lang = this.host.language?.() ?? 'en'
     check()
     requireRelease(await this.host.approve(this.text('Read GA4 · {name}', { name: this.runtime.profile.name }), [
-      product + ' · ' + this.text('Property {id}', { id: binding.propertyId }), this.text('Google user · {account}', { account: binding.account }),
+      this.text('Product · {name}', { name: product }), this.text('Property · {id}', { id: binding.propertyId }), this.text('Google user · {account}', { account: binding.account }),
       this.runtime.profile.email && this.text('Chrome profile') + ' · ' + this.runtime.profile.email,
       binding.serviceAccount && this.text('Impersonate {account}', { account: binding.serviceAccount }),
       binding.quotaProject && this.text('Quota project') + ' · ' + binding.quotaProject,

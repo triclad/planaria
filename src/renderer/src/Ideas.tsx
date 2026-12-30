@@ -1,3 +1,5 @@
+import { SplitBody } from './ui/SplitBody'
+import { Button, ButtonPair, Dialog } from './ui'
 import { DialogControls } from './WindowControls'
 import { ErrorText } from './ErrorText'
 import { useEffect, useRef, useState } from 'react'
@@ -52,13 +54,13 @@ export function IdeaLibrary({ ideas, open }: { ideas: Idea[]; open(idea: Idea): 
       </select>
     </div>
     {!rows.length && <p>{ideas.length ? t('No matching ideas.') : t('Choose a hypothesis in Discover or capture a problem with New idea.')}</p>}
-    {rows.map(idea => <button key={idea.id} className="idea-card" onClick={() => open(idea)}>
+    {rows.map(idea => <Button key={idea.id} className="idea-card" onClick={() => open(idea)}>
       <span><strong>{idea.draft.title}</strong>
         <small>{idea.draft.audience || idea.draft.problem || t('Audience to explore')}</small>
         <small>{new Date(idea.updatedAt).toLocaleDateString(lang)}{idea.study && ' · ' + (idea.study.running ? t('Research in progress') : t('Research session'))}
           {idea.product && ' · ' + idea.product.name}</small></span>
       <span className="idea-badge">{t(decisions[idea.draft.decision])}</span><Icon name="arrow" size={14}/>
-    </button>)}
+    </Button>)}
   </>
 }
 
@@ -72,8 +74,8 @@ export function IdeaSummary({ idea, visit }: { idea: Idea; visit?(url: string): 
       <p>{t('Run the experiment. Record the result and the strongest reason to stop before revisiting your decision.')}</p>}
     <small>{t('These are working hypotheses. Verify the sources and look for counterexamples.')}</small>
     {fields.map(([key, label]) => idea.draft[key] && <section key={key}><h2>{t(label)}</h2><p>{idea.draft[key]}</p>
-      {key === 'evidence' && visit && links.map(url => <button className="line" key={url} title={url} onClick={() => visit(url)}>
-        <Icon name="external"/><span className="path">{url}</span></button>)}
+      {key === 'evidence' && visit && links.map(url => <Button className="line" key={url} title={url} onClick={() => visit(url)}>
+        <Icon name="external"/><span className="path">{url}</span></Button>)}
     </section>)}
   </div>
 }
@@ -81,7 +83,6 @@ export function IdeaSummary({ idea, visit }: { idea: Idea; visit?(url: string): 
 export function Ideas({ profile, agents, products, initial, close, launch, activate, select }: Props) {
   const lang = useLanguage()
   const t = useText(ideasMessages)
-  const dialog = useRef<HTMLDialogElement>(null)
   const article = useRef<HTMLElement>(null)
   const [page, setPage] = useState<Page>('Discover')
   const [ideas, setIdeas] = useState<Idea[]>([])
@@ -124,7 +125,6 @@ export function Ideas({ profile, agents, products, initial, close, launch, activ
     finally { setBusy(false) }
   }
   useEffect(() => {
-    dialog.current?.showModal()
     let current = true
     void api.list().then(rows => {
       if (!current) return
@@ -147,25 +147,25 @@ export function Ideas({ profile, agents, products, initial, close, launch, activ
   const locked = busy || dirty
   const studyInfo = selected?.study
 
-  return <dialog ref={dialog} aria-label={t('Product ideas')} className="setup ideas" onCancel={e => { e.preventDefault(); dismiss() }}>
+  return <Dialog aria-label={t('Product ideas')} className="setup ideas" dismissDisabled={busy} onDismiss={dismiss}>
     <header><Icon name="bulb" size={16}/><strong>{t('Product ideas')}</strong><span className="path">{profile?.name ?? t('Local')}</span>
-      <DialogControls name="ideas"><button data-window="close" aria-label={t('Close ideas')} className="icon" disabled={busy} onClick={dismiss}><Icon name="close"/></button></DialogControls>
+      <DialogControls name="ideas" closeLabel={t('Close ideas')}/>
     </header>
-    <div className="setup-body">
+    <SplitBody className="setup-body">
       <nav>
-        <button aria-pressed={page === 'Discover'} disabled={locked} onClick={() => show('Discover')}><Icon name="search"/>{t('Discover')}</button>
-        <button aria-pressed={page === 'My ideas'} disabled={locked} onClick={() => show('My ideas')}><Icon name="layers"/>{t('My ideas')} · {ideas.length}</button>
-        <button aria-pressed={page === 'Edit idea' && !selected} disabled={locked} onClick={() => edit()}><Icon name="add"/>{t('New idea')}</button>
+        <Button aria-pressed={page === 'Discover'} disabled={locked} onClick={() => show('Discover')}><Icon name="search"/>{t('Discover')}</Button>
+        <Button aria-pressed={page === 'My ideas'} disabled={locked} onClick={() => show('My ideas')}><Icon name="layers"/>{t('My ideas')} · {ideas.length}</Button>
+        <Button aria-pressed={page === 'Edit idea' && !selected} disabled={locked} onClick={() => edit()}><Icon name="add"/>{t('New idea')}</Button>
         {ideas.length > 0 && <h2>{t('Recent')}</h2>}
-        {ideas.slice(0, 10).map(row => <button className="idea-recent" key={row.id} title={row.draft.title}
+        {ideas.slice(0, 10).map(row => <Button className="idea-recent" key={row.id} title={row.draft.title}
           disabled={locked} aria-pressed={selected?.id === row.id && (page === 'Research report' || page === 'Edit idea')} onClick={() => open(row)}>
           <span className="path">{row.draft.title}</span>
-        </button>)}
+        </Button>)}
       </nav>
       <article ref={article} aria-busy={busy}>
         <div className="actions">
           <h1>{t(page === 'Edit idea' && !selected ? 'New idea' : page)}</h1>
-          {page === 'Research report' && selected && <button onClick={() => edit(selected)} disabled={busy}><Icon name="edit"/>{t('Edit idea')}</button>}
+          {page === 'Research report' && selected && <Button onClick={() => edit(selected)} disabled={busy}><Icon name="edit"/>{t('Edit idea')}</Button>}
           {page === 'Discover' && <small>{t('Find a problem worth solving')}</small>}
         </div>
         {error && <div role="alert" className="error"><ErrorText message={error}/></div>}
@@ -209,21 +209,21 @@ export function Ideas({ profile, agents, products, initial, close, launch, activ
           </div>
           <div className="idea-row idea-save">
             <small>{t('Private to {profile} · No repository needed', { profile: profile?.name ?? t('Local') })}</small>
-            <button type="button" className="ghost" disabled={busy} onClick={() => selected ? open(selected) : show('Discover')}>
-              {dirty ? t('Discard edits') : t('Cancel')}</button>
-            <button type="submit" className="primary" disabled={busy || !draft.title.trim()}>{t('Save idea')}<Icon name="arrow"/></button>
+            <ButtonPair><Button disabled={busy} onClick={() => selected ? open(selected) : show('Discover')}>
+              {dirty ? t('Discard edits') : t('Cancel')}</Button>
+            <Button type="submit" variant="primary" disabled={busy || !draft.title.trim()}>{t('Save idea')}<Icon name="arrow"/></Button></ButtonPair>
           </div>
         </form>}
         {page === 'Research report' && selected && <div className="idea-report">
           <div className="idea-row"><strong>{selected.draft.title}</strong><span className="idea-badge">{t(decisions[selected.draft.decision])}</span></div>
           <div className="idea-row">
             <small>{t(templates.find(item => item.id === selected.draft.template)!.title)} · {new Date(selected.updatedAt).toLocaleDateString(lang)}</small>
-            <button disabled={busy} onClick={() => run(async () => {
+            <Button disabled={busy} onClick={() => run(async () => {
               if (await api.export(ideaRef(selected), !!study)) setMessage('Markdown report saved.')
-            })}>{t('Export Markdown')}</button>
-            {selected.product ? <button disabled={!product || busy} onClick={() => product && select(product.id)}>
-              {product ? t('Open product') : t('Product removed')}</button> :
-              <button className="primary" disabled={busy} onClick={() => launch(selected)}>{t('New product from idea')}<Icon name="arrow"/></button>}
+            })}>{t('Export Markdown')}</Button>
+            {selected.product ? <Button disabled={!product || busy} onClick={() => product && select(product.id)}>
+              {product ? t('Open product') : t('Product removed')}</Button> :
+              <Button variant="primary" disabled={busy} onClick={() => launch(selected)}>{t('New product from idea')}<Icon name="arrow"/></Button>}
           </div>
           <section className="idea-agent">
             <div className="idea-row"><h2>{t('Public research')}</h2>
@@ -232,11 +232,11 @@ export function Ideas({ profile, agents, products, initial, close, launch, activ
                   onChange={e => setAgent(e.target.value as BrowserAgent)}>
                   {(['codex','claude'] as const).map(a => <option value={a} key={a} disabled={!agents[a]}>{AGENT_LABELS[a]}</option>)}
                 </select>
-                <button disabled={busy || !agents[agent] || studyInfo?.running} onClick={() => run(async () => {
+                <Button disabled={busy || !agents[agent] || studyInfo?.running} onClick={() => run(async () => {
                   const session = await api.research(ideaRef(selected), agent, include)
                   if (session) activate(session)
                   else setMessage('Research cancelled.')
-                })}>{studyInfo ? t('Research again…') : t('Research with AI…')}</button>
+                })}>{studyInfo ? t('Research again…') : t('Research with AI…')}</Button>
               </>}
             </div>
             <small>{!profile ? t('Open a named profile to use Codex or Claude Code. Local ideas stay here.') :
@@ -248,8 +248,8 @@ export function Ideas({ profile, agents, products, initial, close, launch, activ
               <div className="idea-row">
                 <small>{AGENT_LABELS[studyInfo.agent]} · {new Date(studyInfo.at).toLocaleString(lang)}
                   {studyInfo.stale && ' · ' + t('Idea changed since research started')}</small>
-                {studyInfo.running ? <button onClick={() => activate(studyInfo.session)}>{t('View session')}</button> :
-                  <button disabled={busy} onClick={() => run(async () => setStudy(await api.read(ideaRef(selected))))}>{t('Load AI report')}</button>}
+                {studyInfo.running ? <Button onClick={() => activate(studyInfo.session)}>{t('View session')}</Button> :
+                  <Button disabled={busy} onClick={() => run(async () => setStudy(await api.read(ideaRef(selected))))}>{t('Load AI report')}</Button>}
               </div>
               <small>{studyInfo.running ? t('Exit the CLI after report.md is written. Then reopen this idea to read the report.') :
                 study ? t('AI findings are included in the export. Verify all dates and sources.') : t('Load the report to include it in the export.')}</small>
@@ -259,6 +259,6 @@ export function Ideas({ profile, agents, products, initial, close, launch, activ
           <IdeaSummary idea={selected} visit={url => run(() => window.planaria.profiles.openLink(url))}/>
         </div>}
       </article>
-    </div>
-  </dialog>
+    </SplitBody>
+  </Dialog>
 }

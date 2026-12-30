@@ -36,7 +36,7 @@ describe('cloud setup controls', () => {
 
   it('requires a site identity only for browser steps and blocks execution with missing configuration', () => {
     expect(render({})).not.toContain('Expected site email')
-    expect(render({})).toMatch(/<button class="primary">Start setup/)
+    expect(render({})).toMatch(/<button type="button" class="primary">Start setup/)
     expect(render({ steps: [offline, tab] })).toMatch(/disabled="">Start setup/)
     const email = 'user@example.invalid'
     expect(render({ steps: [offline, tab] }, email)).toContain(email)

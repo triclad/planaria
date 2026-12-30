@@ -1,3 +1,4 @@
+import { Button, ButtonPair, Dialog } from './ui'
 import { DialogControls } from './WindowControls'
 import { useEffect, useRef, useState } from 'react'
 import { workbenchMessages } from '../../main/domain/locales/workbench'
@@ -26,7 +27,6 @@ export function WorkbenchPanel({ scope, close, edit, agents, recheck, activate, 
   const t = useText(workbenchMessages)
   const publish = useText(publishMessages)
   const profile = useProfile()
-  const dialog = useRef<HTMLDialogElement>(null)
   const field = useRef<HTMLInputElement>(null)
   const [view, setView] = useState<WorkbenchData>()
   const [busy, setBusy] = useState(false)
@@ -40,7 +40,6 @@ export function WorkbenchPanel({ scope, close, edit, agents, recheck, activate, 
   const saved = view?.connections.find(c => c.id === id)
   const hasKey = (id === 'posthog' || id === 'play') && view?.keys[id]
   useEffect(() => {
-    dialog.current?.showModal()
     let live = true
     void window.planaria.workbench.view().then(value => { if (live) setView(value) },
       e => { if (live) setError(String(e)) })
@@ -71,10 +70,10 @@ export function WorkbenchPanel({ scope, close, edit, agents, recheck, activate, 
     else setMissing(true)
   }
   const title = service.name + ' · ' + t(task === 'web' ? 'Review tab permission' : id === 'cloudflare' ? 'Domain token' : 'API key')
-  return <dialog ref={dialog} className="setup desk-dialog" aria-label={title}
-    onCancel={e => { e.preventDefault(); if (!busy) close() }}>
+  return <Dialog className="setup desk-dialog" aria-label={title}
+    dismissDisabled={busy} onDismiss={close}>
     <header><strong>{title}</strong>
-      <DialogControls name="panel"><button data-window="close" className="icon" aria-label={t('Close')} disabled={busy} onClick={close}><Icon name="close"/></button></DialogControls>
+      <DialogControls name="panel" closeLabel={t('Close')}/>
     </header>
     <div className="desk-dialog-body">
       {error && <div role="alert" className="error"><ErrorText message={error}/></div>}
@@ -88,9 +87,9 @@ export function WorkbenchPanel({ scope, close, edit, agents, recheck, activate, 
             {products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           {missing && <p role="status">{t('This product has no live Cloudflare site in Planaria. Choose another website.')}</p>}
-          <button className="primary" data-action="site-guide" disabled={!website || busy} onClick={() => void act(openGuide)}>
+          <Button variant="primary" data-action="site-guide" disabled={!website || busy} onClick={() => void act(openGuide)}>
             {publish('Launch guide')} · {publish('Website')}<Icon name="arrow"/>
-          </button>
+          </Button>
         </> : <p>{t('This profile has no products yet. A domain token is only needed for a live Cloudflare site.')}</p>}
       </>}
       {view && task === 'key' && (id === 'posthog' || id === 'play') && <>
@@ -98,18 +97,18 @@ export function WorkbenchPanel({ scope, close, edit, agents, recheck, activate, 
         <p>{t('Stored with system encryption in this profile. Saving a key does not verify access. Never paste it in an AI chat.')}</p>
         {remove ? <>
           <p>{t('Remove this profile’s saved key? Services using it may stop working.')}</p>
-          <div className="actions">
-            <button onClick={() => confirmRemoval(false)} disabled={busy}>{t('Cancel')}</button>
-            <button onClick={() => void act(() => update(true))} disabled={busy}>{t('Confirm removal')}</button>
-          </div>
+          <ButtonPair>
+            <Button onClick={() => confirmRemoval(false)} disabled={busy}>{t('Cancel')}</Button>
+            <Button variant="danger" onClick={() => void act(() => update(true))} disabled={busy}>{t('Confirm removal')}</Button>
+          </ButtonPair>
         </> : <>
           {id === 'posthog' ? <label>{publish('PostHog personal API key')}
             <input type="password" ref={field} autoComplete="off" spellCheck={false} maxLength={88} disabled={busy}/>
           </label> : <p>{t('Choose the Google Play service account JSON file in the system file picker.')}</p>}
           <div className="actions">
-            <button className="primary" data-action="save-key" disabled={busy} onClick={() => void act(() => update(false))}>
-              {id === 'play' ? t('Import JSON') : publish('Save key')}</button>
-            {hasKey && <button disabled={busy} onClick={() => confirmRemoval(true)}>{publish('Remove key')}</button>}
+            <Button variant="primary" data-action="save-key" disabled={busy} onClick={() => void act(() => update(false))}>
+              {id === 'play' ? t('Import JSON') : publish('Save key')}</Button>
+            {hasKey && <Button disabled={busy} onClick={() => confirmRemoval(true)}>{publish('Remove key')}</Button>}
           </div>
         </>}
       </>}
@@ -117,12 +116,12 @@ export function WorkbenchPanel({ scope, close, edit, agents, recheck, activate, 
         <b>{new URL(service.console).origin}</b>
         {!saved || saved.status === 'stale' ? <>
           <p>{t('Save the expected service account before sharing a tab.')}</p>
-          <button data-action="edit-account" onClick={edit}>{t('Edit account')}</button>
+          <Button data-action="edit-account" onClick={edit}>{t('Edit account')}</Button>
         </> : <>
           <p>{t('Check that the signed-in account matches {account}. Share only the settings tab for this service.', { account: saved.account })}</p>
           <AccountBrowser profile={profile}/>
-          <button data-action="open-website" onClick={() => void act(() => window.planaria.profiles.openLink(service.console))} disabled={busy || !profile?.directory}>
-            {t('Open service website')}<Icon name="external"/></button>
+          <Button data-action="open-website" onClick={() => void act(() => window.planaria.profiles.openLink(service.console))} disabled={busy || !profile?.directory}>
+            {t('Open service website')}<Icon name="external"/></Button>
           <p>{t('The second session uses a separate permission. It can review visible access settings for up to 15 minutes. Page labels may go to the AI provider.')}</p>
           {agents.claude || agents.codex ? <>
             <AgentPicker agents={agents} value={agent} choose={prefer} disabled={busy}/>
@@ -133,5 +132,5 @@ export function WorkbenchPanel({ scope, close, edit, agents, recheck, activate, 
         </>}
       </>}
     </div>
-  </dialog>
+  </Dialog>
 }

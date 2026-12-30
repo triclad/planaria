@@ -1,0 +1,66 @@
+.layout-stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.layout-region { position: absolute; overflow: hidden; container-type: inline-size; }
+.layout-region > :is(.main, .sidebar, .inspector, .terminal-panel) { height: 100%; }
+.layout-region > .sidebar .brand { gap: 4px; padding-right: 6px; }
+.layout-region .tab-strip nav { flex: 1; }
+.layout-grip {
+  display: inline-grid; place-items: center; flex: none; width: 18px; height: 24px;
+  border-radius: 5px; cursor: grab; color: var(--muted); touch-action: none; user-select: none; -webkit-app-region: no-drag;
+}
+.layout-grip svg { stroke-width: 3.4; }
+.layout-grip:is(:focus-visible, :hover, :active) { background: var(--hover); color: var(--text); }
+.layout-grip:active { cursor: grabbing; }
+.layout-grip:focus-visible { outline: var(--focus-ring); }
+.inspector nav .layout-grip { margin-left: auto; }
+.layout-line { position: absolute; z-index: 5; touch-action: none; outline: none; -webkit-app-region: no-drag; }
+.layout-line::before { content: ''; position: absolute; border-radius: 4px; }
+.layout-line[aria-orientation=vertical] { width: 8px; margin-left: -4px; cursor: col-resize; }
+.layout-line[aria-orientation=vertical]::before { inset: 0 3px; }
+.layout-line[aria-orientation=horizontal] { height: 8px; margin-top: -4px; cursor: row-resize; }
+.layout-line[aria-orientation=horizontal]::before { inset: 3px 0; }
+.layout-line:is(:hover,:active,:focus-visible)::before { background: var(--focus); }
+.terminal-split[aria-orientation=horizontal]::after {
+  content: ''; position: absolute; top: 3px; left: calc(50% - 19px); width: 38px; height: 3px;
+  background: var(--muted); border-radius: 5px;
+}
+.layout-drop {
+  pointer-events: none; position: fixed; z-index: 1000; display: grid; place-items: center;
+  border: 2px solid var(--focus); border-radius: 10px; background: color-mix(in srgb, var(--focus) 23%, transparent);
+  color: var(--text); font-size: 15px; font-weight: 600; backdrop-filter: blur(5px);
+}
+.mac:not(.collapsed) [data-origin=true] :is(.brand, .tab-strip, .inspector nav, .terminal-toolbar) { padding-left: 88px; }
+.mac.collapsed [data-origin=true] :is(.tab-strip, .inspector nav, .terminal-toolbar) { padding-left: 42px; }
+.layout-stage:has(.sessions[data-maximized=true]) > :not([data-region=main]),
+.layout-stage[data-expanded=true] > :is([data-region=sidebar], [data-region=inspector]) { display: none; }
+.layout-stage:has(.sessions[data-maximized=true]) [data-region=main],
+.layout-stage[data-expanded=true] [data-region=main],
+.layout-stage[data-expanded=true] [data-region=terminal] {
+  inset: 0 !important; width: auto !important; height: auto !important;
+}
+.layout-stage[data-expanded=true] [data-region=main] { bottom: auto !important; height: 40px !important; }
+.layout-stage[data-expanded=true] [data-region=terminal] { top: 40px !important; }
+.mac .layout-stage[data-expanded=true] .tab-strip { padding-left: 88px; }
+@container (max-width: 272px) {
+  .layout-region .brand-menu kbd { display: none; }
+}
+@container (max-width: 235px) {
+  .layout-region .brand-menu strong { display: none; }
+}
+@container (max-width: 410px) {
+  .layout-region .tab-tools { gap: 2px; }
+  .layout-region .terminal-toolbar select { max-width: 64px; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .layout-drop { backdrop-filter: none; background: var(--field); }
+}
+.split-body { position: relative; }
+.split-body > .split-grip {
+  position: absolute; z-index: 6; transform: translate(-50%, -50%); width: 14px;
+  background: var(--field); box-shadow: 0 0 0 1px var(--surface-line);
+}
+.split-body:is([data-side=right],[data-side=bottom]) > :first-child { order: 1; }
+.split-body[data-side] > :nth-child(-n+2) { min-width: 0; min-height: 0; height: auto; overflow: auto; align-self: stretch; }
+.local-body.split-body[data-side] { height: clamp(360px, 64vh, 820px); }
+.split-body[data-side] > nav { border: 0; }
+.split-body[data-side=bottom] > nav, .split-body[data-side=top] > nav { display: flex; align-items: start; flex-wrap: wrap; gap: 4px; }
+.split-body[data-side=bottom] > nav > button, .split-body[data-side=top] > nav > button { width: auto; }

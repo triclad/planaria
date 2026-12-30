@@ -1,3 +1,4 @@
+import { Button } from './ui'
 import { ErrorText } from './ErrorText'
 import { useEffect, useState } from 'react'
 import { ga4Days, ga4Templates, type Ga4Binding, type Ga4Config, type Ga4Report } from '../../main/domain/ga4'
@@ -40,7 +41,7 @@ export function Ga4Results({ report }: { report: Ga4Report }) {
           <thead><tr>
             <th scope="col">{label(headers[0])}</th>
             {headers.slice(1).map((field, i) => <th key={field} scope="col">
-              <button type="button" aria-pressed={metric === i + 1} onClick={() => setMetric(i + 1)}>{label(field)}</button>
+              <Button aria-pressed={metric === i + 1} onClick={() => setMetric(i + 1)}>{label(field)}</Button>
             </th>)}
           </tr></thead>
           <tbody>{rows.map((row, i) => <tr key={i}>
@@ -84,7 +85,7 @@ export function Ga4Form({ binding, config, busy, resources, change, save, run }:
         <strong>{t('Choose a GA4 property')}</strong>
         <small>{t('Bind a property in Resources to run a report. You can save settings now.')}</small>
       </>}</div>
-      <button type="button" disabled={!!busy} onClick={resources}>{t('Resources')}<Icon name="arrow" size={13}/></button>
+      <Button disabled={!!busy} onClick={resources}>{t('Resources')}<Icon name="arrow" size={13}/></Button>
     </div>
     <div className="ga4-fields">
       <label>{t('Report template')}
@@ -104,10 +105,10 @@ export function Ga4Form({ binding, config, busy, resources, change, save, run }:
       <small>{selected.metrics.map(label).join(' · ')}</small></div>
     <small>{t('Through yesterday in the property’s time zone. Planaria saves only the settings locally for this product. Running a report uses GA4 Data API quota.')}</small>
     <div className="ga4-actions">
-      <button type="button" disabled={!!busy} onClick={save}>{t(busy === 'save' ? 'Saving…' : 'Save report')}</button>
-      <button type="button" className="primary" disabled={!!busy || !binding} onClick={run}>
+      <Button disabled={!!busy} onClick={save}>{t(busy === 'save' ? 'Saving…' : 'Save report')}</Button>
+      <Button variant="primary" disabled={!!busy || !binding} onClick={run}>
         {t(busy === 'run' ? 'Running…' : 'Run report')}<Icon name="arrow" size={14}/>
-      </button>
+      </Button>
     </div>
   </>
 }
@@ -169,7 +170,7 @@ function ProductReports({ product, resources }: Props) {
       save={() => void act('save')} run={() => void act('run')}/> :
       !error && <small role="status">{t('Loading report settings…')}</small>}
     {error && <div className="error" role="alert"><ErrorText message={error}/>
-      {!view && <button onClick={() => setRetry(i => i + 1)}>{t('Try again')}</button>}
+      {!view && <Button onClick={() => setRetry(i => i + 1)}>{t('Try again')}</Button>}
     </div>}
     {saved && <small role="status">{t('Report settings saved for this product in this profile.')}</small>}
     {report && <Ga4Results report={report}/>}

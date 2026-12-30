@@ -13,7 +13,7 @@ import { agentProgram, defaultShell, posixShell } from './shells'
 import { agentEnvironment } from '../agents/environment'
 import type { ProfileRuntime } from './profile-env'
 import { sessionBridge } from './setup'
-import { interactiveToolEnvironment, localToolEnvironment, withGit } from '../integrations/tool-folders'
+import { interactiveToolEnvironment, localToolEnvironment, textLocale, withGit } from '../integrations/tool-folders'
 import { TerminalOutput } from './output'
 import type { AgentKind, SessionInfo, SessionLane, TerminalSnapshot } from '../domain/model'
 
@@ -61,7 +61,7 @@ export function sessionCommand(agent: AgentKind | 'shell', prompt?: string, flag
 }
 
 export class PtyManager {
-  private readonly sessions = new Map<string, { pty?: IPty; onStop?: () => void; info: SessionInfo; output: TerminalOutput }>()
+  private readonly sessions = new Map<string, { pty?: IPty; onStop?: () => void; info: SessionInfo; output: TerminalOutput; cwd: string }>()
   private readonly finished: string[] = []
 
   constructor(
@@ -73,6 +73,13 @@ export class PtyManager {
 
   panelEnvironment(): NodeJS.ProcessEnv {
     return agentEnvironment(this.runtime?.env ?? localToolEnvironment())
+  }
+
+  /** The owner's own MCP servers and the bridge go along into a session with the official extension. Strict mode stays off,
+   * because the extension's own tools must load too. */
+  chromeFlags(): string[] {
+    const { prefs } = this.runtime!
+    return profileFlags('claude', undefined, prefs.servers, sessionBridge(this.runtime!), prefs.programs).filter(flag => flag !== '--strict-mcp-config')
   }
 
   start(workspaceId: string, cwd: string, agent: AgentKind | 'shell', prompt?: string, cols = 100, rows = 30, options: StartOptions = {}, id: string = randomUUID()): SessionInfo {
@@ -89,13 +96,20 @@ export class PtyManager {
       ? [...profileFlags(agent, undefined, [options.resourceServer]),
           ...(agent === 'claude' ? ['--no-chrome', '--tools', ''] : ['--sandbox', 'read-only'])]
       : this.runtime && isBrowserAgent(agent) && !options.sharedOrigin && !options.lane && !options.connectionTask
-      ? profileFlags(agent, launcher, this.runtime.prefs.servers, sessionBridge(this.runtime))
+      // Windows has no POSIX browser launcher. Ordinary sessions still need an
+      // explicit opt-out until the owner requests and verifies official Chrome.
+      ? [...(agent === 'claude' && !launcher ? ['--no-chrome'] : []),
+          ...profileFlags(agent, launcher, this.runtime.prefs.servers, sessionBridge(this.runtime), this.runtime.prefs.programs)]
       : agent === 'claude' && (options.sharedOrigin || options.lane || options.connectionTask) ? ['--no-chrome'] : []
-    const flags = [...browserFlags, ...(options.flags ?? [])]
+    // With a name of its own, a Claude Code session can be found again and shown as a conversation.
+    const resumed = options.flags?.includes('--resume') || options.flags?.[0] === 'resume'
+    const named = agent === 'claude' && !resumed && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)
+    const flags = [...browserFlags, ...(options.flags ?? []), ...(named ? ['--session-id', id] : [])]
+    const conversation = resumed ? options.flags?.[1] : named ? id : undefined
     const command = sessionCommand(agent, prompt, flags)
     // `-l` loads the user's login profile; `exec` hands the terminal to the agent, and the shell's own exit ends it.
     const shell = agent === 'shell' && this.runtime ? this.runtime.env.SHELL! : this.shell
-    const base = this.runtime?.env ?? withGit()
+    const base = this.runtime?.env ?? { ...withGit(), ...textLocale(process.env) }
     // The built-in terminal and AI sessions in a profile must agree on the same tools.
     // Explicit program launches (including sign-in helpers) keep their original environment.
     const env = options.programEnvironment ?? (options.panel ? this.panelEnvironment()
@@ -126,6 +140,7 @@ export class PtyManager {
     const info: SessionInfo = {
       ...(this.runtime ? { profileId: this.runtime.profile.id } : {}),
       id, workspaceId, agent, mode: 'terminal', status: 'running', startedAt: new Date().toISOString(),
+      ...(conversation ? { conversation } : {}),
       ...(options.panel ? { panel: { ...options.panel, directory: cwd, shell: basename(shell) } } : {}),
       ...(program ? { program: program.label } : {}),
       ...(options.officialChrome ? { chromeCheck: 'waiting' as const } : {}),
@@ -138,7 +153,7 @@ export class PtyManager {
       ...(options.lane ? { lane: options.lane } : {})
     }
     const output = new TerminalOutput()
-    this.sessions.set(id, { pty, info, output, onStop: options.onStop })
+    this.sessions.set(id, { pty, info, output, onStop: options.onStop, cwd })
     let printed = ''
     pty.onData((chunk) => {
       if (info.endedAt) return
@@ -172,7 +187,7 @@ export class PtyManager {
         if (other.info.agent === signedIn && !other.info.endedAt) other.info.signInChanged = true
       info.exitCode = exitCode
       info.signal = signal
-      this.sessions.set(id, { info, output })
+      this.sessions.set(id, { info, output, cwd })
       this.finished.push(id)
       if (this.finished.length > 20) this.sessions.delete(this.finished.shift()!)
       try {
@@ -277,6 +292,11 @@ export class PtyManager {
 
   list(): SessionInfo[] {
     return [...this.sessions.values()].map((s) => s.info)
+  }
+
+  /** Where a session started. Its own shell can be somewhere else by now. */
+  directory(id: string): string | undefined {
+    return this.sessions.get(id)?.cwd
   }
 
   /** Only ask the PTY when quitting. Do not send foreground names or command lines to the UI. */

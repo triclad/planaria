@@ -1,8 +1,13 @@
 import type { Messages } from '../language'
+import { firstLaunchMessages } from './first-launch'
 
 export const publishMessages: Messages = {
   // Panel
+  'First version': ['初始版本', '初始版本'],
   'Launch guide': ['发布引导', '發布引導'],
+  'Versions and launch': ['版本 · 发布引导', '版本 · 發布引導'],
+  'Launch checks': ['上线检查', '上線檢查'],
+  'What is ready, and what is still missing': ['哪些已就绪，还缺什么', '哪些已就緒，還缺什麼'],
   'Close launch guide': ['关闭发布引导', '關閉發布引導'],
   'Where should it go?': ['发布到哪里？', '發布到哪裡？'],
   'Rehearsal': ['先彩排', '先彩排'],
@@ -70,6 +75,9 @@ export const publishMessages: Messages = {
   'Open a Google Play developer account': ['开通 Google Play 开发者账号', '開通 Google Play 開發者帳號'],
   'Fill in the declarations and submit for review': ['填写声明并提交审核', '填寫聲明並提交審核'],
   // Notes
+  'This project has tests, but they cannot start here': ['这个项目有测试，但在这里跑不起来', '這個專案有測試，但在這裡跑不起來'],
+  'Planaria runs {command}, the test command of this project.': ['Planaria 会运行 {command}，这是这个项目自己的测试命令。', 'Planaria 會執行 {command}，這是這個專案自己的測試指令。'],
+  'Missing: {needs}. Install it, then try again.': ['缺少：{needs}。装好后再试一次。', '缺少：{needs}。裝好後再試一次。'],
   'This project has no tests, so none ran.': ['这个项目没有测试，所以没有运行。', '這個專案沒有測試，所以沒有執行。'],
   '{count} tests passed.': ['{count} 个测试通过。', '{count} 個測試通過。'],
   '{count} files, {size} KB.': ['{count} 个文件，{size} KB。', '{count} 個檔案，{size} KB。'],
@@ -382,5 +390,22 @@ export const publishMessages: Messages = {
   'Fill in the measurement ID to go on. It starts with G-, such as G-ABC123DEF4. A property ID has only digits.': ['填好衡量 ID 才能继续。它以 G- 开头，例如 G-ABC123DEF4。媒体资源 ID 只有数字。', '填好評估 ID 才能繼續。它以 G- 開頭，例如 G-ABC123DEF4。資源 ID 只有數字。'],
   'Fill in the container ID to go on. It starts with GTM-, such as GTM-ABC1234.': ['填好容器 ID 才能继续。它以 GTM- 开头，例如 GTM-ABC1234。', '填好容器 ID 才能繼續。它以 GTM- 開頭，例如 GTM-ABC1234。'],
   'Fill in the project API key to go on. It starts with phc_. A project ID has only digits.': ['填好项目 API 密钥才能继续。它以 phc_ 开头。项目 ID 只有数字。', '填好專案 API 金鑰才能繼續。它以 phc_ 開頭。專案 ID 只有數字。'],
-  'Use two or more parts with dots between them, in lowercase letters, such as app.kiteshop.mobile. Google Play refuses names that start with com.example, android or com.google.': ['用小写字母写两段以上，中间用点隔开，例如 app.kiteshop.mobile。Google Play 不接受以 com.example、android 或 com.google 开头的名字。', '用小寫字母寫兩段以上，中間用點隔開，例如 app.kiteshop.mobile。Google Play 不接受以 com.example、android 或 com.google 開頭的名稱。']
+  'Use two or more parts with dots between them, in lowercase letters, such as app.kiteshop.mobile. Google Play refuses names that start with com.example, android or com.google.': ['用小写字母写两段以上，中间用点隔开，例如 app.kiteshop.mobile。Google Play 不接受以 com.example、android 或 com.google 开头的名字。', '用小寫字母寫兩段以上，中間用點隔開，例如 app.kiteshop.mobile。Google Play 不接受以 com.example、android 或 com.google 開頭的名稱。'],
+  'Create a measurement ID for {name}?': ['为「{name}」创建衡量 ID？', '為「{name}」建立評估 ID？'],
+  'Firebase project · {project}': ['Firebase 项目 · {project}', 'Firebase 專案 · {project}'],
+  'Website · {url}': ['网站 · {url}', '網站 · {url}'],
+  'Adds this website to the project and a web stream to its Google Analytics. It is free. You can delete both there later.': ['把这个网站加到项目里，并在它的 Google Analytics 里加一个网站数据流。免费，以后可以在那里删除。', '把這個網站加到專案裡，並在它的 Google Analytics 裡加一個網站資料串流。免費，以後可以在那裡刪除。'],
+  'The site asks each visitor first. Nothing is counted before they press Accept.': ['网站会先问每位访客，对方点接受之前不会统计。', '網站會先問每位訪客，對方按接受之前不會統計。'],
+  'Create the ID for me': ['自动创建衡量 ID', '自動建立評估 ID'],
+  'Creating it at Google. This can take a minute.': ['正在 Google 创建，可能要一分钟。', '正在 Google 建立，可能要一分鐘。'],
+  'No ID yet? Planaria makes one in your Firebase project {project} and fills it in.': ['还没有编号？Planaria 会在你的 Firebase 项目 {project} 里创建并填好。', '還沒有編號？Planaria 會在你的 Firebase 專案 {project} 裡建立並填好。'],
+  'No ID yet? Connect Firebase in the infrastructure profile, then Planaria can make one here.': ['还没有编号？先在基础设施档案里连接 Firebase，Planaria 就能在这里创建。', '還沒有編號？先在基礎設施檔案裡連接 Firebase，Planaria 就能在這裡建立。'],
+  'Turn on Analytics at Firebase': ['去 Firebase 开通 Analytics', '去 Firebase 開通 Analytics'],
+  'Merge this version into {branch}?': ['把这一版合并到 {branch}？', '把這一版合併到 {branch}？'],
+  '{count} changed files are saved first.': ['会先保存 {count} 个改动的文件。', '會先儲存 {count} 個變更的檔案。'],
+  'This happens on this computer only. Nothing is pushed or published yet.': ['只在这台电脑上进行，还不会推送或发布。', '只在這台電腦上進行，還不會推送或發布。'],
+  'It looks right: put it online': ['没问题，上线', '沒問題，上線'],
+  'Next: your first launch. Planaria merges this version into the main copy, then prepares the public address. It asks before each.': ['下一步是首次上线：Planaria 先把这一版合并到主副本，再准备公开网址，每一步都会先问你。', '下一步是首次上線：Planaria 先把這一版合併到主副本，再準備公開網址，每一步都會先問你。'],
+  'This version is in the main copy. Check the address below, then start the launch.': ['这一版已在主副本里。核对下面的网址，然后开始上线。', '這一版已在主副本裡。核對下面的網址，然後開始上線。'],
+  ...firstLaunchMessages
 }

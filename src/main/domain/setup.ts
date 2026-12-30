@@ -7,6 +7,8 @@ export interface Preferences {
   terminal: TerminalName
   plugins: boolean
   servers: { name: string; url: string }[]
+  /** MCP servers that run as a program on this computer. */
+  programs?: { name: string; command: string[] }[]
   /** Other coding tools on this computer may call Planaria. Off until the owner turns it on. */
   bridge?: boolean
 }
@@ -22,7 +24,9 @@ export interface SkillEntry {
   id: string
   name: string
   source: string
+  description?: string
   installed?: boolean
+  update?: boolean
 }
 
 const quoted = (path: string) => /^[\w./-]+$/.test(path) ? path : "'" + path.replace(/'/g, "'\\''") + "'"

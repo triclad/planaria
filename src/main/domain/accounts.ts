@@ -26,6 +26,7 @@ export interface Connection extends NativeIdentity {
   server?: string
 }
 export interface ConnectionView extends Connection {
+  /** `expired` is about the list only: the account passed its last check, and nothing since then says otherwise. */
   status: 'unverified' | 'verified' | 'expired' | 'stale' | 'failed'
   /** A named profile can remember the expected web identity without owning a Chrome profile. */
   reviewOnly?: boolean

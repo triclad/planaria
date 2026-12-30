@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { infrastructureMessages } from '../src/main/domain/locales/infrastructure.ts'
+import { onboardingMessages } from '../src/main/domain/locales/onboarding.ts'
 import { launch } from './drive-app.mjs'
 import { openLinked, testChrome, watchChrome } from './linked-chrome.mjs'
 import { setupAssistant, enrollmentCases } from './enrollment-cases.mjs'
@@ -33,6 +34,7 @@ const checklist = registration || process.argv.includes('--checklist')
 const packaged = !standalone && process.argv[4] && !process.argv[4].startsWith('--') ? resolve(process.argv[4]) : undefined
 const sayLabel = key => lang === 'en' ? key : workbenchMessages[key][lang === 'zh-CN' ? 0 : 1]
 const say = (key, params = {}) => (lang === 'en' ? key : infrastructureMessages[key][lang === 'zh-CN' ? 0 : 1]).replace(/\{(\w+)\}/g, (_, name) => params[name])
+const on = key => lang === 'en' ? key : onboardingMessages[key][lang === 'zh-CN' ? 0 : 1]
 const home = realpathSync(mkdtempSync(join(tmpdir(), 'planaria-infrastructure-')))
 // Only the disposable home belongs to this run. Screenshots stay in the caller's output directory.
 process.once('exit', () => rmSync(home, { recursive: true, force: true, maxRetries: 2 }))
@@ -87,7 +89,11 @@ if (line.startsWith('auth application-default print-access-token')) end(fs.exist
 if (line.startsWith('auth print-access-token')) end(has('expired') ? 'Reauthentication required.' : token(me.active), has('expired') ? 1 : 0)
 if (line.startsWith('config set account')) { store(file, { ...me, active: args[3] }); end() }
 if (line.startsWith('config set project')) { fs.writeFileSync(path.join(world, 'chosen'), line); end() }
+if (line.startsWith('services enable firebase')) end('Operation finished successfully.')
 if (line.startsWith('services enable')) { fs.writeFileSync(path.join(world, 'switched-on'), line); end('Operation finished successfully.') }
+if (line.startsWith('iam service-accounts describe')) end(has('reader') ? 'email: ' + args[3] : 'NOT_FOUND', has('reader') ? 0 : 1)
+if (line.startsWith('iam service-accounts create')) { fs.writeFileSync(path.join(world, 'reader'), line); end('Created service account.') }
+if (line.startsWith('iam service-accounts add-iam-policy-binding')) { fs.writeFileSync(path.join(world, 'reader-grant'), line); end('Updated IAM policy.') }
 end('unknown: ' + line, 1)`)
 
 // Google's list pages: the token says who asks, as the real one would.
@@ -104,10 +110,19 @@ const google = createServer((req, res) => {
     { projectId: '7old', displayName: 'Old kite', state: 'ACTIVE' },
     ...['east', 'west', 'north', 'south'].map(place => ({ projectId: 'kite-' + place, displayName: 'Kite ' + place, state: 'ACTIVE' }))] : [{ projectId: 'theo-lab', displayName: 'Lab', state: 'ACTIVE' }] })
   if (url.hostname === 'firebase.googleapis.com') {
-    if (!req.headers['x-goog-user-project']) return json({ error: { code: 403, status: 'PERMISSION_DENIED' } }, 403)
+    // Off where Firebase was never added, and for gcloud’s own project, as Google really answers.
+    if (req.method === 'POST') {
+      if (!existsSync(join(world, 'terms'))) return json({ error: { code: 403, status: 'PERMISSION_DENIED' } }, 403)
+      writeFileSync(join(world, 'firebase-added'), url.pathname)
+      return json({ name: 'operations/stand-in', done: true })
+    }
+    if (!existsSync(join(world, 'firebase-added')) && [undefined, 'kite-east'].includes(req.headers['x-goog-user-project'])) return json({ error: { code: 403, status: 'PERMISSION_DENIED', details: [{ reason: 'SERVICE_DISABLED' }] } }, 403)
     return json({ results: [{ projectId: 'kite-prod', displayName: 'Kite', state: 'ACTIVE' }] })
   }
+  if (url.hostname === 'iamcredentials.googleapis.com') return json({ accessToken: 'stand-in-' + Buffer.from(url.pathname.split('/').at(-1).split(':')[0]).toString('base64url') })
   if (!existsSync(join(world, 'switched-on'))) return json({ error: { code: 403, status: 'PERMISSION_DENIED', details: [{ reason: 'SERVICE_DISABLED' }] } }, 403)
+  // A service account sees nothing until the owner adds it in Analytics.
+  if (url.pathname.endsWith('/accountSummaries') && who.endsWith('.gserviceaccount.com') && !existsSync(join(world, 'reader-added'))) return json({})
   if (url.pathname.endsWith('/accountSummaries')) return json({ accountSummaries: [{ propertySummaries: [{ property: 'properties/4100200', displayName: 'Kite site' }, { property: 'properties/4100300', displayName: 'Kite test site' }] }] })
   if (url.pathname.endsWith('/dataStreams')) return json({ dataStreams: [{ webStreamData: { measurementId: 'G-KITE1234' } }] })
   json({}, 404)
@@ -419,6 +434,8 @@ async function walkChecklist() {
     execFileSync('git', ['init','-q',join(home,'paper-orbit')], { env: { HOME: home, PATH: '/usr/bin:/bin' } })
     await click('[data-action=import-program]')
     await w.until('window.planaria.products.list().then(items => items.some(p => p.name === "paper-orbit"))', 'newly imported checkout')
+    // The import ends by opening the product. A click before that would be overtaken by it.
+    await w.until('!document.querySelector(".profile-start")', 'the imported product')
     await click('[data-action=local-setup]')
     await visible('.profile-start[data-ready=false]')
     same(await exists('[data-local-service][data-ok=true]'), false, 'no hidden adoption')
@@ -607,8 +624,9 @@ async function walkChecklist() {
   })
   await step('Firebase can recover from denial. Analytics quota is independent of all default choices', async () => {
     await state('firebase', 'signed-out')
+    await w.choose('[name=quota-firebase]', 'kite-east')
     await press('firebase', 'signin'); await state('firebase', 'trouble')
-    same((await view('firebase')).trouble, 'denied', 'Firebase denial')
+    same((await view('firebase')).trouble, 'firebase-off', 'Firebase is not set up')
     await w.choose('[name=quota-firebase]', 'kite-prod')
     await press('firebase', 'signin'); await check('firebase'); await next()
     same(await opened(), [], 'no extra browser login')
@@ -677,6 +695,19 @@ async function walkChecklist() {
     same(await opened(), [], 'no browser fallback')
     same(await w.js('window.planaria.infrastructure.view().then(v=>v.ready)'), 0, 'no default required or changed')
     await w.shot('verified-accounts')
+    // Sixteen minutes later only the lists are old. The accounts stay green, and nothing is asked or read for that.
+    const before = calls.length, asked = (await app.asked()).length
+    await app.main.evaluate('globalThis.__now = Date.now, Date.now = () => __now() + 16 * 60000, 1')
+    await w.session.send('Page.reload')
+    await visible('.profile-start[data-ready=true] [data-action=create-program]')
+    same(await w.js('document.querySelectorAll("[data-local-service][data-ok=true]").length'), 5, 'accounts stay connected')
+    same(await w.js('window.planaria.infrastructure.view().then(v=>v.services.filter(s=>s.state==="unchecked"&&s.passedAt&&!s.inventory).length)'), 5, 'the lists really are old')
+    same(await w.js('[...document.querySelectorAll("[data-local-service] .local-account strong")].filter(e=>e.textContent===' + JSON.stringify(on('Connected')) + ').length'), 5, 'each says connected')
+    same([calls.length, (await app.asked()).length], [before, asked], 'no read and no question')
+    await w.shot('still-connected')
+    await app.main.evaluate('Date.now = __now, 1')
+    await w.session.send('Page.reload')
+    await visible('.profile-start[data-ready=true] [data-action=create-program]')
     await click('[data-action=open-workbench]')
     await click('[data-method=resources]')
   })
@@ -795,13 +826,27 @@ async function walkProfile() {
     await w.until('document.querySelector(' + JSON.stringify(card('cloudflare', ' [data-action=reopen]')) + ')', 'Cloudflare’s page')
     allow('wrangler', mina); await state('cloudflare', 'choose')
   })
-  await step('Firebase handles a denied list and an optional quota project without a second Google login', async () => {
+  await step('Firebase names a project where it is not set up, and works with another without a second Google login', async () => {
     await state('firebase', 'signed-out')
     await opened()
+    same(await w.js('document.querySelector(".infrastructure [data-service=firebase] [data-action=signin]").disabled'), true, 'quota is required')
+    await w.choose('[name=quota-firebase]', 'kite-east')
     await press('firebase', 'signin'); await state('firebase', 'trouble')
-    same((await view('firebase')).trouble, 'denied', 'Firebase denial')
+    same((await view('firebase')).trouble, 'firebase-off', 'Firebase is not set up')
+    await w.see(say('Firebase is not set up in {project} yet', { project: 'kite-east' }))
+    await scroll(card('firebase')); await w.shot('firebase-off')
+    await press('firebase', 'fix'); await w.see(say('Google did not add Firebase to {project}', { project: 'kite-east' }))
+    if (!(await app.asked()).at(-1).includes('kite-east')) throw new Error('The question does not name the project')
+    await external()
+    await w.click(undefined, card('firebase', ' [data-page=firebaseTerms]'))
+    let terms = []
+    for (let i = 0; i < 50 && !terms.length; i++) { terms = await external(); await new Promise(done => setTimeout(done, 100)) }
+    same(terms, ['https://console.firebase.google.com/'], 'the terms page in the linked Chrome')
+    mark('terms'); await press('firebase', 'fix'); await state('firebase', 'choose')
+    same(readFileSync(join(world, 'firebase-added'), 'utf8'), '/v1beta1/projects/kite-east:addFirebase', 'the one project that was chosen')
+    await press('firebase', 'quota')
     await w.choose('[name=quota-firebase]', 'kite-prod')
-    await press('firebase', 'signin'); await state('firebase', 'choose')
+    await press('firebase', 'apply-quota'); await state('firebase', 'choose')
     same((await view('firebase')).quotaProject, 'kite-prod', 'Firebase quota')
     same(await opened(), [], 'no Firebase browser login')
     await scroll(card('firebase')); await w.shot('firebase-analytics')
@@ -809,6 +854,19 @@ async function walkProfile() {
   await step('Analytics: two switches are off, Planaria asks and turns them on', async () => {
     same(await w.js('document.querySelector(".infrastructure [data-service=ga4] [data-action=signin]").disabled'), true, 'quota is required')
     await w.choose('[name=quota-ga4]', 'kite-prod')
+    // The way that needs no sign-in page: a reading account that the owner adds in Analytics.
+    const reader = 'planaria-reader@kite-prod.iam.gserviceaccount.com'
+    await press('ga4', 'prepare-reader'); await state('ga4', 'no-target')
+    const setup = (await app.asked()).at(-1)
+    if (!setup.includes(reader) || !setup.includes('analyticsdata.googleapis.com')) throw new Error('The question does not say what it makes: ' + setup)
+    if (!readFileSync(join(world, 'reader-grant'), 'utf8').includes('--member=user:' + mina + ' --role=roles/iam.serviceAccountTokenCreator')) throw new Error('Wrong permission')
+    same(await opened(), [], 'no sign-in page')
+    await w.see(reader); await scroll(card('ga4')); await w.shot('analytics-reader')
+    mark('reader-added'); await press('ga4', 'check'); await state('ga4', 'choose')
+    same((await view('ga4')).serviceAccount, reader, 'reads through the service account')
+    // Back to the person’s own sign-in, which is still off.
+    mark('switched-on', false)
+    await w.js('window.planaria.infrastructure.readThrough(null, "kite-prod")'); await state('ga4', 'expired')
     await press('ga4', 'signin-elsewhere'); await device('ga4')
     allow('adc', mina); await state('ga4', 'trouble')
     await scroll(card('ga4')); await w.shot('analytics-switches')
@@ -854,7 +912,13 @@ async function walkProfile() {
     for (const text of ['kite-club/paper-kite', '4100200']) if (!yaml.includes(text)) throw new Error('launch.yaml lacks ' + text)
   })
   await step('Only publishing requests Pages access, and a wrong account cannot deploy', async () => {
-    await w.click(undefined, '[data-action=launch-guide]'); await w.click(undefined, '[data-channel=cloudflare]')
+    // ProductNav loads status after the product is created. Long labels can wrap and
+    // move Versions under the pointer while those results are still arriving.
+    const product = '.nav-products [data-product-row][data-open=true]'
+    await w.until(`document.querySelector('${product} [data-part=resources][data-tone=good]')`,
+      'the new product to show its linked resources in the sidebar')
+    await w.click(undefined, product + ' [data-part=version]')
+    await w.click(undefined, '[data-channel=cloudflare]')
     await w.until('document.querySelector(".publish-bound")?.innerText.includes("Kite club")', 'the bound account')
     same(await w.js('[document.querySelector("select[name=analytics]").value, document.querySelector("input[name=measurementId]").value, document.querySelector("input[name=propertyId]").value]'), ['ga4', 'G-KITE1234', '4100200'], 'the counting form')
     await w.shot('launch-filled-in')

@@ -5,6 +5,7 @@ import { expect, it } from 'vitest'
 import { isLanguageSetting, resolveLanguage, translate } from '../src/main/domain/language'
 import { readLanguage, saveLanguage } from '../src/main/settings/language'
 import { browserMessages } from '../src/main/domain/locales/claude-browser'
+import { prepareMessages } from '../src/main/domain/locales/prepare'
 import { enrollmentMessages } from '../src/main/domain/locales/enrollment'
 import { updateMessages } from '../src/main/domain/locales/updates'
 import { appMessages } from '../src/main/domain/locales/app'
@@ -15,16 +16,20 @@ import { infrastructureMessages } from '../src/main/domain/locales/infrastructur
 import { nativeMessages } from '../src/main/domain/locales/native'
 import { releaseMessages } from '../src/main/domain/locales/release'
 import { toolsMessages } from '../src/main/domain/locales/tools'
+import { extensionsMessages } from '../src/main/domain/locales/extensions'
+import { growthMessages } from '../src/main/domain/locales/growth'
+import { dashboardMessages } from '../src/main/domain/locales/dashboard'
+import { trackerMessages } from '../src/main/domain/locales/tracker'
 import { workbenchMessages } from '../src/main/domain/locales/workbench'
 import { blankIdea } from '../src/main/domain/ideas'
 import { prepareResearch } from '../src/main/products/idea-research'
 import { errorText } from '../src/renderer/src/ErrorText'
 
 it('uses the first supported system language and respects Chinese script overrides', () => {
-  for (const tag of ['zh_CN', 'zh', 'zh-SG', 'zh-Hans-HK']) {
+  for (const tag of ['zh_CN', 'zh', 'zh-SG', 'zh-Hans-HK', 'zh_SG.UTF-8']) {
     expect(resolveLanguage('system', [tag]), tag).toBe('zh-CN')
   }
-  for (const tag of ['zh-TW', 'zh-HK', 'zh-MO', 'zh-Hant-CN', 'yue-HK']) {
+  for (const tag of ['zh-TW', 'zh-HK', 'zh-MO', 'zh-Hant-CN', 'yue-HK', 'zh_TW.UTF-8@variant']) {
     expect(resolveLanguage('system', [tag]), tag).toBe('zh-TW')
   }
   expect(resolveLanguage('system', ['bad tag', 'ko', 'en-GB', 'zh-CN'])).toBe('en')
@@ -54,7 +59,7 @@ it('restores the one global preference, fails closed on invalid writes, and reco
 
 it('keeps every placeholder in both translations, including approval targets', () => {
   const tokens = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort()
-  const catalogs = [browserMessages, enrollmentMessages, updateMessages, appMessages, errorMessages, extensionMessages, ideasMessages, infrastructureMessages, nativeMessages, releaseMessages, toolsMessages, workbenchMessages]
+  const catalogs = [browserMessages, prepareMessages, enrollmentMessages, updateMessages, appMessages, errorMessages, extensionMessages, ideasMessages, infrastructureMessages, nativeMessages, releaseMessages, toolsMessages, workbenchMessages, dashboardMessages, trackerMessages, extensionsMessages, growthMessages]
   for (const catalog of catalogs) {
     for (const [key, pair] of Object.entries(catalog)) {
       for (const value of pair) {

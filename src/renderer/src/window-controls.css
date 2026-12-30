@@ -1,30 +1,22 @@
 .tab-tools, .dialog-controls, .window-controls { display: inline-flex; flex: none; align-items: center; }
 .tab-tools { gap: 9px; }
 .window-controls {
-  padding: 0 1px; gap: 1px; border: 1px solid var(--line); border-radius: 8px;
-  background: color-mix(in srgb, var(--field) 64%, transparent); -webkit-app-region: no-drag;
+  gap: 2px; -webkit-app-region: no-drag;
 }
 .window-controls button.icon[data-window] {
-  width: 27px; height: 26px; min-height: 0; margin: 0; padding: 0; color: var(--muted);
-  border: 0; border-radius: 6px; background: transparent;
+  width: 24px; height: 24px; min-height: 0; margin: 0; padding: 0; color: var(--muted);
+  border: 0; border-radius: 5px; background: transparent;
 }
 .window-controls button.icon:not(:disabled):hover { background: var(--control); color: var(--text); }
-.window-controls [data-window=close]:not(:disabled):hover { background: #b63232; color: #fff; }
-.tab-tools .window-controls, .terminal-toolbar .window-controls { background: transparent; }
 .tab-strip nav { min-width: 0; }
-.app:has(.sessions[data-maximized=true]) { grid-template-columns: minmax(0, 1fr); }
-.app:has(.sessions[data-maximized=true]) > :is(.sidebar, .inspector) { display: none; }
 .mac .sessions[data-maximized=true] .tab-strip { padding-left: 89px; }
 .app:has(.sessions[data-maximized=true]) .main { border-radius: 0; border-inline: none; }
 .session-close {
-  background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 14px;
-  width: min(420px, 90vw); padding: 24px; box-shadow: 0 20px 60px #0005;
+  width: min(420px, 90vw); padding: 24px;
 }
-.session-close::backdrop { background: #0008; }
 .session-close h2 { font-size: 17px; }
 .session-close p { margin: 10px 0 20px; }
 .session-close .actions { flex-wrap: wrap; justify-content: flex-end; }
-.session-close :is([data-action=stop-close],[data-action=cancel-signin-close]) { color: var(--danger); }
 #window-shelf:empty, dialog[data-minimized=true] { display: none; }
 #window-shelf:not(:empty) {
   display: flex; height: 40px; gap: 6px; align-items: center; background: var(--top);
@@ -45,4 +37,44 @@ dialog.setup[data-maximized=true] .plan-active article { max-height: none; }
 dialog.setup[data-maximized=true] .new-product-body { flex: 1; align-content: start; }
 dialog.setup[data-maximized=true] > header { flex: none; }
 dialog.updates[data-maximized=true] .updates-list { flex: 1; max-height: none; }
+/* What a product's menu opens is a page: it takes the whole window until the owner makes it smaller. */
+dialog.setup.product-page[open][data-maximized=true] { width: 100vw; height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+.product-page[data-maximized=true] > header { min-height: 48px; -webkit-app-region: drag; }
+.mac .product-page[data-maximized=true] > header { padding-left: 88px; }
+.product-page[data-maximized=true] article { padding: 24px 32px 40px; }
 dialog.setup header > strong { min-width: 0; overflow-wrap: anywhere; }
+/* Full-window surfaces already have the system title bar buttons at the top left. */
+:root[data-platform=mac] dialog:not(.embedded-page,.product-page[data-maximized=true]) header:has(> .dialog-controls) {
+  justify-content: flex-start;
+}
+:root[data-platform=mac] dialog:not(.embedded-page,.product-page[data-maximized=true]) header > .dialog-controls {
+  order: -1;
+}
+:root[data-platform=windows] .window-controls [data-window=close]:enabled:hover {
+  background: #c42b1c; color: white;
+}
+
+/* Custom bounds stay dormant during maximize or minimize. CSS also clamps a
+   restored dialog after the desktop was resized while it was on the shelf. */
+dialog[open][data-positioned]:not([data-maximized=true]) {
+  margin: 0; position: fixed; inset: auto;
+  width: min(var(--frame-width), 100vw - 16px); height: min(var(--frame-height), 100dvh - 16px);
+  left: clamp(8px, var(--frame-x), 100vw - var(--frame-width) - 8px);
+  top: clamp(8px, var(--frame-y), 100dvh - var(--frame-height) - 8px);
+  max-width: none; max-height: none; display: flex; flex-direction: column; overflow: auto;
+}
+dialog[data-positioned] > :is(.setup-body, article, form, .command-shell, .plan-active, .guided-steps, .desk-library-body) {
+  flex: 1; min-height: 0; max-height: none; height: auto; overflow: auto;
+}
+dialog[data-positioned] > header { flex: none; }
+dialog:not(.embedded-page, [data-maximized=true]) > :is(header,.session-close h2) { cursor: move; user-select: none; touch-action: none; }
+dialog > [data-edge] { position: absolute; z-index: 6; touch-action: none; -webkit-app-region: no-drag; }
+dialog[data-maximized=true] > [data-edge] { display: none; }
+dialog > [data-edge^=n] { top: 0; }
+dialog > [data-edge^=s] { bottom: 0; }
+dialog > [data-edge$=e] { right: 0; }
+dialog > [data-edge$=w] { left: 0; }
+dialog > :is([data-edge=n],[data-edge=s]) { inset-inline: 12px; height: 5px; cursor: ns-resize; }
+dialog > :is([data-edge=w],[data-edge=e]) { inset-block: 12px; width: 5px; cursor: ew-resize; }
+dialog > :is([data-edge=nw],[data-edge=se]) { width: 13px; height: 13px; cursor: nwse-resize; }
+dialog > :is([data-edge=ne],[data-edge=sw]) { width: 13px; height: 13px; cursor: nesw-resize; }

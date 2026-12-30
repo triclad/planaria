@@ -98,6 +98,7 @@ export const onboardingMessages: Messages = {
   'Verify sign-in': ['待验证', '待驗證'],
   'Not linked to this profile': ['待接入此档案', '尚未連線此設定檔'],
   'Verified': ['已验证', '已驗證'],
+  'Connected': ['已连接', '已連線'],
   'Choose a quota project': ['选择配额项目', '選擇配額專案'],
   'Permission needed': ['需要确认权限', '需確認權限'],
   'Account changed': ['账号不匹配', '帳號不符'],

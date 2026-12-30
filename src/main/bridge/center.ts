@@ -18,6 +18,10 @@ export interface BridgeHost {
   services(): { id: string; status: string }[]
   start(product: string, options: { worktree?: string; name: string; agent: AgentKind; prompt: string; env: Record<string, string> }): Promise<{ workspace: Workspace; session: SessionInfo }>
   read(product: string, source: Source, from: string): Promise<Board>
+  tasks(product: string): Promise<object[]>
+  addTask(product: string, task: { title: string; detail: string; follows?: string }): Promise<unknown>
+  /** When versions went online, newest first. */
+  versions(product: string): { at: number; label: string }[]
   /** False while no window can show the question. */
   ready(): boolean
   approve(title: string, detail: string): Promise<boolean>
@@ -113,6 +117,12 @@ export class AgentBridge {
     if (tool === 'status') return this.status()
     if (tool === 'read_task') return this.readTask(args.task, gone)
     if (tool === 'read_dashboard') return this.dashboard(args.product, args.source as Source, own ? AGENT_LABELS[own.agent] : from, gone)
+    if (tool === 'list_tasks' || tool === 'add_task') {
+      need(this.host.products().some(row => row.id === args.product), 'Unknown product. Take the id from status.')
+      if (tool === 'list_tasks') return JSON.stringify({ tasks: await this.host.tasks(args.product) }, null, 1)
+      await this.host.addTask(args.product, { title: args.title, detail: args.detail, follows: args.follows }).catch(() => { throw new BridgeError('Not written down. Use one plain line as the title, a task id from list_tasks, and do not fill the list: at most 20 open tasks may come from assistants.') })
+      return 'Written down. The owner decides about it in Planaria.'
+    }
     if (tool === 'report_result') {
       need(own, 'This session has no task from Planaria. Answer in your own conversation.')
       own.result = args.result
@@ -201,7 +211,7 @@ export class AgentBridge {
     let reading = this.readings.get(key)
     if (!reading) {
       need(this.host.ready(), 'No Planaria window of this profile is open to ask the owner. Ask them to open it.')
-      const started = this.host.read(id, source, from).then(boardText, () => { throw new BridgeError('No numbers. The owner declined, or the source is not set up under Analytics in Planaria.') })
+      const started = this.host.read(id, source, from).then(board => boardText(board, this.host.versions(id)), () => { throw new BridgeError('No numbers. The owner declined, or the source is not set up under Analytics in Planaria.') })
       reading = started
       this.readings.set(key, started)
       // Numbers nobody came back for are not kept as if they were fresh.
@@ -234,8 +244,10 @@ const answers = (path: string) => new Promise<boolean>(done => {
   probe.on('error', () => done(false))
 })
 
-export function boardText(board: Board): string {
-  return JSON.stringify({ source: board.source, days: board.days, readAt: new Date(board.at).toISOString(), notes: board.notes,
+export function boardText(board: Board, versions?: { at: number; label: string }[]): string {
+  return JSON.stringify({ source: board.source, days: board.days, readAt: new Date(board.at).toISOString(), notes: board.notes, ...(board.timeZone ? { timeZone: board.timeZone } : {}),
+    ...(versions ? { versions: versions.slice(0, 10).map(({ at, label }) => ({ online: new Date(at).toISOString(), label })) } : {}),
     totals: board.totals.map(({ metric, value, before }) => ({ metric, value, periodBefore: before })),
+    ...(board.until ? { numbersUpTo: board.until } : {}),
     cards: board.cards.map(card => ({ card: cards[card.id].title, columns: card.metrics, rows: card.rows.map(row => [row.label, ...row.values]), cut: card.more })) })
 }

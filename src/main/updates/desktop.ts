@@ -51,6 +51,7 @@ export function desktopUpdates(root: string, pages: () => Iterable<WebContents>,
   ipcMain.handle('updates:download', e => { surface(e); return updates.download() })
   ipcMain.handle('updates:cancel', e => { surface(e); updates.cancel() })
   ipcMain.handle('updates:restart', e => { surface(e); return updates.restart() })
+  ipcMain.handle('updates:postpone', (e, reason) => { surface(e); updates.postpone(reason) })
   ipcMain.handle('updates:guide', (e, id) => {
     const page = surface(e)
     const url = id === 'planaria' ? 'https://planaria.dev/#download' : isTool(id) ? guides[id] : undefined

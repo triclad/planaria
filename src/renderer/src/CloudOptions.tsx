@@ -1,3 +1,4 @@
+import { Button } from './ui'
 import { presets, type CloudChoices } from '../../main/domain/cloud'
 import { releaseMessages } from '../../main/domain/locales/release'
 import { useText } from './i18n'
@@ -46,8 +47,8 @@ export function CloudOptions({ value, change, save, cancel, busy }: Props) {
     <fieldset disabled={busy} className="cloud-options">
       <legend>{t('Choose a starting point')}</legend>
       <div className="cloud-presets">
-        {presets.map(p => <button key={p.id} title={t(p.description)} aria-pressed={p === selected}
-          onClick={() => change({ ...p.choices })}>{t(p.title)}</button>)}
+        {presets.map(p => <Button key={p.id} title={t(p.description)} aria-pressed={p === selected}
+          onClick={() => change({ ...p.choices })}>{t(p.title)}</Button>)}
       </div>
       <small>{t(selected?.description ?? 'Custom configuration for this checkout.')}</small>
       <div className="cloud-fields">
@@ -72,8 +73,8 @@ export function CloudOptions({ value, change, save, cancel, busy }: Props) {
     </fieldset>
     <div className="cloud-actions">
       <small>{t('Review saves locally. No cloud calls.')}</small>
-      {cancel && <button disabled={busy} onClick={cancel}>{t('Cancel')}</button>}
-      <button disabled={busy} className="primary" onClick={save}>{t('Review plan')}<Icon name="arrow"/></button>
+      {cancel && <Button disabled={busy} onClick={cancel}>{t('Cancel')}</Button>}
+      <Button disabled={busy} variant="primary" onClick={save}>{t('Review plan')}<Icon name="arrow"/></Button>
     </div>
   </>
 }

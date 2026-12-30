@@ -1,3 +1,4 @@
+import { Button, Dialog } from './ui'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { services, type ServiceId } from '../../main/domain/infrastructure'
 import { windowMessages } from '../../main/domain/locales/windows'
@@ -8,13 +9,11 @@ import { minimizeDialogs } from './WindowControls'
  * A sign-in that finishes while the prompt is open simply shows its result. */
 export function useSignInClose(active: ServiceId | undefined, close: () => void, error: (message: string) => void, busy = false) {
   const t = useText(windowMessages)
-  const dialog = useRef<HTMLDialogElement>(null)
   const [asking, ask] = useState<ServiceId>()
   const [cancelled, setCancelled] = useState<ServiceId>()
   const pending = useRef(false)
   useLayoutEffect(() => {
-    if (asking && asking === active) dialog.current?.showModal()
-    else if (asking) ask(undefined)
+    if (asking && asking !== active) ask(undefined)
   }, [asking, active])
   useLayoutEffect(() => {
     // The CLI can still be exiting after cancellation. Wait until the panel
@@ -39,15 +38,15 @@ export function useSignInClose(active: ServiceId | undefined, close: () => void,
     else close()
   }
   const title = asking && t('Cancel sign-in to {service}?', { service: services[asking].name })
-  const prompt = asking && asking === active && <dialog ref={dialog} className="session-close signin-close" aria-label={title}
-    onCancel={event => { event.stopPropagation(); ask(undefined) }}>
+  const prompt = asking && asking === active && <Dialog className="session-close signin-close" aria-label={title}
+    onDismiss={() => ask(undefined)}>
     <h2>{title}</h2>
     <p>{t('Minimize to keep waiting for authorization. Canceling stops the check in Planaria.')}</p>
     <div className="actions">
-      <button data-action="keep-signin" onClick={() => ask(undefined)}>{t('Keep open')}</button>
-      <button data-action="minimize-signin" onClick={() => { ask(undefined); minimizeDialogs() }}>{t('Minimize')}</button>
-      <button data-action="cancel-signin-close" onClick={() => void cancel()}>{t('Cancel sign-in and close')}</button>
+      <Button data-action="keep-signin" onClick={() => ask(undefined)}>{t('Keep open')}</Button>
+      <Button data-action="minimize-signin" onClick={() => { ask(undefined); minimizeDialogs() }}>{t('Minimize')}</Button>
+      <Button variant="danger" data-action="cancel-signin-close" onClick={() => void cancel()}>{t('Cancel sign-in and close')}</Button>
     </div>
-  </dialog>
+  </Dialog>
   return { request, prompt }
 }

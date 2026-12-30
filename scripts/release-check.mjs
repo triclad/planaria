@@ -68,7 +68,7 @@ function walk(root, id, executable) {
     output = run(process.execPath, ['scripts/domain-walk.mjs', target, ...binary], { capture: true })
   } else if (id === 'guided') {
     output = run(process.execPath, ['scripts/guided-walk.mjs', target], { capture: true, extra: executable ? { PLANARIA_APP: executable } : {} })
-  } else if (/^(terminal|updates|menu|signin|browser)-/.test(id)) {
+  } else if (/^(terminal|updates|menu|signin|browser|panes)-/.test(id)) {
     const [flow, ...rest] = id.split('-')
     output = run(process.execPath, ['scripts/' + flow + '-walk.mjs', target, rest.join('-'), ...binary], { capture: true })
   } else {
@@ -78,7 +78,7 @@ function walk(root, id, executable) {
     output = readFileSync(join(target, 'result.txt'), 'utf8')
   }
   checkWalk(id, output)
-  if (/^(terminal|updates|menu|signin|browser)-/.test(id) || ['launch', 'domain', 'guided'].includes(id))
+  if (/^(terminal|updates|menu|signin|browser|panes)-/.test(id) || ['launch', 'domain', 'guided'].includes(id))
     saveFile(join(target, 'result.txt'), output.split(/\r?\n/).filter(line => line.startsWith('PASS  ')).join('\n') + '\n')
 }
 

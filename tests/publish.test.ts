@@ -11,6 +11,7 @@ import { answerIn, devicePrompt, publishProblem } from '../src/main/publish/clou
 import { pointsHome, references } from '../src/main/publish/site-build'
 import { publicFile } from '../src/main/publish/static-server'
 import { leaks, redact } from '../src/main/publish/leaks'
+import { passed, projectTests } from '../src/main/publish/project-tests'
 import { createStarter } from '../src/main/products/bootstrap'
 import { gitWithEnv } from '../src/main/workspaces/worktrees'
 import { accountId, FakePages } from './helpers/pages'
@@ -40,6 +41,41 @@ async function setup(template: 'landing' | 'webapp' | 'api' | 'mobile' = 'webapp
   return { root, host, pages, approve, opened, target, guide, make }
 }
 const states = (view: { steps: { id: string; state: string }[] }) => Object.fromEntries(view.steps.map(s => [s.id, s.state]))
+
+describe('launch guide · first launch', () => {
+  it('makes the measurement ID after a yes and uses it for every place', async () => {
+    const make = vi.fn(async () => ({ measurementId: 'G-ABC123DEF4', propertyId: '12345', label: 'Garden' }))
+    const { guide, target, approve } = await setup('landing', { counter: () => ({ project: 'garden-demo', make }) }, false)
+    expect(guide.view(target, 'rehearsal').counter).toBe('garden-demo')
+    approve.mockResolvedValueOnce(false)
+    await guide.count(target, 'rehearsal', 'paper-kite')
+    expect(make).not.toHaveBeenCalled()
+    const view = await guide.count(target, 'rehearsal', 'paper-kite')
+    expect(make).toHaveBeenCalledWith({ name: 'Planaria · paper-kite', url: 'https://paper-kite.pages.dev' })
+    expect(view.choices.analytics).toEqual({ provider: 'ga4', measurementId: 'G-ABC123DEF4', propertyId: '12345' })
+    expect(guide.view(target, 'cloudflare').choices.analytics).toEqual(view.choices.analytics)
+    await expect(guide.count(target, 'rehearsal', '../x')).rejects.toThrow('address')
+  })
+  it('says what is missing when there is no Firebase project', async () => {
+    const { guide, target } = await setup('landing')
+    await expect(guide.count(target, 'rehearsal', 'paper-kite')).rejects.toThrow('Connect Firebase')
+  })
+  it('saves and merges the tried worktree into main, only after a yes', async () => {
+    const { guide, target, approve, root } = await setup('landing'), repo = join(root, 'products', 'paper-kite')
+    writeFileSync(join(target.cwd, 'note.txt'), 'new')
+    const branch = (await git(['branch', '--show-current'], target.cwd)).trim(), source = { repo, branch, baseRef: 'HEAD' }
+    approve.mockResolvedValueOnce(false)
+    expect(await guide.merge(target, source)).toBe(false)
+    expect(existsSync(join(repo, 'note.txt'))).toBe(false)
+    expect(await guide.merge(target, source)).toBe(true)
+    expect(readFileSync(join(repo, 'note.txt'), 'utf8')).toBe('new')
+    const asked = approve.mock.calls.length
+    expect(await guide.merge(target, source)).toBe(true)
+    expect(approve.mock.calls).toHaveLength(asked)
+    writeFileSync(join(target.cwd, 'key.txt'), 'AKIA' + 'ABCDEFGHIJKLMNOP')
+    await expect(guide.merge(target, source)).rejects.toThrow('key.txt')
+  })
+})
 
 describe('launch guide · rules', () => {
   it('has Chinese text for every step, stop, note and button', () => {
@@ -141,8 +177,8 @@ describe('launch guide · rehearsal', () => {
 
   const problems: [string, 'webapp' | 'api', (cwd: string) => void, string][] = [
     ['a failing test', 'webapp', cwd => writeFileSync(join(cwd, 'test.mjs'), "import {test} from 'node:test'\ntest('x',()=>{throw new Error('no')})\n"), 'tests'],
-    ['a server that stops', 'webapp', cwd => { rmSync(join(cwd, 'test.mjs')); writeFileSync(join(cwd, 'server.mjs'), 'process.exit(1)\n') }, 'start'],
-    ['a missing file', 'webapp', cwd => { rmSync(join(cwd, 'test.mjs')); writeFileSync(join(cwd, 'index.html'), readFileSync(join(cwd, 'index.html'), 'utf8').replace('</main>', '<img src="/gone.png"></main>')) }, 'broken'],
+    ['a server that stops', 'webapp', cwd => { for (const file of ['test.mjs', 'package.json']) rmSync(join(cwd, file)); writeFileSync(join(cwd, 'server.mjs'), 'process.exit(1)\n') }, 'start'],
+    ['a missing file', 'webapp', cwd => { for (const file of ['test.mjs', 'package.json']) rmSync(join(cwd, file)); writeFileSync(join(cwd, 'index.html'), readFileSync(join(cwd, 'index.html'), 'utf8').replace('</main>', '<img src="/gone.png"></main>')) }, 'broken'],
     ['an address on this computer', 'webapp', cwd => writeFileSync(join(cwd, 'app.js'), readFileSync(join(cwd, 'app.js'), 'utf8') + "\nfetch('http://localhost:3000/x')\n"), 'local'],
     ['a pasted key', 'webapp', cwd => writeFileSync(join(cwd, 'app.js'), '// ghp_' + 'a'.repeat(36) + '\n'), 'secret'],
     ['a background service', 'api', () => {}, 'service']
@@ -165,13 +201,48 @@ describe('launch guide · rehearsal', () => {
 
   it('publishes a plain folder and asks before saving in an imported repository', async () => {
     const { guide, target, approve } = await setup()
-    for (const file of ['server.mjs', 'routes.mjs', 'test.mjs']) rmSync(join(target.cwd, file))
+    for (const file of ['server.mjs', 'routes.mjs', 'test.mjs', 'package.json']) rmSync(join(target.cwd, file))
     approve.mockResolvedValueOnce(false)
     const imported = { ...target, starter: false }
     expect((await guide.start(imported, 'rehearsal')).stop).toEqual({ step: 'save', code: 'approval' })
     const view = await guide.start(imported, 'rehearsal')
     expect(view.stop).toBeUndefined()
     expect(view.steps.find(s => s.id === 'test')?.note?.text).toContain('no tests')
+  })
+
+  it('runs the test command of an imported project, and never calls failing or stuck tests "no tests"', async () => {
+    const { guide, target } = await setup()
+    for (const file of ['server.mjs', 'routes.mjs', 'test.mjs']) rmSync(join(target.cwd, file))
+    const manifest = (scripts: object, more = {}) => writeFileSync(join(target.cwd, 'package.json'), JSON.stringify({ type: 'module', scripts, ...more }))
+    manifest({ test: 'node --test' })
+    writeFileSync(join(target.cwd, 'sum.test.js'), "import {test} from 'node:test'\ntest('a',()=>{})\ntest('b',()=>{})\n")
+    const good = await guide.start(target, 'rehearsal')
+    expect(good.steps.find(s => s.id === 'test')?.note).toEqual({ text: '{count} tests passed.', params: { count: 2 } })
+    writeFileSync(join(target.cwd, 'sum.test.js'), "import {test} from 'node:test'\ntest('a',()=>{throw new Error('no')})\n")
+    const bad = await guide.start(target, 'rehearsal')
+    expect(bad.stop).toMatchObject({ code: 'tests', params: { command: 'node --test' } })
+    expect(guide.repair(target, 'rehearsal')).toContain('Run node --test. Find why')
+    expect(bad.releases).toHaveLength(1)
+    manifest({ test: 'vitest run' }, { devDependencies: { vitest: '1' } })
+    expect((await guide.start(target, 'rehearsal')).stop).toMatchObject({ code: 'tests-setup' })
+  })
+
+  it('finds the tests of a project', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'project tests-')), bin = mkdtempSync(join(tmpdir(), 'tools-'))
+    const ending = process.platform === 'win32' ? '.exe' : ''
+    writeFileSync(join(bin, 'pnpm' + ending), '', { mode: 0o755 })
+    const read = () => projectTests(cwd, '/node', { PATH: bin })
+    const manifest = (test?: string, more = {}) => writeFileSync(join(cwd, 'package.json'), JSON.stringify({ scripts: { test }, ...more }))
+    expect(read()).toBeUndefined()
+    manifest(); expect(read()).toBeUndefined()
+    manifest('echo "Error: no test specified" && exit 1'); expect(read()).toBeUndefined()
+    manifest('node --test tests/*.js'); expect(read()).toMatchObject({ file: '/node', args: ['--test', 'tests/*.js'] })
+    manifest('node --test; rm -rf x'); expect(read()).toEqual({ command: 'npm run test', needs: 'npm' })
+    writeFileSync(join(cwd, 'pnpm-lock.yaml'), '')
+    manifest('vitest', { devDependencies: { vitest: '1' } }); expect(read()).toEqual({ command: 'pnpm run test', needs: 'pnpm install' })
+    mkdirSync(join(cwd, 'node_modules')); expect(read()).toMatchObject({ command: 'pnpm run test', args: ['run', 'test'] })
+    writeFileSync(join(cwd, 'package.json'), '{'); expect(read()).toMatchObject({ needs: 'package.json' })
+    expect([passed('# pass 7\n'), passed('      Tests  3 passed (3)\n'), passed('Tests:       1 skipped, 12 passed, 13 total\n'), passed('ok')]).toEqual([7, 3, 12, 0])
   })
 
   it('goes on after Planaria was closed in the middle of a step', async () => {
@@ -208,6 +279,11 @@ describe('launch guide · website (stand-in for Cloudflare)', () => {
     expect(view.stop).toBeUndefined()
     expect(view.url).toBe('https://kites-test-k1t.pages.dev')
     expect(guide.live(target)).toBe(view.url)
+    // The product list knows it is online, and counts what visitors do not see yet.
+    expect(await guide.online(target)).toMatchObject({ product: target.product, url: view.url, ahead: 0, version: view.releases[0].commit.slice(0, 7) })
+    await git(['-c', 'user.name=Mina', '-c', 'user.email=mina@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'Next'], target.cwd)
+    expect(await guide.online(target)).toMatchObject({ ahead: 1 })
+    expect(await guide.online({ ...target, product: 'other' })).toBeUndefined()
     expect(approve).toHaveBeenCalledTimes(1)
     expect(approve.mock.calls[0].join('\n')).toMatch(/Put this site on the internet\?[\s\S]*Paper Kite Studio[\s\S]*Anyone with the address/)
     expect(pages.sites.get('kites-test')!.files.get('/_headers')!.toString()).toContain('noindex')
@@ -452,7 +528,9 @@ describe('launch guide · visit counting', () => {
     const arrival = vi.fn(async () => ({ check }))
     const { guide, target, pages } = await setup('webapp', { visit: pretend(hits), arrival, pace: { watch: 5, verify: [0, 1, 1], arrive: [0, 0, 0] } }, false)
     read = pages.fetch
+    expect(guide.counts(target)).toBeUndefined()
     guide.choose(target, 'cloudflare', { site: 'kites-test', hidden: true, analytics: { provider: 'ga4', measurementId: 'G-KITE1234', propertyId: '123456' } })
+    expect(guide.counts(target)).toBe('123456')
     await guide.start(target, 'cloudflare')
     let view = await guide.signIn(target)
     expect(view.stop).toBeUndefined()

@@ -1,0 +1,23 @@
+:root {
+  color-scheme: dark;
+  --shell: light-dark(#eef0f3, #292929); --surface: light-dark(#fff, #171717); --panel: light-dark(#f8f9fb, #191919); --top: light-dark(#f7f8fa, #101010);
+  --field: light-dark(#f6f7f9, #202020); --line: light-dark(#d9dce3, #383838); --control: light-dark(#e5e8ee, #303030); --active: light-dark(#d7dce7, #3c3c3c); --hover: light-dark(#cbd3e1, #444);
+  --text: light-dark(#232733, #dedede); --muted: light-dark(#596171, #aaa); --primary: light-dark(#2d3549, #e4e4e4); --ink: light-dark(#fff, #161616); --focus: light-dark(#5146bc, #aba3f9);
+  --success: light-dark(#188055, #7dcc98); --wait: light-dark(#8d620e, #e3b764); --danger: light-dark(#a8271b, #ffaaa0); --alert: light-dark(#ffebe7, #3b2121); --accent: light-dark(#ab482a, #e59476);
+  font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  color: var(--text);
+  background: var(--shell);
+  -webkit-font-smoothing: antialiased;
+}
+:root[data-theme="system"] { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="midnight"] {
+  --shell: #20253a; --surface: #111525; --panel: #171c2d; --top: #0e1120;
+  --field: #1c2235; --line: #333d57; --control: #2a3450; --active: #374363; --hover: #434f72;
+  --text: #e0e7fc; --muted: #a8b5d4; --primary: #b2c4ff; --ink: #131b32; --focus: #94b5ff;
+}
+:root[data-theme="forest"] {
+  --shell: #1d302c; --surface: #101c1a; --panel: #152420; --top: #0d1614;
+  --field: #192c28; --line: #314941; --control: #29423b; --active: #365249; --hover: #426359;
+  --text: #e3f1e8; --muted: #a5bdb4; --primary: #93dfb8; --ink: #0b2820; --focus: #7bd6b0;
+}

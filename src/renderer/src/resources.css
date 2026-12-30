@@ -29,7 +29,7 @@
   background: var(--field);
   padding: 5px 9px;
 }
-.resource-group button > span:first-child { flex: 1; min-width: 0; }
+.resource-group button > .resource-name { flex: 1; min-width: 0; }
 .resource-group strong { font-size: 13px; }
 .resource-group small, .resource-group strong { display: block; text-overflow: ellipsis; overflow: hidden; }
 .resource-group button > svg { color: var(--muted); }

@@ -1,6 +1,6 @@
 import { Terminal, type ILink } from '@xterm/xterm'
 import { describe, expect, it, vi } from 'vitest'
-import { launchTask } from '../src/renderer/src/task-routing'
+import { launchTask, taskBlocker } from '../src/renderer/src/task-routing'
 import { linkActivation, terminalLinks } from '../src/renderer/src/terminal-links'
 
 function api() {
@@ -46,6 +46,22 @@ describe('new task browser routing', () => {
     expect(client.tasks.startBrowser).toHaveBeenCalledWith('demo', 'browser-task', 'codex', form.url, form.prompt)
     expect(client.profiles.openLink).not.toHaveBeenCalled()
     expect(client.tasks.start).not.toHaveBeenCalled()
+  })
+})
+
+describe('the button that starts a task', () => {
+  const ready = { mode: 'linked' as const, url: '', busy: false, browserAgent: true, installed: true, accountSaved: true }
+
+  it('is ready with an installed assistant and names the reason when it is not', () => {
+    expect(taskBlocker(ready)).toBe('')
+    expect(taskBlocker({ ...ready, browserAgent: false })).toBe('')
+    expect(taskBlocker({ ...ready, busy: true })).toBe('Starting…')
+    expect(taskBlocker({ ...ready, installed: false })).toContain('not available')
+    expect(taskBlocker({ ...ready, mode: 'tab' })).toContain('Connect the Chrome tab')
+    expect(taskBlocker({ ...ready, mode: 'separate' })).toContain('address')
+    expect(taskBlocker({ ...ready, mode: 'separate', url: 'https://kite.example', accountSaved: false })).toContain('account')
+    expect(taskBlocker({ ...ready, mode: 'separate', url: 'https://kite.example' })).toBe('')
+    expect(taskBlocker({ ...ready, mode: 'separate', url: 'https://kite.example', browserAgent: false })).toContain('Claude Code or Codex')
   })
 })
 

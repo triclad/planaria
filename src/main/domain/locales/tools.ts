@@ -2,10 +2,10 @@ import { translate, type Language, type Messages } from '../language'
 import { providers } from '../resources'
 
 const resources: Messages = {
-  'Resources': ['资源', '資源'],
+  'Resources': ['基础资源', '基礎資源'],
   'All resources': ['全部资源', '所有資源'],
   'Cloud setup': ['云服务配置', '雲端服務設定'],
-  'Analytics': ['数据分析', '資料分析'],
+  'Analytics': ['运营数据', '營運數據'],
   'Repository': ['代码仓库', '程式碼儲存庫'],
   'Infrastructure': ['基础设施', '基礎架構'],
   'Chrome profile': ['Chrome 配置档案', 'Chrome 設定檔'],
@@ -167,7 +167,7 @@ const ga4: Messages = {
   'GA4 used sampled data.': ['GA4 使用了抽样数据。', 'GA4 使用了取樣資料。'],
   'GA4 grouped some values into the “(other)” row.': ['GA4 将部分值合并到了“(other)”行。', 'GA4 將部分值合併到「(other)」列。'],
   'No data for this range. Try a longer range or check the property in Resources.': [
-    '此时间段内没有数据。请扩大日期范围，或在“资源”中检查媒体资源。', '這段期間沒有資料。請擴大日期範圍，或在「資源」中檢查綁定的資源。'
+    '此时间段内没有数据。请扩大日期范围，或在“基础资源”中检查媒体资源。', '這段期間沒有資料。請擴大日期範圍，或在「基礎資源」中檢查綁定的資源。'
   ],
   'Select a metric heading to compare values with the largest value shown.': [
     '选择指标列标题，即可对照当前显示的最大值比较各行数据。', '選取指標欄標題，即可對照目前顯示的最大值比較各筆資料。'
@@ -175,9 +175,11 @@ const ga4: Messages = {
   'Report data': ['报告数据', '報表資料'],
   '{template} · {days} full days': ['{template} · {days} 个完整自然日', '{template} · {days} 個完整日曆日'],
   'Property {id}': ['媒体资源 {id}', '資源 {id}'],
+  'Property · {id}': ['媒体资源 · {id}', '資源 · {id}'],
+  'Product · {name}': ['产品 · {name}', '產品 · {name}'],
   'Choose a GA4 property': ['选择 GA4 媒体资源', '選擇 GA4 資源'],
   'Bind a property in Resources to run a report. You can save settings now.': [
-    '在“资源”中绑定媒体资源后即可运行报告。现在可以先保存设置。', '在「資源」中完成綁定即可執行報表。現在可以先儲存設定。'
+    '在“基础资源”中绑定媒体资源后即可运行报告。现在可以先保存设置。', '在「基礎資源」中完成綁定即可執行報表。現在可以先儲存設定。'
   ],
   'Report template': ['报告模板', '報表範本'],
   'Date range': ['日期范围', '日期範圍'],
@@ -377,6 +379,10 @@ const errors: Messages = {
     '请检查 IAM Credentials API 和 Service Account Token Creator 权限。',
     '請檢查 IAM Credentials API 和 Service Account Token Creator 權限。'
   ],
+  'Google Analytics does not let Planaria’s reading address in yet. Open Google Analytics under Accounts and add the address shown there as a Viewer.': [
+    'Google Analytics 还没有让 Planaria 的读取地址进入。请到“账号与连接”的 Google Analytics，把那里显示的地址添加为“查看者”。',
+    'Google Analytics 還沒有讓 Planaria 的讀取地址進入。請到「帳號與連接」的 Google Analytics，把那裡顯示的地址新增為「檢視者」。'
+  ],
   'Check the Analytics Data API, property ID, Viewer access, analytics.readonly scope and quota project.': [
     '请检查 Analytics Data API、媒体资源 ID、查看者（Viewer）权限、analytics.readonly 授权范围和配额项目。',
     '請檢查 Analytics Data API、資源 ID、檢視者（Viewer）權限、analytics.readonly 授權範圍和配額專案。'
@@ -405,7 +411,7 @@ const errors: Messages = {
   'Could not access resource settings.': ['无法访问资源设置。', '無法存取資源設定。'],
   'Could not load the report. Check this product’s GA4 binding.': ['无法加载报告。请检查此产品的 GA4 绑定。', '無法載入報表。請檢查此產品的 GA4 綁定。'],
   'The result does not match the selected property and report. Check Resources before retrying.': [
-    '结果与所选媒体资源和报告不符。请核对“资源”中的设置后重试。', '結果與所選資源和報表不符。請確認「資源」中的設定後再試一次。'
+    '结果与所选媒体资源和报告不符。请核对“基础资源”中的设置后重试。', '結果與所選資源和報表不符。請確認「基礎資源」中的設定後再試一次。'
   ]
 }
 

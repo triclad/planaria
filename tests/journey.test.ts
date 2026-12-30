@@ -42,7 +42,7 @@ describe('journey stages', () => {
   it('does not count optional or unavailable steps toward progress', () => {
     const steps = journeySteps(facts({ idea: idea() }), plan())
     expect(step(steps, 'research')).toMatchObject({ optional: true, state: 'todo' })
-    expect(step(steps, 'snapshots')).toMatchObject({ state: 'unavailable', phase: 4, params: { phase: 4 } })
+    expect(step(steps, 'versions')).toMatchObject({ state: 'todo', panel: 'ga4' })
     const view = journeyView('idea:x', 'k', facts({ idea: idea() }), plan())
     expect(view.stages.find(s => s.id === 'direction')?.state).toBe('done')
     expect(view.progress.total).toBe(steps.filter(s => !s.optional && s.state !== 'unavailable' && s.state !== 'skipped').length)
@@ -163,10 +163,18 @@ describe('journey stages', () => {
     expect(step(journeySteps(facts({ product: product({ commits: 1 }) }), plan()), 'merge').state).toBe('todo')
   })
 
+  it('follows a change from the numbers to a decision', () => {
+    const loop = (value: JourneyFacts['loop']) => step(journeySteps(facts({ product: product(), loop: value }), plan()), 'loop')
+    expect(loop(undefined)).toMatchObject({ state: 'todo', panel: 'ga4' })
+    expect(loop({ versions: 1, open: 2, closed: 0 })).toMatchObject({ state: 'running', params: { count: 2 } })
+    expect(loop({ versions: 2, open: 1, closed: 1 }).state).toBe('done')
+  })
+
   it('finishes a web product whose facts are all in place', () => {
     const view = journeyView('product:paper-kite', 'Paper kite', facts({
       idea: idea({ decision: 'build' }), product: product(), bindings: ['github', 'gcp', 'ga4'],
-      accounts: { github: 'verified', gcp: 'verified' }, published: 'https://kites.pages.dev', readiness: { online: true, readings: green() }, ga4Read: 1
+      accounts: { github: 'verified', gcp: 'verified' }, published: 'https://kites.pages.dev', readiness: { online: true, readings: green() }, ga4Read: 1,
+      loop: { versions: 2, open: 0, closed: 1 }
     }), plan({ savedAt: 1 }))
     expect(view.current).toBeUndefined()
     expect(view.next).toBeUndefined()

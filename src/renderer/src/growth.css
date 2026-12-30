@@ -1,0 +1,51 @@
+.growth .setup-body { height: min(680px, 84vh); }
+.growth article { display: grid; gap: 14px; align-content: start; overflow-wrap: anywhere; }
+.growth p, .growth h2 { margin: 0; }
+.growth h2 { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 550; letter-spacing: normal; text-transform: none; }
+.growth small { color: var(--muted); }
+.growth-card { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); }
+.growth-card textarea { width: 100%; resize: vertical; }
+.growth-card fieldset { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; }
+.growth-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 10px; }
+.growth-row > small, .growth-row > span { align-self: center; }
+.growth-row label:not(.growth-check), .growth-fields label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.growth-row select { width: auto; max-width: 260px; }
+.growth-pick button { display: inline-flex; align-items: center; gap: 6px; }
+.growth-connect { display: grid; gap: 12px; }
+.growth-connect label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.growth-row input[type="datetime-local"] { width: auto; }
+.growth-pick button[aria-pressed="true"] { background: var(--active); }
+.growth-check { display: inline-flex; align-items: center; gap: 6px; }
+.growth-check input { width: auto; }
+.growth-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.growth-problem { color: var(--danger) !important; }
+.growth-wait { color: var(--wait); }
+.growth-ideas { display: grid; gap: 8px; }
+.growth-ideas label { flex: 1 1 260px; }
+.growth-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.growth-grid li { display: grid; gap: 6px; align-content: start; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
+.growth-grid li > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.growth-media { display: grid; place-items: center; height: 170px; border-radius: 7px; background: var(--surface); overflow: hidden; }
+.growth-media img, .growth-media video { max-width: 100%; max-height: 170px; }
+.growth-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.growth-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 11px; border: 1px solid var(--line); border-radius: 9px; }
+.growth-list li > span { flex: 1 1 260px; min-width: 0; display: grid; gap: 3px; white-space: pre-line; }
+.growth-list li[data-status="sent"] > small, .growth-list li[data-expired="false"] > small, .growth-list li[data-state="started"] > small, .growth-list [data-verdict="go"] { color: var(--success); }
+.growth .growth-on { color: var(--success); }
+.growth-list [data-verdict="stop"] { color: var(--danger); }
+.growth-foot { justify-content: space-between; }
+.growth .growth-title { align-items: center; }
+.growth-posts { display: grid; gap: 10px; }
+.growth-list li[data-expired="true"] > small, .growth-list li[data-status="missed"] > small, .growth-list li[data-status="unknown"] > small { color: var(--wait); }
+.growth-kinds button { padding: 8px 14px; }
+.growth-pick button small { color: var(--muted); }
+.growth-paper { display: grid; gap: 12px; }
+.growth-paper > div:first-child { display: grid; gap: 4px; }
+.growth-paper[data-picture="true"] { grid-template-columns: minmax(0, 1fr) 210px; }
+.growth-channels { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.growth-channels > li { display: grid; gap: 9px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.growth-channels > li > div:not(.growth-row) { display: flex; align-items: center; gap: 11px; min-height: 30px; }
+.growth-channels li span { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.growth-account { padding: 8px 0 0 37px; border-top: 1px solid var(--line); }
+.growth-account label { flex: 1; min-width: 0; }
+@media (max-width: 760px) { .growth-paper[data-picture="true"] { grid-template-columns: minmax(0, 1fr); } }

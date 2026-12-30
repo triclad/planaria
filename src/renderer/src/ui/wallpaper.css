@@ -1,0 +1,16 @@
+.app { isolation: isolate; position: relative; }
+.wallpaper {
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: -1;
+  opacity: var(--preview-background, var(--visibility));
+}
+.wallpaper > :is(video, canvas, img) { width: 100%; height: 100%; object-fit: cover; }
+.app:has(> .wallpaper) .main { background: color-mix(in srgb, var(--surface) 36%, transparent); }
+.app:has(> .wallpaper) .inspector { background: color-mix(in srgb, var(--panel) 50%, transparent); }
+.app:has(> .wallpaper) :is(.sidebar,footer) { background: color-mix(in srgb, var(--shell) 36%, transparent); }
+.preferences .background-fields { border-block: 1px solid var(--line); padding-bottom: 12px; }
+.preferences .background-fields .preference-row { border: 0; padding-bottom: 6px; }
+.preferences .background-fields label.preference-row { padding-top: 4px; }
+.preferences .media-actions { display: flex; justify-content: flex-end; align-items: center; gap: 5px; }
+.preferences .media-actions input[hidden] { display: none; }
+.preferences .media-actions button { min-width: 0; max-width: 100%; }
+.preferences .media-actions button.icon { flex: none; }

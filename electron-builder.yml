@@ -36,9 +36,9 @@ electronLanguages: [en, zh_TW, zh_CN, zh-TW, zh-CN]
 # whole repository to the app. scripts/check-contents.mjs stops a package that carries more than it should.
 afterPack: scripts/check-contents.mjs
 mac:
-  files: [package.json, "!node_modules/node-pty/prebuilds/win32-*/**"]
+  files: [package.json, resources/icon-mac.png, "!node_modules/node-pty/prebuilds/win32-*/**"]
   category: public.app-category.developer-tools
-  icon: resources/icon.png
+  icon: resources/icon-mac.png   # made by tools/app-icon/mac.py
   target: [dmg]
   # Signed with NGMOB's Developer ID and notarized by Apple when the five secrets are there, ad-hoc signed and
   # clearly marked when they are not. scripts/pack-mac.mjs decides; see docs/mac-package.md. The hardened
@@ -47,6 +47,7 @@ mac:
   entitlements: resources/entitlements.mac.plist
   entitlementsInherit: resources/entitlements.mac.plist
   extendInfo:
+    NSMicrophoneUsageDescription: Planaria uses the microphone when you choose local voice input to dictate text.
     NSAppleEventsUsageDescription: A command or agent in a Planaria terminal wants to control another app.
 dmg:
   format: ULFO   # LZFSE: smaller than the default zlib image, opens on macOS 10.11 and later

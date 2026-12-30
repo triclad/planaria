@@ -46,13 +46,14 @@ const day = i => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10)
 const wave = i => Math.round(60 + i * 2 + 22 * Math.sin(i / 1.6))
 const setup = { keyEvents: [{ eventName: 'purchase', countingMethod: 'ONCE_PER_EVENT' }], customDimensions: [] }
 const online = { charts: [], created: 0 }
+const own = []
 net.fetch = async (url, init) => {
   assert.equal(init.headers.Authorization, 'Bearer phx_' + 'a'.repeat(32))
   assert(url.startsWith('https://eu.posthog.com/api/projects/4100/'))
   const body = init.body && JSON.parse(init.body)
   if (url.endsWith('/query/')) {
     const sql = body.query.query
-    if (!sql.includes('GROUP BY')) return Response.json({ results: [[1840, 2210, 6120, 9400, 1510, 1900, 6300, 8100]] })
+    if (!sql.includes('GROUP BY')) return Response.json({ results: [[1840, 2210, 6120, 9400, 1510, 1900, 6300, 8100, 'Europe/Berlin']] })
     if (sql.includes('ORDER BY label')) return Response.json({ results: Array.from({ length: 28 }, (_, i) => [day(i), wave(i), wave(i) * 3]) })
     return Response.json({ results: sample.map((name, i) => [name, 900 - i * 190, 600 - i * 130]) })
   }
@@ -61,13 +62,15 @@ net.fetch = async (url, init) => {
   assert(url.endsWith('/dashboards/77/'))
   return Response.json({ id: 77, tiles: online.charts.map(id => ({ insight: { id } })) })
 }
+// The app's own panel can only be pressed by a person. A window that counts as hidden asks with the system dialog, which this script answers.
+require('electron').BrowserWindow.prototype.isVisible = () => false
 dialog.showMessageBox = async (_win, options) => {
   asked.push(options.message)
   if (!/^Read GA4 · /.test(options.message)) {
     assert.match(options.message, / · Workshop$/)
     return { response: 1 }
   }
-  assert(options.detail.includes('Property 12345'))
+  assert(options.detail.includes('Property · 12345'))
   approvals++
   return { response: 1 }
 }
@@ -100,7 +103,17 @@ global.fetch = async (url, init) => {
         rows: rows.map(([value, values]) => ({ dimensionValues: by ? [{ value }] : undefined, metricValues: values.map(n => ({ value: String(n) })) })) }
     }) })
   }
+  if (url === 'https://analyticsdata.googleapis.com/v1beta/properties/12345/metadata') {
+    return Response.json({ dimensions: [{ apiName: 'country', uiName: 'Country', category: 'Geography' }, { apiName: 'customEvent:plan_type', uiName: 'Plan type', category: 'Custom', customDefinition: true }],
+      metrics: [{ apiName: 'totalRevenue', uiName: 'Total revenue', category: 'Revenue', type: 'TYPE_CURRENCY' }] })
+  }
   assert.equal(url, 'https://analyticsdata.googleapis.com/v1beta/properties/12345:runReport')
+  if (request.dimensions[0].name === 'customEvent:plan_type') {
+    own.push(request)
+    return Response.json({ rowCount: 2, metadata: { timeZone: 'Asia/Singapore', currencyCode: 'SGD' }, dimensionHeaders: request.dimensions,
+      metricHeaders: request.metrics.map(m => ({ ...m, type: m.name === 'totalRevenue' ? 'TYPE_CURRENCY' : 'TYPE_FLOAT' })),
+      rows: [['pro', 420.5, .64], ['free', 0, .31]].map(([value, ...values]) => ({ dimensionValues: [{ value }], metricValues: values.map(n => ({ value: String(n) })) })) })
+  }
   assert.equal(request.dateRanges[0].startDate, '7daysAgo')
   assert.equal(request.dimensions[0].name, 'eventName')
   queries++
@@ -161,7 +174,7 @@ async function check(main) {
     throw Error('Could not enter ' + profiles[slot].name)
   }
   let a = await enter(main, 0)
-  await click(a, 'button.subitem', 'Resources')
+  await click(a, '[data-part=resources]')
   await wait(a, 'document.querySelectorAll("[data-resource]").length === 14')
   await click(a, '[data-resource="aws"]')
   await change(a, 'Resource target', '000000000000')
@@ -188,19 +201,19 @@ async function check(main) {
   await button(a, 'Save report')
   await wait(a, 'document.querySelector(".ga4-reports [role=status]")?.innerText.includes("saved")')
   await click(a, 'button[aria-label="Close release"]')
-  await click(a, '.subitem', 'Analytics')
+  await click(a, '[data-part=numbers]')
   await wait(a, '!!document.querySelector(".board-single")')
   await single(a)
   await wait(a, 'document.querySelector("[aria-label=\\"Report template\\"]")?.value==="events"')
   const b = await enter(a, 1)
-  await click(b, '.subitem', 'Analytics')
+  await click(b, '[data-part=numbers]')
   await wait(b, '!!document.querySelector(".board-single")')
   await single(b)
   await wait(b, 'document.querySelector(".ga4-reports")?.innerText.includes("Choose a GA4 property")')
   assert.equal(await js(b, 'document.querySelector("[aria-label=\\"Date range\\"]").value'), '28')
   assert.equal(await js(b, '(async()=> (await window.planaria.resources.view("paper-board")).bindings.length)()'), 0)
   a = await enter(b, 0)
-  await click(a, '.subitem', 'Analytics')
+  await click(a, '[data-part=numbers]')
   await wait(a, '!!document.querySelector(".board-single")')
   await single(a)
   await button(a, 'Run report')
@@ -234,6 +247,34 @@ async function check(main) {
   await wait(a, 'document.querySelector(".board-now")?.innerText.includes("generate_lead")')
   assert.deepEqual(setup.keyEvents.map(row => row.eventName), ['purchase', 'sign_up', 'generate_lead'])
 
+  // A report of the owner's own: all fields, a custom dimension, a filter, saved as a card and read.
+  await click(a, '[data-do="new-own"]')
+  await click(a, '[data-do="fields"]')
+  await wait(a, '!!document.querySelector("option[value=\\"customEvent:plan_type\\"]")')
+  await change(a, 'Name', 'Revenue by plan')
+  await change(a, 'Split by', 'customEvent:plan_type')
+  await change(a, 'Number 1', 'totalRevenue')
+  await change(a, 'Number 2', 'engagementRate')
+  await change(a, 'Filter field', 'country')
+  await change(a, 'Filter text', 'Singapore')
+  await js(a, 'document.querySelector(".own-form").scrollIntoView({block:"center"})')
+  await shot(a, 'own-report-form')
+  await click(a, '[data-do="save-own"]')
+  await wait(a, 'document.querySelectorAll("[data-own]").length===1')
+  await click(a, '[data-do="run-own"]')
+  await wait(a, 'document.querySelector("[data-own]")?.innerText.includes("420.50")')
+  assert(await js(a, 'document.querySelector("[data-own]").innerText.includes("64%")'))
+  await js(a, 'document.querySelector("[data-own]").scrollIntoView({block:"center"})')
+  await shot(a, 'own-report')
+  assert.deepEqual(own[0].dimensionFilter, { filter: { fieldName: 'country', stringFilter: { matchType: 'CONTAINS', value: 'Singapore', caseSensitive: false } } })
+  await click(a, '[data-do="read"]')
+  await wait(a, 'document.querySelector("[data-do=read]")?.disabled===false')
+  assert.equal(own.length, 2)
+  await click(a, '[data-do="edit-own"]')
+  await change(a, 'Name', 'Paid plans')
+  await click(a, '[data-do="save-own"]')
+  await wait(a, 'document.querySelector("[data-own]")?.innerText.includes("Paid plans")')
+
   await click(a, 'button[data-source="posthog"]')
   await change(a, 'PostHog region', 'eu')
   await change(a, 'Project ID', '4100')
@@ -249,10 +290,10 @@ async function check(main) {
   await shot(a, 'board-posthog')
   assert.deepEqual([online.created, online.charts.length], [1, 6])
   assert(!(await js(a, '(async()=>JSON.stringify(await window.planaria.dashboard.view("paper-board")))()')).includes('phx_'))
-  assert.deepEqual(asked.slice(-5), ['Read the GA4 dashboard', 'Read GA4 settings', 'Change GA4 settings', 'Read PostHog', 'Create a PostHog dashboard'].map(text => text + ' · Workshop'))
+  assert.deepEqual(asked.slice(-8), ['Read the GA4 dashboard', 'Read GA4 settings', 'Change GA4 settings', 'Read GA4 fields', 'Read a GA4 report', 'Read the GA4 dashboard', 'Read PostHog', 'Create a PostHog dashboard'].map(text => text + ' · Workshop'))
   for (const win of BrowserWindow.getAllWindows()) win.hide()
   await pause(400)
-  console.log('PASS · 14 services, two profiles, saved settings, simulated report, blocked identity mismatch, both dashboards and GA4 settings')
+  console.log('PASS · 14 services, two profiles, saved settings, simulated report, blocked identity mismatch, both dashboards, GA4 settings and an own GA4 report')
   app.exit(0)
 }
 app.once('browser-window-created', (_event, win) => win.webContents.once('did-finish-load', () => {

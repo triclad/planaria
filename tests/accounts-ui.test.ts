@@ -44,7 +44,8 @@ describe('Profile accounts', () => {
     expect(html).toContain('&lt;b&gt;Sample&lt;/b&gt;')
     expect(html).toContain('sample-team/example')
     const expired = editor({ saved: currentAccount(verified, now) })
-    expect(expired).toContain('Expired')
+    // Only the list is old. The account stays connected, with the time of its last check.
+    expect(expired).toMatch(/data-status="expired"[^>]*>Connected · Last checked /)
     expect(expired).not.toContain('sample-team/example')
     for (const status of ['failed', 'unverified'] as const) {
       expect(editor({ saved: { ...verified, status } })).not.toContain('accounts-inventory')

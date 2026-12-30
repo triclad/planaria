@@ -3,7 +3,8 @@ import { lstatSync } from 'node:fs'
 import { delimiter, isAbsolute, join } from 'node:path'
 import type { NativeIdentity } from '../domain/accounts'
 import { ga4Days, ga4Templates, type Ga4Binding, type Ga4Config, type Ga4Report } from '../domain/ga4'
-import { boardDays, cards, hasChange, parseChange, type Board, type BoardDays, type BoardNote, type Card, type CardId, type Ga4Change, type Ga4Setup } from '../domain/dashboard'
+import { boardDays, cards, fieldId, hasChange, parseChange, parseReports, type Board, type BoardDays, type BoardNote, type Card, type CardId, type Ga4Catalog, type Ga4CatalogField, type Ga4Change, type Ga4Setup, type Live, type NumberKind, type OwnReport, type OwnResult } from '../domain/dashboard'
+import type { LoopReader } from '../domain/loop'
 import { boundedJson, object, type Fields } from './bounded-json'
 import { ReleaseError, requireRelease } from '../release/manifest'
 import { gcloudCommand, profileProgram } from './tool-folders'
@@ -85,6 +86,7 @@ function bearer(value: unknown) {
 export const mayNotEdit = 'Allow changes to Google Analytics for this profile first, or bind a service account that is an Editor of the property.'
 export const analyticsOff = 'Turn on the Google Analytics APIs in the quota project, then check again.'
 const badResponse = 'Unexpected Google response. Check the GA4 report and try again.'
+export const firebaseOff = 'Add Firebase to the quota project, then check again.'
 type Request = (url: string, init: RequestInit) => Promise<Response>
 export type GoogleDeps = { gcloud: Gcloud; fetch: Request }
 async function google(request: Request, url: string, token: string, denied: string, body?: Fields, quota?: string, invalid = badResponse) {
@@ -104,7 +106,11 @@ async function google(request: Request, url: string, token: string, denied: stri
     // Google names a switched-off interface in the answer. Nothing else of the answer is used or shown.
     const off = response.status === 403 && await boundedJson(response).then(body => /"SERVICE_DISABLED"/.test(JSON.stringify(body)), () => false)
     if (off && url.startsWith('https://analytics')) throw new ReleaseError(analyticsOff)
+    if (off && url.startsWith('https://firebase.')) throw new ReleaseError(firebaseOff)
     if (!response.bodyUsed) await response.body?.cancel().catch(() => {})
+    // Firebase is already in this project, which is what was asked for.
+    if (response.status === 409 && url.endsWith(':addFirebase')) return { done: true }
+    if (response.status === 404 && url.endsWith('/analyticsDetails')) throw new ReleaseError(analyticsUnlinked)
     if (response.status === 401) throw new ReleaseError('Google authorization expired. Reauthorize this profile.')
     if (response.status === 429) throw new ReleaseError('Google quota exceeded. Try again later.')
     if (response.status >= 500) throw new ReleaseError('Google service unavailable. Try again later.')
@@ -167,6 +173,11 @@ export async function serviceAccountToken(env: NodeJS.ProcessEnv, serviceAccount
   return googleToken(scoped, googleIdentity({ account, serviceAccount }), deps, scope, 'Unexpected Google response. Try again.')
 }
 
+/** A token for BigQuery from the named profile's own gcloud sign-in, after checking whose it is. */
+export function bigqueryToken(env: NodeJS.ProcessEnv, identity: NativeIdentity, deps: GoogleDeps = { gcloud: runGcloud, fetch }): Promise<string> {
+  return googleToken(profileEnv(env, 'Open a named profile to use its gcloud sign-in.'), googleIdentity(identity), deps, 'https://www.googleapis.com/auth/bigquery', 'Unexpected Google response. Try again.')
+}
+
 const inventoryApi = {
   gcp: {
     endpoint: 'https://cloudresourcemanager.googleapis.com/v3/projects:search',
@@ -184,6 +195,97 @@ const inventoryApi = {
     denied: 'Check the Analytics Admin API, property access and quota project.'
   }
 } as const
+
+/** Firebase names its running work with one or more parts, such as operations/… or workflows/…. Only such a path is asked for again. */
+const operationName = (name: unknown): name is string => typeof name === 'string' && name.length <= 400 &&
+  /^(?:projects\/[a-z0-9-]+\/)?(?:operations|workflows)(?:\/(?!\.+(?:\/|$))[\w.=~-]+)+$/.test(name)
+
+export const analyticsUnlinked = 'This Firebase project has no Google Analytics yet. Turn it on once on Firebase’s page, then try again.'
+export const streamRefused = 'Google did not make the measurement ID. Your Google account must own the Firebase project and may edit its Analytics account.'
+export const firebaseRefused = 'Google did not add Firebase. Accept the Firebase terms and check project access.'
+/**
+ * Add Firebase to one Google Cloud project whose Firebase interface was switched on. Google wants its terms accepted on
+ * its own page first, once per Google account, and answers 403 until then. This cannot be fully undone.
+ */
+export async function addFirebase(env: NodeJS.ProcessEnv, project: string, input: NativeIdentity,
+  deps: GoogleDeps = { gcloud: runGcloud, fetch }, pause = (ms: number) => new Promise<void>(done => { setTimeout(done, ms) })) {
+  const identity = googleIdentity({ ...input, quotaProject: project })
+  requireRelease(identity.quotaProject, 'Enter a Google Cloud project ID for quota.')
+  const token = await googleToken(profileEnv(env, 'Open a named profile to use its gcloud sign-in.'), { account: identity.account }, deps,
+    'https://www.googleapis.com/auth/cloud-platform', invalidInventory)
+  const root = 'https://firebase.googleapis.com/v1beta1/'
+  const ask = (path: string, body?: Fields) => google(deps.fetch, root + path, token, firebaseRefused, body, project, invalidInventory)
+  let work: Fields | undefined
+  // An interface that was switched on a moment ago still answers “off” for a while.
+  for (let tries = 12; !work; tries--) {
+    try { work = await ask('projects/' + project + ':addFirebase', {}) } catch (error) {
+      if (tries <= 1 || !(error instanceof ReleaseError) || error.message !== firebaseOff) throw error
+      await pause(10_000)
+    }
+  }
+  const { name } = work
+  for (let tries = 60; work.done !== true; tries--) {
+    requireRelease(operationName(name), invalidInventory)
+    requireRelease(tries > 0, 'Google service unavailable. Try again later.')
+    await pause(3000)
+    work = await ask(name)
+  }
+  requireRelease(!work.error, firebaseRefused)
+}
+
+/**
+ * A website stream and its public G- number, made through the Firebase project. Google blocks gcloud's sign-in for
+ * Analytics itself, but Firebase takes the ordinary Google Cloud sign-in and adds a stream for each website it knows.
+ * Asking twice for the same name gives the same number.
+ */
+export async function makeWebStream(env: NodeJS.ProcessEnv, project: string, input: NativeIdentity, site: { name: string; url: string },
+  deps: GoogleDeps = { gcloud: runGcloud, fetch }, pause = (ms: number) => new Promise<void>(done => { setTimeout(done, ms) })): Promise<{ measurementId: string; propertyId: string; label: string }> {
+  const identity = googleIdentity({ ...input, quotaProject: project })
+  requireRelease(identity.quotaProject, 'Enter a Google Cloud project ID for quota.')
+  const token = await googleToken(profileEnv(env, 'Open a named profile to use its gcloud sign-in.'), { account: identity.account }, deps,
+    'https://www.googleapis.com/auth/cloud-platform', invalidInventory)
+  const root = 'https://firebase.googleapis.com/v1beta1/', home = 'projects/' + project
+  const ask = (path: string, body?: Fields) => google(deps.fetch, root + path, token, streamRefused, body, project, invalidInventory)
+  const finish = async (work: Fields) => {
+    const { name } = work
+    for (let tries = 40; work.done !== true; tries--) {
+      requireRelease(operationName(name), invalidInventory)
+      requireRelease(tries > 0, 'Google service unavailable. Try again later.')
+      await pause(3000)
+      work = await ask(name)
+    }
+    requireRelease(!work.error, streamRefused)
+  }
+  const { analyticsProperty: property } = await ask(home + '/analyticsDetails')
+  requireRelease(object(property) && typeof property.id === 'string' && /^[1-9]\d{0,19}$/.test(property.id), analyticsUnlinked)
+  const propertyId = property.id
+  const find = async () => {
+    let page = ''
+    for (let n = 0; n < 20; n++) {
+      const { apps, nextPageToken } = await ask(home + '/webApps?pageSize=100' + (page && '&pageToken=' + encodeURIComponent(page)))
+      const app = (Array.isArray(apps) ? apps as Fields[] : []).find(row => row?.displayName === site.name && row.state !== 'DELETED')
+      if (app) return typeof app.appId === 'string' && /^[\w:.-]{1,200}$/.test(app.appId) ? app.appId : undefined
+      if (typeof nextPageToken !== 'string' || !nextPageToken) return
+      page = nextPageToken
+    }
+  }
+  let app = await find()
+  if (!app) {
+    await finish(await ask(home + '/webApps', { displayName: site.name, appUrls: [site.url] }))
+    // A new app can take a moment to show in the list.
+    for (let tries = 0; tries < 6 && !(app = await find()); tries++) await pause(3000)
+  }
+  requireRelease(app, 'Google has not made the measurement ID yet. Try again in a few minutes.')
+  for (let tries = 0; tries < 12; tries++) {
+    const { measurementId } = await ask(home + '/webApps/' + app + '/config')
+    if (typeof measurementId === 'string' && /^G-[A-Z0-9]{4,12}$/.test(measurementId))
+      return { measurementId, propertyId, label: typeof property.displayName === 'string' && property.displayName ? property.displayName : propertyId }
+    // Linking the same property once more makes Google add the streams that are still missing.
+    if (tries === 3) await finish(await ask(home + ':addGoogleAnalytics', { analyticsPropertyId: propertyId }))
+    else await pause(5000)
+  }
+  throw new ReleaseError('Google has not made the measurement ID yet. Try again in a few minutes.')
+}
 
 export const invalidInventory = 'Unexpected Google inventory response. Try again.'
 
@@ -298,9 +400,14 @@ export async function ga4RealtimeCount(env: NodeJS.ProcessEnv, binding: Ga4Bindi
 const totalMetrics = ['activeUsers', 'sessions', 'screenPageViews', 'keyEvents']
 const topRows = 10
 const dataDenied = 'Check the Analytics Data API, property ID, Viewer access, analytics.readonly scope and quota project.'
+export const readerOutside = 'Google Analytics does not let Planaria’s reading address in yet. Open Google Analytics under Accounts and add the address shown there as a Viewer.'
+const refusal = (target: Ga4Binding) => target.serviceAccount ? readerOutside : dataDenied
 
-function table(data: Fields, dimension: string | undefined, metrics: readonly string[]) {
+function table(data: Fields, dimension: string | undefined, metrics: readonly string[], signed = false) {
   const { dimensionHeaders = [], metricHeaders, rows = [], rowCount = 0 } = data
+  // Without a dimension Google leaves the headers out as well when there is nothing to count yet.
+  if (!dimension && metricHeaders === undefined && data.dimensionHeaders === undefined && data.rows === undefined && rowCount === 0 &&
+    /^analyticsData#run(?:Realtime)?Report$/.test(String(data.kind))) return { total: 0, rows: [] }
   requireRelease(Array.isArray(dimensionHeaders) && Array.isArray(metricHeaders) && Array.isArray(rows) && typeof rowCount === 'number' &&
     dimensionHeaders.map(row => row?.name).join() === (dimension ?? '') && metricHeaders.map(row => row?.name).join() === metrics.join(), badResponse)
   return { total: rowCount, rows: (rows as Fields[]).map(row => {
@@ -309,11 +416,25 @@ function table(data: Fields, dimension: string | undefined, metrics: readonly st
     requireRelease(typeof label === 'string' && Array.isArray(cells) && cells.length === metrics.length, badResponse)
     const values = (cells as Fields[]).map(cell => {
       const value = typeof cell?.value === 'string' && cell.value !== '' ? Number(cell.value) : NaN
-      requireRelease(Number.isFinite(value) && value >= 0, badResponse)
+      requireRelease(Number.isFinite(value) && (signed || value >= 0), badResponse)
       return value
     })
     return { label: label.replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, 200), values }
   }) }
+}
+
+/** What Google says about the numbers themselves: the time zone of their days, and what is missing from them. */
+function remarks(reports: Fields[]): { timeZone?: string; notes: BoardNote[] } {
+  const notes = new Set<BoardNote>()
+  let timeZone: string | undefined
+  for (const { metadata } of reports) {
+    if (!object(metadata)) continue
+    if (typeof metadata.timeZone === 'string' && /^[\w/+:.-]{1,80}$/.test(metadata.timeZone)) timeZone = metadata.timeZone
+    if (metadata.subjectToThresholding === true) notes.add('thresholded')
+    if (metadata.dataLossFromOtherRow === true) notes.add('otherRow')
+    if (Array.isArray(metadata.samplingMetadatas) && metadata.samplingMetadatas.length) notes.add('sampled')
+  }
+  return { timeZone, notes: [...notes] }
 }
 
 /** Fill the chosen cards. Totals are asked for on their own: visitors of single days or rows must never be added up. */
@@ -335,22 +456,13 @@ export async function readGa4Board(env: NodeJS.ProcessEnv, binding: Ga4Binding, 
   // Google takes at most five reports in one call.
   for (let i = 0; i < requests.length; i += 5) {
     const part = requests.slice(i, i + 5)
-    const answer = await google(deps.fetch, url, token, dataDenied, { requests: part }, target.quotaProject)
+    const answer = await google(deps.fetch, url, token, refusal(target), { requests: part }, target.quotaProject)
     requireRelease(Array.isArray(answer.reports) && answer.reports.length === part.length && answer.reports.every(object), badResponse)
     reports.push(...answer.reports as Fields[])
   }
   const [now, before] = reports.slice(0, 2).map(report => table(report, undefined, totalMetrics).rows[0]?.values ?? totalMetrics.map(() => 0))
-  const notes = new Set<BoardNote>()
-  let timeZone: string | undefined
-  for (const { metadata } of reports) {
-    if (!object(metadata)) continue
-    if (typeof metadata.timeZone === 'string' && /^[\w/+:.-]{1,80}$/.test(metadata.timeZone)) timeZone = metadata.timeZone
-    if (metadata.subjectToThresholding === true) notes.add('thresholded')
-    if (metadata.dataLossFromOtherRow === true) notes.add('otherRow')
-    if (Array.isArray(metadata.samplingMetadatas) && metadata.samplingMetadatas.length) notes.add('sampled')
-  }
   return {
-    source: 'ga4', target: target.propertyId, days, at: Date.now(), timeZone, notes: [...notes],
+    source: 'ga4', target: target.propertyId, days, at: Date.now(), ...remarks(reports),
     totals: totalMetrics.map((metric, i) => ({ metric, value: now[i], before: before[i] })),
     cards: wanted.map((id, i): Card => {
       const { dimension, metrics } = cards[id].ga4
@@ -360,6 +472,103 @@ export async function readGa4Board(env: NodeJS.ProcessEnv, binding: Ga4Binding, 
         return { ...row, label: row.label.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3') }
       }) }
     })
+  }
+}
+
+/** Every field this property can report on, with the owner's custom dimensions and metrics. */
+export async function readGa4Catalog(env: NodeJS.ProcessEnv, binding: Ga4Binding, deps: GoogleDeps = { gcloud: runGcloud, fetch }): Promise<Ga4Catalog> {
+  const target = ga4Binding(binding), token = await googleToken(profileEnv(env), target, deps)
+  const data = await google(deps.fetch, 'https://analyticsdata.googleapis.com/v1beta/properties/' + target.propertyId + '/metadata', token, refusal(target), undefined, target.quotaProject)
+  const text = (value: unknown) => typeof value === 'string' ? value.replace(/[\x00-\x1f\x7f-\x9f]|\p{Bidi_Control}/gu, ' ').trim().slice(0, 100) : ''
+  const list = (rows: unknown): Ga4CatalogField[] => {
+    requireRelease(Array.isArray(rows) && rows.every(object), badResponse)
+    // A metric with a blocked reason holds costs or revenue that this account may not see.
+    return (rows as Fields[]).flatMap(row => !fieldId(row.apiName) || (Array.isArray(row.blockedReasons) && row.blockedReasons.length) ? []
+      : [{ id: row.apiName, name: text(row.uiName) || row.apiName, group: text(row.category) || 'Other', ...(row.customDefinition === true ? { custom: true as const } : {}) }])
+  }
+  return { propertyId: target.propertyId, dimensions: list(data.dimensions), metrics: list(data.metrics) }
+}
+
+const inOrder = /^(?:date|year|month|week|yearMonth|yearWeek|day|dayOfWeek|hour)$/
+const kindOf = (id: string, type: unknown): NumberKind => /Rate(?::|$)/.test(id) ? 'percent' : type === 'TYPE_CURRENCY' ? 'money' : type === 'TYPE_SECONDS' ? 'seconds' : 'number'
+/** Each report is asked for on its own. Google refuses some pairs of fields, and one such report must not take the others with it. */
+export async function readGa4Reports(env: NodeJS.ProcessEnv, binding: Ga4Binding, wanted: OwnReport[], board: BoardDays,
+  deps: GoogleDeps = { gcloud: runGcloud, fetch }): Promise<OwnResult[]> {
+  const target = ga4Binding(binding), reports = parseReports(wanted)
+  requireRelease(boardDays.includes(board), 'Choose the cards and period of this dashboard.')
+  if (!reports.length) return []
+  const token = await googleToken(profileEnv(env), target, deps)
+  const url = 'https://analyticsdata.googleapis.com/v1beta/properties/' + target.propertyId + ':runReport'
+  const read = async (report: OwnReport): Promise<OwnResult> => {
+    const { dimension, metrics, filter, chart } = report, days = report.days ?? board, ids = metrics.map(row => row.id)
+    const byLabel = { dimension: { dimensionName: dimension.id } }
+    const match = filter && { filter: { fieldName: filter.field.id, stringFilter: { matchType: filter.match === 'contains' ? 'CONTAINS' : 'EXACT', value: filter.value, caseSensitive: false } } }
+    const base = { report, days, at: Date.now() }
+    try {
+      const data = await google(deps.fetch, url, token, refusal(target), {
+        dateRanges: [{ startDate: days + 'daysAgo', endDate: 'yesterday' }], dimensions: [{ name: dimension.id }], metrics: ids.map(name => ({ name })),
+        ...(match ? { dimensionFilter: filter!.match === 'not' ? { notExpression: match } : match } : {}),
+        orderBys: inOrder.test(dimension.id) ? [byLabel] : [{ metric: { metricName: ids[0] }, desc: true }, byLabel], limit: String(inOrder.test(dimension.id) ? 100 : chart === 'bars' ? topRows : 50)
+      }, target.quotaProject)
+      const { rows, total } = table(data, dimension.id, ids, true), currency = object(data.metadata) ? data.metadata.currencyCode : undefined
+      return { ...base, ...remarks([data]), ...(typeof currency === 'string' && /^[A-Z]{3}$/.test(currency) ? { currency } : {}), more: total > rows.length,
+        kinds: (data.metricHeaders as Fields[]).map((row, i) => kindOf(ids[i], row.type)),
+        rows: dimension.id === 'date' ? rows.map(row => ({ ...row, label: row.label.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3') })) : rows }
+    } catch (error) {
+      if (!(error instanceof ReleaseError)) throw error
+      return { ...base, notes: [], kinds: [], rows: [], more: false, error: error.message.startsWith('GA4 rejected the report') ? fieldsRefused : error.message }
+    }
+  }
+  const results: OwnResult[] = []
+  for (let i = 0; i < reports.length; i += 5) results.push(...await Promise.all(reports.slice(i, i + 5).map(read)))
+  return results
+}
+export const fieldsRefused = 'Google cannot combine these fields, or one of them no longer exists. Change the fields and try again.'
+
+/** The last 30 minutes, from the realtime reports. Visitors of single minutes or rows are never added up. */
+export async function readGa4Live(env: NodeJS.ProcessEnv, binding: Ga4Binding, deps: GoogleDeps = { gcloud: runGcloud, fetch }): Promise<Live> {
+  const target = ga4Binding(binding), token = await googleToken(profileEnv(env), target, deps)
+  const url = 'https://analyticsdata.googleapis.com/v1beta/properties/' + target.propertyId + ':runRealtimeReport'
+  const ask = async (metric: string, dimension?: string, limit = 8) => {
+    const answer = await google(deps.fetch, url, token, refusal(target), { metrics: [{ name: metric }], ...(dimension ? { dimensions: [{ name: dimension }], orderBys: [{ metric: { metricName: metric }, desc: true }], limit: String(limit) } : {}) }, target.quotaProject)
+    return table(answer, dimension, [metric]).rows
+  }
+  const [all, minutes, pages, events, countries] = await Promise.all([ask('activeUsers'), ask('activeUsers', 'minutesAgo', 30), ask('screenPageViews', 'unifiedScreenName'), ask('eventCount', 'eventName'), ask('activeUsers', 'country')])
+  const by = new Map(minutes.map(row => [Number(row.label), row.values[0]]))
+  const list = (id: Live['lists'][number]['id'], rows: typeof pages) => ({ id, rows: rows.map(row => ({ label: row.label, value: row.values[0] })) })
+  return { source: 'ga4', target: target.propertyId, at: Date.now(), visitors: all[0]?.values[0] ?? 0, minutes: Array.from({ length: 30 }, (_, i) => by.get(29 - i) ?? 0),
+    lists: [list('pages', pages), list('events', events), list('countries', countries)] }
+}
+
+/** The days around a version, from the same property and sign-in as the dashboard. */
+export function ga4Loop(env: NodeJS.ProcessEnv, binding: Ga4Binding, deps: GoogleDeps = { gcloud: runGcloud, fetch }): LoopReader {
+  const target = ga4Binding(binding)
+  const metrics = ['totalUsers']
+  const ask = async (requests: Fields[]) => {
+    const token = await googleToken(profileEnv(env), target, deps)
+    const answer = await google(deps.fetch, 'https://analyticsdata.googleapis.com/v1beta/properties/' + target.propertyId + ':batchRunReports', token, refusal(target), { requests }, target.quotaProject)
+    requireRelease(Array.isArray(answer.reports) && answer.reports.length === requests.length && answer.reports.every(object), badResponse)
+    const reports = answer.reports as Fields[], { timeZone, notes } = remarks(reports)
+    return { reports, timeZone, notes }
+  }
+  return {
+    async daily(days) {
+      const { reports, timeZone, notes } = await ask([{ dateRanges: [{ startDate: days + 'daysAgo', endDate: 'yesterday' }], dimensions: [{ name: 'date' }], metrics: [{ name: 'totalUsers' }],
+        orderBys: [{ dimension: { dimensionName: 'date' } }], limit: '100' }])
+      return { timeZone, notes, rows: table(reports[0], 'date', metrics).rows.map(({ label, values }) => {
+        requireRelease(/^\d{8}$/.test(label), badResponse)
+        return { day: label.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3'), visitors: values[0] }
+      }) }
+    },
+    async people(spans, event) {
+      const only = event ? { dimensionFilter: { filter: { fieldName: 'eventName', stringFilter: { matchType: 'EXACT', value: event, caseSensitive: true } } } } : undefined
+      const { reports, notes } = await ask(spans.flatMap(({ from, to }) => {
+        const all = { dateRanges: [{ startDate: from, endDate: to }], metrics: [{ name: 'totalUsers' }] }
+        return only ? [all, { ...all, ...only }] : [all]
+      }))
+      const value = (at: number) => table(reports[at], undefined, metrics).rows[0]?.values[0] ?? 0
+      return { notes, counts: only ? [{ visitors: value(0), matched: value(1) }, { visitors: value(2), matched: value(3) }] : [{ visitors: value(0) }, { visitors: value(1) }] }
+    }
   }
 }
 

@@ -10,9 +10,9 @@ import { launch } from './drive-app.mjs'
 
 const [, , folder, language = 'zh-CN', executable] = process.argv
 const labels = {
-  'zh-CN': ['终端', '快捷检查', '系统环境', '添加已有产品', '切换侧边栏'],
-  'zh-TW': ['終端機', '快速檢查', '系統環境', '加入現有產品', '切換側邊欄'],
-  en: ['Terminal', 'Quick checks', 'System environment', 'Add product', 'Toggle sidebar']
+  'zh-CN': ['终端', '快捷命令', '系统环境', '添加已有产品', '切换侧边栏'],
+  'zh-TW': ['終端機', '快捷命令', '系統環境', '加入現有產品', '切換側邊欄'],
+  en: ['Terminal', 'Quick commands', 'System environment', 'Add an existing folder', 'Toggle sidebar']
 }
 const [title, checks, system, add, collapse] = labels[language]
 if (process.platform === 'win32') throw new Error('This walk requires a POSIX shell.')
@@ -73,9 +73,19 @@ const done = () => w.until('document.querySelector("[data-action=terminal-resume
 const tabs = () => w.js('document.querySelectorAll(".terminal-tabs .tab").length')
 const sessions = () => w.js('window.planaria.sessions.list()')
 const select = id => w.click(undefined, '.terminal-tabs [data-session="' + id + '"]')
+const resizeWindow = async (width, height) => {
+  await app.main.evaluate(electron + '.BrowserWindow.getAllWindows()[0].setSize(' + width + ',' + height + ')')
+  // The dock commits new panel bounds after the native resize. The terminal's own
+  // ResizeObserver can only fit xterm once that second layout has taken place.
+  await w.until(`(() => {
+    const stage = document.querySelector('.layout-stage')
+    const panel = document.querySelector('.terminal-panel')
+    return window.innerWidth === ${width} && stage.dataset.expanded === 'false' &&
+      Math.abs(panel.getBoundingClientRect().right - stage.getBoundingClientRect().right) <= 1
+  })()`, 'the dock to fill the resized window')
+}
 const noOverflow = async () => {
-  // innerWidth can change before ResizeObserver fits xterm. Check the first completed layout
-  // after that observer, without polling for a passing width or allowing extra overflow.
+  // Measure after xterm's observer without polling for a passing scroll width.
   const sizes = await w.js(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
     resolve(['.terminal-toolbar','.terminal-tabs','.terminal-panel'].map(selector=>{
       const el = document.querySelector(selector)
@@ -117,6 +127,20 @@ try {
   assert.equal(await w.js('document.querySelector("[data-action=terminal-check]").ariaLabel'), checks)
   assert.equal(await w.js('document.querySelector("[data-action=terminal-check] option[value=status]")===null'), true)
   const first = await w.js(active)
+  assert.equal(await w.js('document.querySelector("[data-action=terminal-check] option[value=\\"put:changes\\"]")===null'), true)
+  await w.click(undefined, '.terminal-panel .terminal-voice')
+  await w.until('document.querySelector(".voice-draft .voice-anchor:popover-open")', 'voice input on terminal draft', 6)
+  await w.type('.voice-draft input', 'echo $((5 + 7))')
+  await w.shot('terminal-voice')
+  await w.click(undefined, '.voice-draft button.primary')
+  await line('local $ echo $((5 + 7))')
+  assert.equal(await w.js(rows + '.includes("12")'), false)
+  await enter()
+  await line('12')
+  await choose('put:clear')
+  await line('local $ clear')
+  await enter()
+  await w.until(rows + '.filter(Boolean).join("|")==="local $"', 'a command that ran only after Enter', 8)
   assert.equal((await sessions())[0].panel.directory, home)
   if (testSdk) {
     await say('gcloud --version')
@@ -207,15 +231,14 @@ try {
   await say('echo $((n * 10))')
   await line('60')
   await click('terminal-expand')
-  await app.main.evaluate(electron + '.BrowserWindow.getAllWindows()[0].setSize(840,580)')
-  await w.until('window.innerWidth <= 850')
+  await resizeWindow(840, 580)
   await noOverflow()
   await choose('node')
   await done()
   await noOverflow()
   await click('terminal-dismiss')
-  await app.main.evaluate(electron + '.BrowserWindow.getAllWindows()[0].setSize(1280,820)')
-  await w.until('window.innerWidth >= 1200')
+  await resizeWindow(1280, 820)
+  await noOverflow()
   await w.click(collapse)
   await click('terminal-icon')
   await w.until('!' + visible)

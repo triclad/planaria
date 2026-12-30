@@ -13,6 +13,8 @@ configuration. When Claude Code starts in Chrome, Planaria checks that it opened
 > **Status: preview.** There is no public download yet. Pictures show fictional accounts unless they say otherwise.
 > You can run it from source on a Mac today. Sign-in through a linked Chrome passed our simulated checks; we have not yet
 > repeated a real launch with it.
+>
+> [Nightly builds](https://github.com/triclad/planaria/releases) include source archives and SHA-256 checksums. See the [terminal workbench](docs/terminal-workbench.md) for the new workflow.
 
 ## What it does
 

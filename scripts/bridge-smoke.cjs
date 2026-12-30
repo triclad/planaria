@@ -1,6 +1,6 @@
 // Local Electron smoke test of the MCP bridge: the real window, launcher, socket, worktrees and terminals. The coding tools
 // are stand-ins that speak MCP like the real ones, so no plan is used. Pass a packaged app.asar as the first argument to test that.
-const { app, BrowserWindow, dialog, webContents } = require('electron')
+const { app, BrowserWindow, dialog, safeStorage, webContents } = require('electron')
 const assert = require('node:assert/strict')
 const { execFileSync, spawn } = require('node:child_process')
 const fs = require('node:fs')
@@ -57,8 +57,15 @@ const call = async (name, args) => (await ask('tools/call', { name, arguments: a
 for (const agent of ['claude', 'codex']) fs.writeFileSync(path.join(dir, 'bin', agent),
   '#!/bin/sh\nELECTRON_RUN_AS_NODE=1 exec ' + JSON.stringify(process.execPath) + ' ' + JSON.stringify(path.join(dir, 'bin/stand-in.cjs')) + ' ' + agent + ' "$@"\n', { mode: 0o700 })
 
+// Nothing of a test may reach the login keychain: macOS would wait for an answer and stop the whole test.
+safeStorage.isEncryptionAvailable = () => true
+safeStorage.encryptString = text => Buffer.from(text)
+safeStorage.decryptString = data => data.toString()
+
 const asked = []
 let answer = 1
+// The app's own panel can only be pressed by a person. A window that counts as hidden asks with the system dialog, which this script answers.
+require('electron').BrowserWindow.prototype.isVisible = () => false
 dialog.showMessageBox = async (_win, options) => { asked.push(options); return { response: answer } }
 
 const pause = ms => new Promise(r => setTimeout(r, ms))
@@ -132,11 +139,17 @@ async function check(main) {
   await wait(win, '/contact-form/.test(document.body.innerText)')
   await shot(win, 'bridge-sessions')
 
+  const before = asked.length
+  const added = await gemini.ask('tools/call', { name: 'add_task', arguments: { product: 'paper-board', title: 'Check the form again', detail: 'After a week' } })
+  assert.match(added.content[0].text, /The owner decides/)
+  assert.deepEqual((await gemini.call('list_tasks', { product: 'paper-board' })).tasks.map(row => [row.title, row.stage, row.writtenBy]), [['Check the form again', 'todo', 'assistant']])
+  assert.equal(asked.length, before)
+
   await js(win, 'window.planaria.setup.get().then(({prefs})=>window.planaria.setup.save({...prefs,bridge:false})).then(()=>1)')
   assert.match((await gemini.call('status')).refused, /switched off/)
   gemini.end()
   for (const w of BrowserWindow.getAllWindows()) w.hide()
-  console.log('PASS · off by default, switched on, declined task, Gemini → Claude → Codex and back in one worktree, switched off')
+  console.log('PASS · off by default, switched on, declined task, Gemini → Claude → Codex and back in one worktree, a follow-up written down, switched off')
   app.exit(0)
 }
 app.once('browser-window-created', (_event, win) => win.webContents.once('did-finish-load', () => {

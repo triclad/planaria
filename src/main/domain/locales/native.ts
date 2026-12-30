@@ -1,6 +1,11 @@
 import { translate, type Language, type Messages, type Parameters } from '../language'
 
 export const nativeMessages: Messages = {
+  'Refine this task with AI?': ['用 AI 提炼这项任务？', '用 AI 精煉這項任務？'],
+  'Claude Code or Codex will receive the text below and use your plan. No task will start.': ['将以下内容发给 Claude Code 或 Codex，会使用你的账号额度。本次只生成建议，不会启动任务。', '將以下內容傳給 Claude Code 或 Codex，會使用你的帳戶額度。本次只產生建議，不會啟動任務。'],
+  'Start Claude Code in this worktree?': ['在此工作树中启动 Claude Code？', '在此工作樹中啟動 Claude Code？'],
+  'New worktree': ['新建工作树', '新增工作樹'],
+  'The assistant can edit files here and use your plan. Review the instructions before continuing.': ['助手可以修改这里的文件，并使用账号额度。请核对以下指令。', '助理可以修改這裡的檔案並使用帳戶額度，請先核對以下指令。'],
   'Cancel': ['取消', '取消'],
   'Continue': ['继续', '繼續'],
   'Approve once': ['仅批准本次', '僅核准這次'],

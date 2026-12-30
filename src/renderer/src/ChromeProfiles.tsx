@@ -1,10 +1,12 @@
+import { Button, Segment, SegmentedControl, onEnter } from './ui'
 import { ErrorText } from './ErrorText'
 import { appMessages } from '../../main/domain/locales/app'
 import { onboardingMessages } from '../../main/domain/locales/onboarding'
 import { useText } from './i18n'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { SessionProfile } from '../../main/domain/model'
 import type { ChromeProfile } from '../../main/browser/profiles'
+import { ChromeLogo } from './ChromeLogo'
 import { Icon } from './Icon'
 
 export function ChromeProfiles({ onSave }: { onSave: (list: SessionProfile[]) => void }) {
@@ -16,6 +18,9 @@ export function ChromeProfiles({ onSave }: { onSave: (list: SessionProfile[]) =>
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [named, setNamed] = useState(true)
+  const firstField = useRef<HTMLInputElement>(null)
+  // Switching back with the arrow keys should leave focus on the segment.
+  useLayoutEffect(() => { firstField.current?.focus() }, [])
   const selected = list?.find((profile) => profile.directory === directory)
 
   async function run(work: () => Promise<void>) {
@@ -39,16 +44,16 @@ export function ChromeProfiles({ onSave }: { onSave: (list: SessionProfile[]) =>
 
   return (
     <section className="profiles">
-      <div className="segmented">
-        <button data-kind="named" aria-pressed={named} disabled={busy} onClick={() => { setNamed(true); setError('') }}><Icon name="user" />{t('Named profile')}</button>
-        <button data-kind="chrome" aria-pressed={!named} disabled={busy} onClick={() => { setNamed(false); setError('') }}><Icon name="globe" />{t('Chrome profile')}</button>
-      </div>
+      <SegmentedControl label={t('Profile type')}>
+        <Segment data-kind="named" selected={named} disabled={busy} onClick={() => { setNamed(true); setError('') }}><Icon name="user" />{t('Named profile')}</Segment>
+        <Segment data-kind="chrome" selected={!named} disabled={busy} onClick={() => { setNamed(false); setError('') }}><ChromeLogo/>{t('Chrome profile')}</Segment>
+      </SegmentedControl>
       {named ? <>
         <p>{on('Name the profile. Next, review tools and sign-ins in this window.')}</p>
-        <input autoFocus aria-label={t('Profile name')} placeholder={t('Profile name')} disabled={busy} maxLength={100}
+        <input ref={firstField} aria-label={t('Profile name')} placeholder={t('Profile name')} disabled={busy} maxLength={100}
           value={name} onChange={e => setName(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && !busy && name.trim()) void create() }}/>
-        <button className="primary" disabled={!name.trim() || busy} onClick={create}>{t('Create and open')}<Icon name="arrow" /></button>
+          onKeyDown={e => onEnter(e, () => { if (!busy && name.trim()) void create() })}/>
+        <Button variant="primary" disabled={!name.trim() || busy} onClick={create}>{t('Create and open')}<Icon name="arrow" /></Button>
       </> : <>
         <p>{on('Link a Chrome profile. Sign-in, sign-up and payment pages open there.')}</p>
         {list && (list.length ? <>
@@ -61,16 +66,16 @@ export function ChromeProfiles({ onSave }: { onSave: (list: SessionProfile[]) =>
             ))}
           </select>
           <div className="actions">
-            <button className="primary" disabled={!selected || busy} onClick={create}>{t('Open session profile')}<Icon name="arrow" /></button>
-            <button disabled={!selected || busy} onClick={() => run(() => window.planaria.profiles.open(directory, selected?.email))}>{t('Open Chrome')}<Icon name="external" /></button>
+            <Button variant="primary" disabled={!selected || busy} onClick={create}>{t('Open session profile')}<Icon name="arrow" /></Button>
+            <Button disabled={!selected || busy} onClick={() => run(() => window.planaria.profiles.open(directory, selected?.email))}>{t('Open Chrome')}<Icon name="external" /></Button>
           </div>
         </> : <p>{t('No profiles found. Open Chrome once, then refresh.')}</p>)}
-        <button className={list ? 'ghost' : 'primary'} disabled={busy} onClick={() => load()}>
+        <Button variant={list ? 'ghost' : 'primary'} disabled={busy} onClick={() => load()}>
           {busy ? t('Loading…') : list ? t('Refresh profiles') : t('Load Chrome profiles')}<Icon name="arrow" />
-        </button>
+        </Button>
       </>}
       {error && <div className="error" role="alert"><ErrorText message={error}/>
-        {!named && <button onClick={() => load(true)}>{t('Choose Chrome folder…')}</button>}
+        {!named && <Button onClick={() => load(true)}>{t('Choose Chrome folder…')}</Button>}
       </div>}
     </section>
   )

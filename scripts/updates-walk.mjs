@@ -1,5 +1,6 @@
 // Isolate all versions, installers and network responses. Real packaged renderer, IPC, PTY and process exits.
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -51,6 +52,10 @@ const launchOptions = { command: binary ? resolve(binary) : createRequire(import
   env: { PATH: bin + ':/usr/bin:/bin', ANDROID_HOME: join(home, 'android'), JAVA_HOME: undefined, ZDOTDIR: home,
     XDG_CONFIG_HOME: join(home, '.config'), CLOUDSDK_CONFIG: join(home, '.config/gcloud'), GH_CONFIG_DIR: join(home, '.config/gh'),
     SHELL: process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash' } }
+// The same rule as the app's own, in src/main/updates/desktop.ts.
+const signature = binary && process.platform === 'darwin' ?
+  spawnSync('/usr/bin/codesign', ['-dv', '--verbose=4', resolve(binary, '../../..')], { encoding: 'utf8' }).stderr : ''
+const signed = /^Authority=Developer ID Application: /m.test(signature) && /^Identifier=com\.ngmob\.planaria$/m.test(signature)
 const app = await launch(launchOptions)
 const electron = 'process.getBuiltinModule("module").createRequire(' + JSON.stringify(resolve('package.json')) + ')("electron")'
 const pass = name => console.log('PASS  ' + name)
@@ -107,15 +112,25 @@ try {
   pass('Check the paused channel and each local SDK independently without starting an installer')
 
   await app.main.evaluate('globalThis.__feed=' + JSON.stringify(release))
-  await click('updates-auto')
+  await click('updates-refresh')
   await wait('[data-action=updates-download]')
   await finished()
   assert.ok(await app.main.evaluate('globalThis.__queries.every(([url,c,r])=>c==="omit" && r==="error" && !url.includes("1.0.0"))'))
   assert.equal(installed(), '1.0.0')
   await w.shot('available')
+  // Opted in, the same offer starts by itself. A copy without the publisher's signature stops there and says why.
+  // A signed Mac app does try. Its updater has no network here, so the download fails and nothing becomes ready.
+  if (signed) await app.main.evaluate(electron + '.session.fromPartition("electron-updater",{cache:false}).setProxy({proxyRules:"http://127.0.0.1:9"})')
   await click('updates-auto')
+  await wait('.update-planaria[data-stage=' + (signed ? 'available' : 'manual') + '] .update-problem')
+  await finished()
+  assert.equal(await w.js('window.planaria.updates.get().then(s=>s.app.error)'), signed ? 'download' : 'signature')
+  await click('updates-auto')
+  await click('updates-refresh')
+  await wait('[data-action=updates-download]')
+  await finished()
   assert.equal(JSON.parse(readFileSync(join(home, 'app-data/updates.json'), 'utf8')).automatic, false)
-  pass('Opt in to automatic checks and display the correct platform update with no download')
+  pass('Show the right platform update, and start it unasked only after opting in')
 
   await w.click(undefined, '[data-tool=android] [data-action=tool-review]')
   await w.see('sdkmanager --sdk_root=')
@@ -176,6 +191,15 @@ try {
   await click('updates-back')
   assert.equal(await w.js(q('[data-action=updates-confirm]') + '===null'), true)
   assert.equal(await w.js('window.planaria.updates.get().then(s=>s.app.stage)'), 'available')
+  await click('updates-close')
+  await app.main.evaluate(electron + '.BrowserWindow.getAllWindows()[0].webContents.send("updates:changed",' +
+    JSON.stringify({ ...snapshot, app: { ...snapshot.app, stage: 'ready', restartAt: Date.now() + 45_000 } }) + ')')
+  await wait('.update-notice [data-action=update-later]')
+  await w.shot('notice')
+  await click('update-later')
+  await app.main.evaluate(electron + '.BrowserWindow.getAllWindows()[0].webContents.send("updates:changed",' + JSON.stringify(snapshot) + ')')
+  await w.until('!document.querySelector(".update-notice")')
+  await click('updates')
   pass('Display simulated download progress and decline restart without invoking an OS installer')
 
   await app.main.evaluate('globalThis.__feed={...globalThis.__feed,update:{...globalThis.__feed.update,sha512:"bad"},linux:{...globalThis.__feed.linux,update:{},also:{url:"invalid",update:{}}}}')

@@ -96,7 +96,7 @@ function realKey(letter) {
 
 try {
   await step('Open the window', 'real', async () => {
-    w = await app.attach(); await w.see('产品旅程')
+    w = await app.attach(); await w.see('新建产品')
     const shown = await w.js('document.querySelector("footer .app-version")?.innerText ?? ""')
     const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
     if (shown !== 'Planaria ' + version) throw new Error('The window says “' + shown + '”, the package is ' + version)

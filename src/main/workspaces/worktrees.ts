@@ -116,9 +116,9 @@ export interface CreatedWorktree {
 // Worktrees in separate profile roots still share repository refs and the Git config lock.
 const creating = new Map<string, Promise<CreatedWorktree>>()
 
-export async function createWorktree(repo: string, root: string, wanted: string, run: Git = git, namespace = ''): Promise<CreatedWorktree> {
+export async function createWorktree(repo: string, root: string, wanted: string, run: Git = git, namespace = '', base: 'default' | 'checkout' = 'default'): Promise<CreatedWorktree> {
   const previous = creating.get(repo)
-  const next = async () => addWorktree(repo, root, wanted, run, namespace)
+  const next = async () => addWorktree(repo, root, wanted, run, namespace, base)
   const pending = previous ? previous.then(next, next) : next()
   creating.set(repo, pending)
   try {
@@ -128,7 +128,7 @@ export async function createWorktree(repo: string, root: string, wanted: string,
   }
 }
 
-async function addWorktree(repo: string, root: string, wanted: string, run: Git, namespace: string): Promise<CreatedWorktree> {
+async function addWorktree(repo: string, root: string, wanted: string, run: Git, namespace: string, base: 'default' | 'checkout'): Promise<CreatedWorktree> {
   const parent = join(root, slugify(basename(repo)))
   const taken = new Set<string>()
   for (const w of await listWorktrees(repo, run)) {
@@ -142,7 +142,11 @@ async function addWorktree(repo: string, root: string, wanted: string, run: Git,
 
   const name = uniqueName(wanted, taken)
   const branch = `planaria/${namespace}${name}`
-  const baseRef = await defaultBaseRef(repo, run)
+  // Product-defined steps belong to the currently checked-out revision. Use
+  // the branch name for normal merge checks, or the exact commit if detached.
+  const baseRef = base === 'checkout'
+    ? (await run(['symbolic-ref', '--short', 'HEAD'], repo).catch(() => run(['rev-parse', '--verify', 'HEAD'], repo))).trim()
+    : await defaultBaseRef(repo, run)
   mkdirSync(parent, { recursive: true })
   const path = join(parent, name)
   await run(['worktree', 'add', '--no-track', '-b', branch, path, `${baseRef}^{commit}`], repo)

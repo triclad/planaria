@@ -54,6 +54,11 @@ licence file in the app. Those marked * are listed because packing leaves their 
 | lazy-val * | MIT | By Vladimir Krivosheev; the package has no copyright line |
 | graceful-fs, sax * | [Blue Oak Model License 1.0.0](https://blueoakcouncil.org/license/1.0.0) | None given |
 
+## Names and logos
+
+The Google Chrome logo is a trademark of Google LLC. Planaria shows it only beside the Chrome that the owner linked. Planaria is
+not made, sponsored or endorsed by Google.
+
 ## Launchkit and the Python inside it
 
 `vendor/launchkit` is NGMOB's own Launchkit, copied from its repository; its README says from where and what was left out.

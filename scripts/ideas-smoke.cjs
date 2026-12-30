@@ -32,6 +32,8 @@ const externalTitle = 'Ask HN: How do you review a fictional release checklist?'
 const externalLink = 'https://news.ycombinator.com/item?id=9999999988888'
 let requests = 0
 let approvals = 0
+// The app's own panel can only be pressed by a person. A window that counts as hidden asks with the system dialog, which this script answers.
+require('electron').BrowserWindow.prototype.isVisible = () => false
 dialog.showMessageBox = async (_win, opts) => {
   assert.equal(opts.message, 'Start public research with codex?')
   assert.match(opts.detail, /Exclude evidence/)
@@ -117,7 +119,7 @@ async function openProfile(main, profile) {
   return win
 }
 async function discover(win) {
-  await click(win, 'button.subitem', 'Product ideas')
+  await click(win, '[data-action=ideas]')
   await wait(win, 'document.querySelectorAll("dialog.ideas[open] .discover-hypothesis").length >= 3')
 }
 async function preview(win) {

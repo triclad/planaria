@@ -6,10 +6,10 @@ import { validIntegrity } from '../src/main/domain/update-asset.ts'
 import { trialServices, validReceipt, validTrial } from '../src/main/domain/account-trial.ts'
 
 export const languages = ['zh-CN', 'zh-TW', 'en']
-export const flows = { registration: 5, checklist: 14, infrastructure: 18, terminal: 8, updates: 7, menu: 8, signin: 11, enrollment: 18, browser: 11 }
+export const flows = { registration: 5, checklist: 14, infrastructure: 18, terminal: 8, updates: 7, menu: 8, signin: 12, enrollment: 18, browser: 12, panes: 10 }
 /** Walked once, in the language of the script: the workbench in all three, then an idea to a public site, a domain, and
  * a guided first setup. The outside services in them are stand-ins. scripts/real-launch.mjs is the one without any. */
-export const single = { workbench: 1, launch: 16, domain: 10, guided: 17 }
+export const single = { workbench: 1, launch: 17, domain: 10, guided: 17 }
 export const releaseSteps = ['typecheck', 'tests', 'mac-image', 'mac-signature', 'assisted-startup',
   ...languages.flatMap(language => Object.keys(flows).map(key => key + '-' + language)), ...Object.keys(single)]
 const digest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
@@ -47,7 +47,7 @@ export function buildInputs(root = '.') {
 
 export function testInputs(root = '.') {
   return fingerprint(root, ['tests', 'vitest.config.mts', ...['release-check', 'release-policy', 'release-page', 'check-mac', 'assisted-trial',
-    'mac-download', 'desktop-updates', 'drive-app', 'linked-chrome', 'registration-lab', 'enrollment-cases', 'infrastructure-walk', 'workbench-walk', 'terminal-walk', 'updates-walk', 'menu-walk', 'signin-walk', 'browser-walk', 'browser-extension-fixture',
+    'mac-download', 'desktop-updates', 'drive-app', 'linked-chrome', 'registration-lab', 'enrollment-cases', 'infrastructure-walk', 'workbench-walk', 'terminal-walk', 'updates-walk', 'menu-walk', 'media-check', 'panes-walk', 'extensions-walk', 'signin-walk', 'browser-walk', 'browser-extension-fixture',
     'walkthrough', 'domain-walk', 'guided-walk', 'test-keychain'].map(name => 'scripts/' + name + '.mjs'), 'scripts/guided-stand-ins'])
 }
 

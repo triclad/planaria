@@ -1,3 +1,4 @@
+import { Button } from './ui'
 import { ErrorText } from './ErrorText'
 import { useRef, useState } from 'react'
 import { ideaDate, type IdeaDraft, type Signal, type SignalSource } from '../../main/domain/ideas'
@@ -117,10 +118,10 @@ export function DiscoveryResults({ results, source, query, profile, capture }: R
           <small className="discover-url" title={signal.url}>{signal.url}</small>
         </div>
         <div className="discover-buttons">
-          <button type="button" disabled={!!opening} onClick={() => void open(signal)}>
+          <Button disabled={!!opening} onClick={() => void open(signal)}>
             {opening === signal.url ? t('Opening…') : t('Open source')}<Icon name="external" size={13}/>
-          </button>
-          <button type="button" onClick={() => capture(ideaFromSignal(query, signal, lang))}>{t('Capture idea')}<Icon name="arrow" size={13}/></button>
+          </Button>
+          <Button onClick={() => capture(ideaFromSignal(query, signal, lang))}>{t('Capture idea')}<Icon name="arrow" size={13}/></Button>
         </div>
         {failed === signal.url && <small className="error" role="alert">{t('Could not open this source in Planaria.')}</small>}
       </li>)}
@@ -167,13 +168,13 @@ function DiscoveryPanel({ profile, capture }: Props) {
         </select>
         <input ref={input} type="search" placeholder={t('Public keywords')} aria-label={t('Public topic')} aria-describedby="topic-info"
           autoComplete="off" spellCheck={false} disabled={busy} value={topic} onChange={e => { reset(); setTopic(e.target.value) }}/>
-        <button type="submit" className="primary" disabled={busy || !valid}><Icon name="search" size={14}/>{busy ? t('Searching…') : t('Search')}</button>
+        <Button type="submit" variant="primary" disabled={busy || !valid}><Icon name="search" size={14}/>{busy ? t('Searching…') : t('Search')}</Button>
       </div>
       <small id="topic-info">{t('Search sends only your keywords to {source}. Use 2–80 characters and leave out private details.', { source: t(sources[source].search) })}</small>
       <div className="discover-topics">
         <small>{t('Try')}</small>
-        {starters.map(({ topic }) => <button type="button" key={topic} disabled={busy}
-          onClick={() => { reset(); setTopic(topic); input.current?.focus() }}>{topic}</button>)}
+        {starters.map(({ topic }) => <Button key={topic} disabled={busy}
+          onClick={() => { reset(); setTopic(topic); input.current?.focus() }}>{topic}</Button>)}
       </div>
     </form>
     {busy && <small role="status">{t('Searching {source}…', { source: t(sources[source].name) })}</small>}
@@ -182,12 +183,12 @@ function DiscoveryPanel({ profile, capture }: Props) {
     <section className="discover-section">
       <div className="discover-heading"><h2>{t('Starter hypotheses')}</h2><small>{t('Available offline')}</small></div>
       <small>{t('Choose a hypothesis to edit the audience, proposed solution and first test.')}</small>
-      {starters.map(({ seed, icon }) => <button type="button" className="discover-hypothesis" key={seed.title}
+      {starters.map(({ seed, icon }) => <Button className="discover-hypothesis" key={seed.title}
         onClick={() => capture({ ...seed })}>
         <Icon name={icon} size={17}/>
         <span><small>{seed.audience}</small><strong>{seed.title}</strong><small>{seed.problem}</small></span>
         <Icon name="arrow" size={15}/>
-      </button>)}
+      </Button>)}
     </section>
   </div>
 }
