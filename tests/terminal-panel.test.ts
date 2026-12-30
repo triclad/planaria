@@ -5,7 +5,7 @@ import { basename, join } from 'node:path'
 import { unfinished } from '../src/main/domain/leaving'
 import { PlanariaService } from '../src/main/service'
 import { StateStore } from '../src/main/settings/store'
-import { terminalRequest } from '../src/main/domain/terminal'
+import { signInState, terminalRequest } from '../src/main/domain/terminal'
 import { signInAssistant, terminalProgram } from '../src/main/terminals/panel'
 import { profileRuntime } from '../src/main/terminals/profile-env'
 import { PtyManager, type PtyFactory } from '../src/main/terminals/pty-manager'
@@ -84,6 +84,44 @@ describe('profile assistant sign-in', () => {
     expect(row.panel?.assistantLogin).toBe(agent)
     child.exit({ exitCode: 0 })
     expect(() => service.resumeSession(row.id)).toThrow()
+  })
+})
+
+describe('sign-in outcome', () => {
+  it('reports success once, and says when a finished sign-in takes no more codes', () => {
+    const { manager, runtime, children, root } = fixture()
+    const bin = join(root, 'fixture-bin')
+    executable(bin, 'claude')
+    runtime!.env.PATH = bin
+    const finished = vi.fn()
+    const first = signInAssistant(manager, 'claude', finished)
+    expect(signInState(first)).toBe('waiting')
+    manager.write(first.id, 'example-code')
+    expect(children[0].write).toHaveBeenCalledWith('example-code')
+    children[0].exit({ exitCode: 1 })
+    expect(finished).not.toHaveBeenCalled()
+    expect(signInState(first)).toBe('failed')
+    manager.write(first.id, 'late-code')
+    expect(children[0].write).toHaveBeenCalledTimes(1)
+
+    const second = signInAssistant(manager, 'claude', finished)
+    expect(second.id).not.toBe(first.id)
+    children[1].exit({ exitCode: 0 })
+    expect(finished).toHaveBeenCalledTimes(1)
+    expect(signInState(second)).toBe('done')
+  })
+  it('counts a stopped sign-in as unfinished and ignores other terminals', () => {
+    const { manager, runtime, children, root, service } = fixture()
+    const bin = join(root, 'fixture-bin')
+    executable(bin, 'claude')
+    runtime!.env.PATH = bin
+    const finished = vi.fn()
+    const row = signInAssistant(manager, 'claude', finished)
+    manager.kill(row.id)
+    children[0].exit({ exitCode: 0 })
+    expect(signInState(row)).toBe('failed')
+    expect(finished).not.toHaveBeenCalled()
+    expect(signInState(service.openTerminal({}))).toBeUndefined()
   })
 })
 

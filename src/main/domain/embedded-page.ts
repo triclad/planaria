@@ -2,7 +2,8 @@ import { sessionUrl } from '../browser/site-url'
 import { pages } from './infrastructure'
 
 export type EmbeddedAction = 'back' | 'forward' | 'reload' | 'close' | 'show' | 'hide' | 'compact' | 'maximize'
-export type PagePurpose = 'signup' | 'login' | 'help' | 'site'
+export const duetPage = 'https://claude.ai/duet'
+export type PagePurpose = 'duet' | 'signup' | 'login' | 'help' | 'site'
 export interface EmbeddedState {
   key: number
   purpose: PagePurpose
@@ -39,6 +40,7 @@ const local = (url: URL) => loopback(url) || /^(?:127\.|0\.|10\.|192\.168\.|169\
 export function pageRules(input: string, purpose: PagePurpose) {
   const first = new URL(sessionUrl(input))
   if (googleOAuth(first)) throw new Error('Complete Google authorization on another device.')
+  if (purpose === 'duet' && first.href !== duetPage) throw new Error('Choose a secure provider URL.')
   if (purpose === 'signup' && ![pages.githubNew, pages.googleSignup, pages.cloudflareNew].some(site => site === first.href))
     throw new Error('Choose a supported registration page.')
   if (purpose !== 'site' && (first.protocol !== 'https:' || local(first))) throw new Error('Choose a secure provider URL.')

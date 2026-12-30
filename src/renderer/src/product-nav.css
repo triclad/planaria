@@ -1,0 +1,49 @@
+[data-color] { --tint: var(--muted); }
+[data-color="violet"] { --tint: #a78bfa; } [data-color="blue"] { --tint: #60a5fa; } [data-color="teal"] { --tint: #2dd4bf; } [data-color="green"] { --tint: #4ade80; }
+[data-color="yellow"] { --tint: #eab308; } [data-color="orange"] { --tint: #fb923c; } [data-color="red"] { --tint: #f87171; } [data-color="pink"] { --tint: #f472b6; }
+.product-icon { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; color: var(--tint); background: color-mix(in srgb, var(--tint) 20%, transparent); }
+.nav-products .product-icon svg { color: inherit; }
+.product { margin-bottom: 4px; }
+.product-row { display: flex; align-items: center; border-radius: 9px; }
+.product-row:hover, .product-row:focus-within { background: var(--hover); }
+.product-row.active { background: var(--active); }
+.product-row .item { flex: 1; min-width: 0; margin: 0; padding: 6px 4px; gap: 8px; background: transparent; }
+.product-row .item b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.product-row .icon { flex: none; width: 22px; height: 26px; min-height: 0; padding: 0; color: var(--muted); }
+.product-row .fold svg { transition: transform .12s; }
+.product-row .fold[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.product-row .look { display: none; }
+.product-row:hover .look, .product-row:focus-within .look { display: inline-grid; place-items: center; }
+.product-live { flex: none; padding-right: 8px; font-size: 11px; color: var(--muted); }
+.product-live[data-live="true"] { color: var(--success); }
+.product-live[data-live="true"]::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
+.product-row:hover .product-live, .product-row:focus-within .product-live { padding-right: 2px; }
+.nav-products button.part { display: flex; flex-wrap: wrap; width: 100%; min-height: 30px; padding: 4px 9px 4px 32px; gap: 0 8px; font-size: 13px; text-align: left; justify-content: flex-start; background: transparent; }
+.nav-products button.part:hover { background: var(--hover); }
+.part svg { flex: none; color: var(--muted); }
+.part span { flex: none; }
+/* A state that does not fit beside the name goes under it. It is never cut. */
+.part small { flex: 1 0 auto; max-width: 100%; text-align: right; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; white-space: normal; }
+.part[data-tone="good"] small { color: var(--success); }
+.part[data-tone="act"] small { color: var(--text); font-weight: 600; }
+.nav-products .section .icon { anchor-name: --add-product; }
+.add-product { position: fixed; position-anchor: --add-product; inset: auto; top: anchor(bottom); left: anchor(left); min-width: 180px; margin: 4px 0; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel, var(--control)); color: var(--text); }
+.add-product:popover-open { display: grid; }
+.add-product button { justify-content: flex-start; background: transparent; }
+.add-product button:hover { background: var(--hover); }
+.add-product hr { width: 100%; margin: 5px 0; border: 0; border-top: 1px solid var(--line); }
+.no-products { display: grid; gap: 6px; padding: 4px 6px; }
+.no-products button { justify-content: flex-start; }
+dialog.setup.product-look { width: 430px; height: fit-content; margin: auto; }
+.setup-body.single { grid-template-columns: minmax(0, 1fr); }
+.product-look form { display: grid; gap: 14px; padding: 16px 18px; }
+.product-look label { display: grid; gap: 6px; }
+.product-look fieldset { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; border: 0; }
+.product-look legend { margin-bottom: 6px; }
+.product-look fieldset button { padding: 4px; min-height: 0; background: transparent; border: 1px solid transparent; }
+.product-look fieldset button[aria-pressed="true"] { border-color: var(--focus); background: var(--active); }
+.product-swatch { width: 20px; height: 20px; border-radius: 50%; background: var(--tint); }
+.product-look p { margin: 0; color: var(--muted); }
+.publish nav .publish-checks { margin-top: auto; }
+.nav-products button.part[data-first] { position: relative; margin-top: 11px; }
+.nav-products button.part[data-first]::before { content: ""; position: absolute; inset: -6px 9px auto 32px; border-top: 1px solid var(--line); }

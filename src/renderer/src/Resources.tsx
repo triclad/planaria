@@ -1,3 +1,4 @@
+import { Button } from './ui'
 import { AccountBrowser } from './AccountBrowser'
 import { ErrorText } from './ErrorText'
 import { useEffect, useRef, useState } from 'react'
@@ -9,6 +10,7 @@ import { accountsMessages } from '../../main/domain/locales/accounts'
 import { toolsMessages } from '../../main/domain/locales/tools'
 import { useLanguage, useText } from './i18n'
 import { Icon } from './Icon'
+import { ServiceIcon } from './ServiceIcon'
 import './resources.css'
 
 interface Props {
@@ -49,7 +51,7 @@ export function ResourceList({ view, query, search, choose, setup }: ListProps) 
           value={query} onChange={e => search(e.target.value)}/>
       </label>
       <small>{t('{count} of {total} saved', { count: view.bindings.length, total: resourceIds.length })}</small>
-      <button type="button" onClick={setup}>{t('Cloud setup')}<Icon name="arrow" size={13}/></button>
+      <Button onClick={setup}>{t('Cloud setup')}<Icon name="arrow" size={13}/></Button>
     </div>
     {!matches.length && <p role="status">{t('No matches. Try a service name or clear the search.')}</p>}
     <div className="resource-groups">{groups.map(group => {
@@ -60,8 +62,9 @@ export function ResourceList({ view, query, search, choose, setup }: ListProps) 
           const service = providers[id]
           const saved = view.bindings.find(row => row.id === id)
           const stale = view.stale.includes(id)
-          return <button type="button" data-resource={id} key={id} title={saved?.target} onClick={() => choose(id)}>
-            <span>
+          return <Button data-resource={id} key={id} title={saved?.target} onClick={() => choose(id)}>
+            <ServiceIcon id={id} size={30}/>
+            <span className="resource-name">
               <strong>{service.name}</strong>
               <small>{saved?.target ?? ('native' in service ? service.native + ' · MCP · Chrome' : 'MCP · Chrome')}</small>
             </span>
@@ -69,7 +72,7 @@ export function ResourceList({ view, query, search, choose, setup }: ListProps) 
               {t(stale ? 'Rebind' : id === 'ga4' && view.lastGa4Read ? 'API read ✓' : methods[saved.via])}
             </span>}
             <Icon name="arrow" size={14}/>
-          </button>
+          </Button>
         })}
       </section>
     })}</div>
@@ -160,8 +163,8 @@ export function AccountChoice({ connection, saved, busy, blocked, target, select
       {identity.serviceAccount && <> · <bdi>{identity.serviceAccount}</bdi></>} · <bdi>{saved?.target}</bdi></small>}
     <div className="resource-toolbar">
       <strong>{t('Profile default')}</strong>
-      {configure && <button type="button" className="ghost" data-action="accounts" disabled={busy}
-        onClick={configure}>{t('Accounts & connections')}<Icon name="arrow" size={13}/></button>}
+      {configure && <Button variant="ghost" data-action="accounts" disabled={busy}
+        onClick={configure}>{t('Accounts & connections')}<Icon name="arrow" size={13}/></Button>}
     </div>
     {connection ? <>
       <div className="resource-default">
@@ -181,9 +184,9 @@ export function AccountChoice({ connection, saved, busy, blocked, target, select
             {row.label && row.label !== row.target ? row.label + ' · ' : ''}{row.target}{row.readOnly && ' · ' + t('View only')}
           </option>)}
         </select>
-        <button type="button" disabled={busy} data-action="discover" onClick={refresh}>
+        <Button disabled={busy} data-action="discover" onClick={refresh}>
           {t(rows ? 'Refresh resources' : 'Verify & list resources')}
-        </button>
+        </Button>
       </div>}
       {rows && connection.inventory?.truncated && <small>{t('Partial list. You can enter a missing target manually in Resources.')}</small>}
       {connection.reviewOnly ? <small>{t('This name is for web review only. Choose another connection method to bind a product.')}</small> :
@@ -194,8 +197,8 @@ export function AccountChoice({ connection, saved, busy, blocked, target, select
             <small>{saved && <span className="resource-warning">{t('Replaces')} <bdi>{saved.target}</bdi> · </span>}
               <bdi>{connection.account}</bdi> → <strong><bdi>{target}</bdi></strong>
             </small>
-            <button type="button" data-action="bind" disabled={busy || !canAdopt(connection, target, Date.now())}
-              onClick={bind}>{t(saved ? 'Replace product binding' : 'Bind to product')}</button>
+            <Button data-action="bind" disabled={busy || !canAdopt(connection, target, Date.now())}
+              onClick={bind}>{t(saved ? 'Replace product binding' : 'Bind to product')}</Button>
           </div>}
         </>}
     </> : <small>{t('Set up an account for this service or bind a target manually.')}</small>}
@@ -317,7 +320,7 @@ export function ResourceEditor({ id, view, update, scope, profile, agents, activ
 
   return <>
     <div className="resource-toolbar">
-      <button type="button" className="ghost resource-back" disabled={busy} onClick={back}><Icon name="arrow" size={14}/>{t('All resources')}</button>
+      <Button variant="ghost" className="resource-back" disabled={busy} onClick={back}><Icon name="arrow" size={14}/>{t('All resources')}</Button>
       <strong>{service.name}</strong>
       <small>{ga4 && view.lastGa4Read && !draft ? t('Last API read · {time}', { time: new Date(view.lastGa4Read).toLocaleString(lang) })
         : t(saved ? 'Saved · access unverified' : 'No binding')}</small>
@@ -344,7 +347,7 @@ export function ResourceEditor({ id, view, update, scope, profile, agents, activ
     {suggestion && suggestion !== target.trim() && <div className="resource-toolbar">
       {warning ? <small className="resource-warning" role="alert">{t('{service} · {value} in launch.yaml differs from {target} in Resources.',
         { service: service.name, value: suggestion, target: saved?.target ?? '' })}</small> : <small>launch.yaml · {suggestion}</small>}
-      <button type="button" disabled={busy} onClick={() => change({ target: suggestion })}>{t('Use from manifest')}</button>
+      <Button disabled={busy} onClick={() => change({ target: suggestion })}>{t('Use from manifest')}</Button>
     </div>}
     {profile.directory && (via === 'browser' || ga4) && <small>
       {t('Chrome profile')} · <bdi>{[profile.directory, profile.email].filter(Boolean).join(' · ')}</bdi>
@@ -367,12 +370,12 @@ export function ResourceEditor({ id, view, update, scope, profile, agents, activ
     </>}
     {draft && saved?.identity && <small className="resource-warning">{accountText('A manual save replaces the saved account reference.')}</small>}
     <div className="resource-buttons">
-      {saved && <button type="button" disabled={busy || !!draft} onClick={() => void act('unlink')}>{t('Unlink…')}</button>}
-      {draft && <button type="button" className="ghost" disabled={busy} onClick={() => {
+      {saved && <Button disabled={busy || !!draft} onClick={() => void act('unlink')}>{t('Unlink…')}</Button>}
+      {draft && <Button variant="ghost" disabled={busy} onClick={() => {
         setDraft(undefined); setError(''); setStatus('')
-      }}>{t('Discard edits')}</button>}
-      <button type="button" className="primary" disabled={busy || !valid || (!!saved && !draft)}
-        onClick={() => void act('save')}>{t(pending === 'save' ? 'Saving…' : 'Save binding')}</button>
+      }}>{t('Discard edits')}</Button>}
+      <Button variant="primary" disabled={busy || !valid || (!!saved && !draft)}
+        onClick={() => void act('save')}>{t(pending === 'save' ? 'Saving…' : 'Save binding')}</Button>
     </div>
     {error && <div className="error" role="alert"><ErrorText message={error}/></div>}
     {status && <small role="status">{t(status)}</small>}
@@ -380,14 +383,14 @@ export function ResourceEditor({ id, view, update, scope, profile, agents, activ
       <Icon name="globe" size={16}/>
       <small>{t('Service console')} · {profile.name}
         {!saved && t(' · Opens the service home until you save a target.')}</small>
-      <button type="button" data-action="open-console" disabled={busy || !profile.directory || (!!saved && !!draft)}
-        onClick={() => void act('open')}>{t('Open console')}<Icon name="external" size={13}/></button>
+      <Button data-action="open-console" disabled={busy || !profile.directory || (!!saved && !!draft)}
+        onClick={() => void act('open')}>{t('Open console')}<Icon name="external" size={13}/></Button>
     </div>
     {!profile.directory && <AccountBrowser profile={profile}/>}
     {via === 'native' && <div className="resource-buttons">
-      <button type="button" disabled={busy || !!draft} onClick={() => navigate(ga4 ? 'Analytics' : page)}>
+      <Button disabled={busy || !!draft} onClick={() => navigate(ga4 ? 'Analytics' : page)}>
         {t(ga4 ? 'Analytics' : page)}<Icon name="arrow" size={14}/>
-      </button>
+      </Button>
     </div>}
     {via === 'mcp' && <>
       <div className="resource-tools">
@@ -395,8 +398,8 @@ export function ResourceEditor({ id, view, update, scope, profile, agents, activ
         <select aria-label={t('Review agent')} value={agent} disabled={busy} onChange={e => setAgent(e.target.value as BrowserAgent)}>
           {(['codex', 'claude'] as const).map(a => <option key={a} value={a} disabled={!agents[a]}>{AGENT_LABELS[a]}</option>)}
         </select>
-        <button type="button" disabled={busy || !agents[agent] || !saved || stale || !!draft}
-          onClick={() => void act('review')}>{t('Review with agent…')}</button>
+        <Button disabled={busy || !agents[agent] || !saved || stale || !!draft}
+          onClick={() => void act('review')}>{t('Review with agent…')}</Button>
       </div>
       <small>{!agents[agent] && t('Install Codex or Claude Code first. ')}{t('A review can share project context and tool results and use agent quota. CLI permissions apply. Check each tool request.')}</small>
     </>}
@@ -427,7 +430,7 @@ function ProductResources(props: Props) {
     <small>{t('Local to this product in {name} across all worktrees. Saving a binding does not verify access.', { name: props.profile.name })}</small>
     {view ? id ? <ResourceEditor {...props} id={id} view={view} update={update} back={() => choose(undefined)}/> :
       <ResourceList view={view} choose={choose} query={query} search={search} setup={() => props.navigate('Cloud setup')}/> :
-      error ? <div className="error" role="alert"><ErrorText message={error}/><button onClick={() => setRetry(i => i + 1)}>{t('Try again')}</button></div> :
+      error ? <div className="error" role="alert"><ErrorText message={error}/><Button onClick={() => setRetry(i => i + 1)}>{t('Try again')}</Button></div> :
         <small role="status">{t('Loading resources…')}</small>}
   </div>
 }

@@ -1,3 +1,4 @@
+import { Button, ButtonPair, Dialog } from './ui'
 import { DialogControls } from './WindowControls'
 import { ErrorText } from './ErrorText'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
@@ -31,7 +32,6 @@ const message = (e: unknown) => String(e).replace(/^.*Error: /, '')
 export function NewProduct({ profile, agents, close, created, idea }: Props) {
   const lang = useLanguage()
   const t = useText(ideasMessages)
-  const dialog = useRef<HTMLDialogElement>(null)
   const brief = useRef<HTMLTextAreaElement>(null)
   const [root, setRoot] = useState('')
   // The starting brief stays in its original language. A language switch alone is not an edit.
@@ -57,7 +57,6 @@ export function NewProduct({ profile, agents, close, created, idea }: Props) {
   const separator = root.includes('\\') ? '\\' : '/'
 
   useEffect(() => {
-    dialog.current?.showModal()
     brief.current?.focus()
     void window.planaria.products.root().then(setRoot, (e: unknown) => setError(message(e)))
   }, [])
@@ -70,7 +69,11 @@ export function NewProduct({ profile, agents, close, created, idea }: Props) {
 
   const [leaving, setLeaving] = useState(false)
   const typed = draft !== (seed?.prompt ?? '') && draft !== undefined || name !== seed?.name || slug !== undefined
-  const dismiss = () => { if (busy) return; if (typed && !leaving) setLeaving(true); else close() }
+  const dismiss = () => {
+    if (busy) return
+    if (typed) setLeaving(current => !current)
+    else close()
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -94,13 +97,13 @@ export function NewProduct({ profile, agents, close, created, idea }: Props) {
     }
   }
 
-  return <dialog ref={dialog} className="setup new-product" aria-label={t('New product')}
-    onCancel={event => { event.preventDefault(); dismiss() }}>
+  return <Dialog className="setup new-product" aria-label={t('New product')}
+    dismissDisabled={busy} onDismiss={dismiss}>
     <form onSubmit={submit} autoComplete="off" aria-busy={busy}>
       <header>
         <strong>{t('New product')}</strong>
         <span className="path" title={profile?.name}><Icon name="layers" size={14}/>{profile?.name ?? t('Local')}</span>
-        <DialogControls name="create"><button data-window="close" type="button" className="icon" disabled={busy} aria-label={t('Close new product')} onClick={dismiss}><Icon name="close"/></button></DialogControls>
+        <DialogControls name="create" closeLabel={t('Close new product')}/>
       </header>
       <div className="new-product-body">
         {idea && <small>{t('From Ideas · Review the draft below. Research notes and source material stay in Ideas.')}</small>}
@@ -119,12 +122,12 @@ export function NewProduct({ profile, agents, close, created, idea }: Props) {
         <div className="brief">
           <div>
             <label htmlFor="product-brief">{t('What should it do?')}</label>
-            <button type="button" className="ghost" disabled={busy || prompt.includes(example) ||
+            <Button variant="ghost" disabled={busy || prompt.includes(example) ||
               prompt.length + example.length + 1 > 8000}
               onClick={() => {
                 setDraft(prompt.trim() ? prompt.trimEnd() + '\n' + example : undefined)
                 brief.current?.focus()
-              }}>{prompt.trim() ? t('Append example') : t('Use example')}</button>
+              }}>{prompt.trim() ? t('Append example') : t('Use example')}</Button>
           </div>
           <textarea name="prompt" id="product-brief" ref={brief} disabled={busy} aria-describedby="brief-info"
             value={prompt} onChange={e => setDraft(e.target.value)} placeholder={example} rows={3} maxLength={8000}/>
@@ -162,9 +165,9 @@ export function NewProduct({ profile, agents, close, created, idea }: Props) {
       </div>
       <div className="product-actions">
         {error && <div className="error" role="alert"><ErrorText message={error}/></div>}
-        {leaving && <div className="error" role="alert">{t('What you typed is not saved yet.')} <span className="actions">
-          <button type="button" onClick={() => setLeaving(false)}>{t('Keep editing')}</button>
-          <button type="button" data-action="discard" onClick={close}>{t('Discard and close')}</button></span></div>}
+        {leaving && <div className="error" role="alert">{t('What you typed is not saved yet.')} <ButtonPair>
+          <Button onClick={() => setLeaving(false)}>{t('Keep editing')}</Button>
+          <Button variant="danger" data-action="discard" onClick={close}>{t('Discard and close')}</Button></ButtonPair></div>}
         <div>
           <label>{t('Agent')}
             <select name="agent" value={agent} disabled={busy} onChange={e => setChoice(e.target.value as AgentKind | '')}>
@@ -172,15 +175,15 @@ export function NewProduct({ profile, agents, close, created, idea }: Props) {
               <option value="">{t('Starter only')}</option>
             </select>
           </label>
-          <button type="button" disabled={busy} className="ghost" onClick={dismiss}>{t('Cancel')}</button>
-          <button type="submit" className="primary" disabled={busy || !root}>
+          <Button disabled={busy} variant="ghost" onClick={dismiss}>{t('Cancel')}</Button>
+          <Button type="submit" variant="primary" disabled={busy || !root}>
             {busy ? t('Creating…') : agent ? t('Create & start {agent}', { agent: AGENT_LABELS[agent] }) : t('Create product')}<Icon name="arrow"/>
-          </button>
+          </Button>
         </div>
         <small>{t('Creates a local Git repo without publishing.')} {agent
           ? t('{agent} sends the brief to its provider. Charges may apply.', { agent: AGENT_LABELS[agent] })
           : t('You can start an agent later from the workspace.')}</small>
       </div>
     </form>
-  </dialog>
+  </Dialog>
 }

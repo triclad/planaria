@@ -13,7 +13,8 @@ export function resolveLanguage(setting: LanguageSetting, locales: readonly stri
   if (setting !== 'system') return setting
   for (const tag of locales) {
     try {
-      const locale = new Intl.Locale(tag.replaceAll('_', '-'))
+      // POSIX locales may carry an encoding or modifier, e.g. zh_TW.UTF-8.
+      const locale = new Intl.Locale(tag.split(/[.@]/, 1)[0].replaceAll('_', '-'))
       if (locale.language === 'en') return 'en'
       if (locale.language === 'zh' || locale.language === 'yue') {
         const script = locale.maximize().script

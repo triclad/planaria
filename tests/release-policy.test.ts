@@ -1,12 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { load } from 'js-yaml'
 import { describe, expect, it, vi } from 'vitest'
 import { trialServices, type TrialRequest } from '../src/main/domain/account-trial'
 import { automaticPassed, checkCandidate, checkWalk, languages, packageFolder, releaseBlockers, releaseSteps, requiredCases,
-  summary, type Candidate, type Report } from '../scripts/release-policy.mjs'
+  summary, testInputs, type Candidate, type Report } from '../scripts/release-policy.mjs'
 import { trialEnvironment, trialOptions, withLock } from '../scripts/assisted-trial.mjs'
 import { registrationLab } from '../scripts/registration-lab.mjs'
 import { releasePage } from '../scripts/release-page.mjs'
@@ -65,6 +65,17 @@ describe('local creation and the handoff boundary', () => {
 })
 
 describe('versioned Mac acceptance', () => {
+  it('requires a fresh verification when the menu audio and background checks change', () => {
+    const root = mkdtempSync(join(tmpdir(), 'planaria-suite-'))
+    try {
+      mkdirSync(join(root, 'tests'))
+      cpSync('vitest.config.mts', join(root, 'vitest.config.mts'))
+      cpSync('scripts', join(root, 'scripts'), { recursive: true })
+      const before = testInputs(root)
+      writeFileSync(join(root, 'scripts', 'media-check.mjs'), '// changed test')
+      expect(testInputs(root)).not.toBe(before)
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  })
   it('accepts only a matching package, application and working sources in a local output directory', () => {
     const check = (over: Partial<Candidate>) => checkCandidate({ ...candidate, ...over }, candidate.version,
       candidate.sourceSha256, candidate.packageSha256, candidate.appSha256)
@@ -85,8 +96,8 @@ describe('versioned Mac acceptance', () => {
     }
     const updates = Array.from({ length: 7 }, (_, i) => 'PASS  updates ' + i)
     const enrollment = Array.from({ length: 18 }, (_, i) => 'PASS  enrollment ' + i)
-    const browser = Array.from({ length: 11 }, (_, i) => 'PASS  browser ' + i)
-    const signin = Array.from({ length: 11 }, (_, i) => 'PASS  signin ' + i)
+    const browser = Array.from({ length: 12 }, (_, i) => 'PASS  browser ' + i)
+    const signin = Array.from({ length: 12 }, (_, i) => 'PASS  signin ' + i)
     const menu = Array.from({ length: 8 }, (_, i) => 'PASS  menu ' + i)
     const terminal = Array.from({ length: 8 }, (_, i) => 'PASS  terminal ' + i)
     for (const lang of languages) {
@@ -105,14 +116,14 @@ describe('versioned Mac acceptance', () => {
     }
     expect(() => checkWalk('workbench', 'PASS · window')).not.toThrow()
     expect(() => checkWalk('workbench', 'PASS  case 1')).toThrow()
-    for (const [id, total] of [['launch', 16], ['domain', 10], ['guided', 17]] as const) {
+    for (const [id, total] of [['launch', 17], ['domain', 10], ['guided', 17]] as const) {
       const lines = Array.from({ length: total }, (_, i) => 'PASS  ' + id + ' ' + i)
       expect(() => checkWalk(id, lines.join('\n'))).not.toThrow()
       expect(() => checkWalk(id, lines.slice(1).join('\n'))).toThrow()
       expect(() => checkWalk(id, [...lines, 'FAIL  real     late error'].join('\n'))).toThrow()
     }
     expect(() => checkWalk('registration-unexpected', rows.join('\n'))).toThrow()
-    expect(releaseSteps.reduce((total, step) => total + (/-zh-|-en$/.test(step) ? requiredCases(step) : 0), 0)).toBe(300)
+    expect(releaseSteps.reduce((total, step) => total + (/-zh-|-en$/.test(step) ? requiredCases(step) : 0), 0)).toBe(336)
   })
   it('blocks every missing, failed, incomplete or reordered step and future completions', () => {
     expect(automaticPassed(evidence(), candidate, 50)).toBe(true)
@@ -138,7 +149,7 @@ describe('versioned Mac acceptance', () => {
     const report = evidence()
     const file = 'dist/preview/mac-package.json'
     const accepted = releasePage(report, file)
-    expect(accepted).toContain('344 / 344')
+    expect(accepted).toContain('381 / 381')
     expect(accepted).toContain('<th>AI 与浏览器</th>')
     expect(accepted).toContain('<th>AI 创建账号</th>')
     expect(accepted).toContain('input[value="5"]:checked~.gallery figure:nth-child(6)')

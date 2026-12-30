@@ -1,0 +1,14 @@
+.online-card h2, .your-products button, .your-products button span { display: flex; align-items: center; gap: 8px; }
+.online-card h2 > svg { color: var(--success); }
+.online-card h2 small { margin-left: auto; color: var(--muted); font-weight: 400; }
+.online-card .line { flex-wrap: nowrap; max-width: 100%; }
+.online-card bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.online-card .actions { flex-wrap: wrap; }
+.task-body .online-card { padding: 14px; }
+.your-products { display: grid; gap: 8px; margin: 16px 0 18px; }
+.your-products h2 { font-size: 14px; }
+.your-products button { width: 100%; padding: 11px 14px; text-align: left; }
+.your-products button > b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.your-products button > small { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.your-products button > span:last-child { margin-left: auto; flex: none; }
+.your-products button > svg { flex: none; }

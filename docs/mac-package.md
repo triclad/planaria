@@ -58,9 +58,11 @@ an issue or the repository.
 | `cs.allow-jit` | Electron's JavaScript engine compiles code while it runs |
 | `cs.disable-library-validation` | Planaria runs products' tests, servers and publishing tools with its own binary as Node. Their native modules are signed by others |
 | `automation.apple-events` | Commands and agents in a terminal can ask to control another app. macOS still asks the person each time |
+| `device.audio-input` | Local dictation captures the microphone after the user selects a local model and presses the microphone control |
 
-Microphone and camera are left out: Planaria does not use them, so a voice mode of an agent inside a Planaria terminal
-cannot record.
+`NSMicrophoneUsageDescription` explains the microphone prompt. The app requests audio only.
+Embedded websites and product previews have separate sessions that deny media access.
+Camera access remains disabled.
 
 Claude Code, Codex, shells and Chrome are separate programs with their own signatures, so these limits do not apply to them.
 

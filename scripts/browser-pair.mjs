@@ -63,9 +63,10 @@ function fixtureCLI(data, profiles) {
       email: name + '-cli@example.invalid', orgName: org + ' studio', orgId: 'org-' + org }))
     return
   }
-  if (args.length !== 3 || args[0] !== '--chrome' || args[1] !== '--' || process.env.PLANARIA_BROWSER_RESTRICTED !== '1') process.exit(21)
-  const url = args[2].split(' ').find(w => w.startsWith('http://127.0.0.1:'))
-  if (!url || args[2].includes('@')) process.exit(22)
+  const at = args.indexOf('--chrome')
+  if (at < 0 || at !== args.length - 3 || args[at + 1] !== '--' || args.includes('--no-chrome') || process.env.PLANARIA_BROWSER_RESTRICTED !== '1') process.exit(21)
+  const url = args[at + 2].split(' ').find(w => w.startsWith('http://127.0.0.1:'))
+  if (!url || args[at + 2].includes('@')) process.exit(22)
   writeFileSync(join(config, 'test-prompt'), url, { flag: 'wx', mode: 0o600 })
   console.log('Planaria test CLI / local extension fixture')
   setInterval(() => {}, 5000)

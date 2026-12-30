@@ -209,7 +209,7 @@ export const directionsMessages: Messages = {
   'Imported. {count} rows without an app name or number were skipped.': ['已导入。{count} 行没有应用名称或数字，已跳过。', '已匯入。{count} 列沒有應用名稱或數字，已略過。'],
   'Add sample data': ['加样例数据', '加樣例數據'],
   'Choose this candidate': ['选定这个候选', '選定這個候選'],
-  'This candidate is now an idea in the product journey.': ['这个候选已经成为产品旅程里的一个创意。', '這個候選已經成為產品旅程裡的一個創意。'],
+  'This candidate is now an idea in the product journey.': ['这个候选已经成为产品分析里的一个创意。', '這個候選已經成為產品分析裡的一個創意。'],
   'Remove': ['删除', '刪除'],
   'Build the report': ['生成选型报告', '產生選型報告'],
   'Open the idea': ['打开这个创意', '開啟這個創意'],

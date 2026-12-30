@@ -1,5 +1,6 @@
+import { Button, Dialog } from './ui'
 import { DialogControls } from './WindowControls'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { guides, stepOf, type GuideId, type GuideView, type HelperView, type NowView, type StepSpec, type Who } from '../../main/domain/guided'
 import { services } from '../../main/domain/infrastructure'
 import { infrastructureMessages } from '../../main/domain/locales/infrastructure'
@@ -32,13 +33,13 @@ export function HelperPanel({ helper, watch, answer, stop }: HelperProps) {
     {wants && <div className="guided-ask">
       <p>{t(wants.act === 'click' ? 'Press “{name}” on {host}?' : 'Enter {value} into “{name}” on {host}?', { name: wants.name, host: wants.host, value: wants.value ?? '' })}</p>
       <div className="actions">
-        <button className="primary" data-action="allow" onClick={() => answer(wants.id, true)}>{t('Yes, press it')}</button>
-        <button data-action="refuse" onClick={() => answer(wants.id, false)}>{t('No')}</button>
+        <Button variant="primary" data-action="allow" onClick={() => answer(wants.id, true)}>{t('Yes, press it')}</Button>
+        <Button data-action="refuse" onClick={() => answer(wants.id, false)}>{t('No')}</Button>
       </div>
     </div>}
     <div className="actions">
-      {session && watch && <button className={state === 'question' ? 'primary' : 'ghost'} data-action="watch" onClick={() => watch(session)}><Icon name="terminal"/>{t('Show the AI’s window')}</button>}
-      <button className="ghost" data-action="stop" onClick={stop}><Icon name="stop"/>{t('Stop the AI')}</button>
+      {session && watch && <Button variant={state === 'question' ? 'primary' : 'ghost'} data-action="watch" onClick={() => watch(session)}><Icon name="terminal"/>{t('Show the AI’s window')}</Button>}
+      <Button variant="ghost" data-action="stop" onClick={stop}><Icon name="stop"/>{t('Stop the AI')}</Button>
     </div>
   </div>
 }
@@ -69,8 +70,8 @@ export function StepCard({ guide, step, now, looking, agents, act, watch, newPro
   const page = step.page
   const open = (kind?: BrowserAgent) => act(() => api().open(guide, step.id, kind))
   const owner = step.id === 'place'
-  const done = <button className={now.open && !helper && !now.signInFirst || owner || page?.alone ? 'primary' : ''} data-action="done" disabled={still} onClick={() => act(() => api().done(guide, step.id))}>
-    {t(owner ? 'Use this place' : step.told?.label ?? 'Check now')}</button>
+  const done = <Button variant={now.open && !helper && !now.signInFirst || owner || page?.alone ? 'primary' : undefined} data-action="done" disabled={still} onClick={() => act(() => api().done(guide, step.id))}>
+    {t(owner ? 'Use this place' : step.told?.label ?? 'Check now')}</Button>
   return <section className="guided-step" data-step={step.id} aria-busy={still || !!waiting}>
     <span className={'guided-who ' + step.who}>{t(whoText[step.who])}</span>
     <h2>{t(step.title)}</h2>
@@ -78,7 +79,7 @@ export function StepCard({ guide, step, now, looking, agents, act, watch, newPro
     {trouble && <div className="error" role="alert"><ErrorText message={t(trouble.text, trouble.params)}/></div>}
 
     {missing && <><p>{infrastructure((here ?? {}).note ?? 'Install it from its official page. Planaria notices by itself when it is there.')}</p>
-      <div className="actions"><button className="primary" data-action="install" onClick={() => act(() => window.planaria.infrastructure.page(here?.page ?? missing.page!))}><Icon name="external"/>{t('Open the official page')}</button></div></>}
+      <div className="actions"><Button variant="primary" data-action="install" onClick={() => act(() => window.planaria.infrastructure.page(here?.page ?? missing.page!))}><Icon name="external"/>{t('Open the official page')}</Button></div></>}
 
     {now.fields.map(field => <label key={field.id} className="guided-field">{t(field.label)}
       <select name={field.id} value={field.value} disabled={still} onChange={e => act(() => api().choose(guide, step.id, field.id, e.target.value))}>
@@ -98,34 +99,34 @@ export function StepCard({ guide, step, now, looking, agents, act, watch, newPro
     {waiting && <div className="guided-waiting">
       {waiting.code ? <>
         <p>{t('Type this code on GitHub’s page in Chrome, then press the green button.')}</p>
-        <span className="infra-code"><strong>{waiting.code}</strong><button onClick={() => { void navigator.clipboard.writeText(waiting.code!); setCopied(true) }}>{t(copied ? 'Copied' : 'Copy code')}</button></span>
+        <span className="infra-code"><strong>{waiting.code}</strong><Button onClick={() => { void navigator.clipboard.writeText(waiting.code!); setCopied(true) }}>{t(copied ? 'Copied' : 'Copy code')}</Button></span>
         <small>{t('Only use a code you see here. Never use one that somebody sent you.')}</small>
       </> : <p>{t('Go to the Chrome window that has opened. Planaria notices by itself when you are done.')}</p>}
-      <div className="actions"><button data-action="reopen" onClick={() => act(() => api().reopen(guide))}><Icon name="external"/>{t('Open the page again')}</button>
-        <button className="ghost" data-action="cancel" onClick={() => act(() => api().cancel(guide))}>{t('Cancel')}</button></div>
+      <div className="actions"><Button data-action="reopen" onClick={() => act(() => api().reopen(guide))}><Icon name="external"/>{t('Open the page again')}</Button>
+        <Button variant="ghost" data-action="cancel" onClick={() => act(() => api().cancel(guide))}>{t('Cancel')}</Button></div>
     </div>}
 
     {now.signInFirst && !helper && <div className="guided-waiting"><p>{t('Sign in to this Chrome window first. The AI stays out until you have.')}</p>
-      <div className="actions"><button className="primary" data-action="signed-in" disabled={still} onClick={() => open(now.signInFirst)}>{t('I see the page. Let the AI go on')}</button></div></div>}
+      <div className="actions"><Button variant="primary" data-action="signed-in" disabled={still} onClick={() => open(now.signInFirst)}>{t('I see the page. Let the AI go on')}</Button></div></div>}
     {helper && <HelperPanel helper={helper} watch={watch} answer={(id, yes) => act(() => api().answer(guide, id, yes))} stop={() => act(() => api().cancel(guide))}/>}
 
     {!waiting && <div className="actions">
-      {change && <button className="primary" data-action="confirm" disabled={still} onClick={() => act(() => api().confirm(guide, step.id, change.key))}>{t(change.lines.length ? 'Yes, do this' : 'Use this')}</button>}
-      {signIn && <button className="primary" data-action="signin" disabled={still} onClick={() => act(() => api().signIn(guide, step.id))}><Icon name="user"/>{t(step.id === 'allow' ? 'Get the code and open GitHub' : 'Open Google’s page')}</button>}
-      {page && !helper && !now.signInFirst && !page.alone && agent && !owner && <button className={now.open ? '' : 'primary'} data-action="lead" disabled={still} onClick={() => open(agent)}><Icon name="agent"/>{t(now.open ? 'Let the AI lead me' : 'Open the page, the AI leads me')}</button>}
+      {change && <Button variant="primary" data-action="confirm" disabled={still} onClick={() => act(() => api().confirm(guide, step.id, change.key))}>{t(change.lines.length ? 'Yes, do this' : 'Use this')}</Button>}
+      {signIn && <Button variant="primary" data-action="signin" disabled={still} onClick={() => act(() => api().signIn(guide, step.id))}><Icon name="user"/>{t(step.id === 'allow' ? 'Get the code and open GitHub' : 'Open Google’s page')}</Button>}
+      {page && !helper && !now.signInFirst && !page.alone && agent && !owner && <Button variant={now.open ? undefined : 'primary'} data-action="lead" disabled={still} onClick={() => open(agent)}><Icon name="agent"/>{t(now.open ? 'Let the AI lead me' : 'Open the page, the AI leads me')}</Button>}
       {owner && done}
       {page && !owner && done}
-      {step.id === 'repository' && !now.fields.some(field => field.options.length) && !change && newProduct && <button className="primary" data-action="new-product" onClick={newProduct}>{t('Create a product')}</button>}
-      {step.optional && <button className="ghost" data-action="later" disabled={still} onClick={() => act(() => api().leaveOut(guide, step.id))}>{t(step.optional.label)}</button>}
-      {(trouble || !page && !signIn && !change) && <button data-action="again" disabled={still} onClick={() => act(() => api().start(guide))}>{t('Check again')}</button>}
+      {step.id === 'repository' && !now.fields.some(field => field.options.length) && !change && newProduct && <Button variant="primary" data-action="new-product" onClick={newProduct}>{t('Create a product')}</Button>}
+      {step.optional && <Button variant="ghost" data-action="later" disabled={still} onClick={() => act(() => api().leaveOut(guide, step.id))}>{t(step.optional.label)}</Button>}
+      {(trouble || !page && !signIn && !change) && <Button data-action="again" disabled={still} onClick={() => act(() => api().start(guide))}>{t('Check again')}</Button>}
     </div>}
     {page && !waiting && <details open={now.open && !helper && !now.signInFirst && !owner}>
       <summary>{t(owner ? 'Create a new organisation' : page.alone ? 'No account yet? Sign up' : 'Do it without the AI')}</summary>
       <ol>{now.byHand.map(line => <li key={line}>{t(line, names)}</li>)}</ol>
       <div className="actions">
-        {owner && agent && !helper && <button data-action="lead" disabled={still} onClick={() => open(agent)}><Icon name="agent"/>{t('Open the page, the AI leads me')}</button>}
-        <button data-action="alone" disabled={still} onClick={() => open()}><Icon name="external"/>{t(now.open ? 'Open the page again' : 'Open the page')}</button>
-        {owner && <button data-action="refresh" disabled={still} onClick={() => act(() => api().refresh(guide))}>{t('I have made it')}</button>}
+        {owner && agent && !helper && <Button data-action="lead" disabled={still} onClick={() => open(agent)}><Icon name="agent"/>{t('Open the page, the AI leads me')}</Button>}
+        <Button data-action="alone" disabled={still} onClick={() => open()}><Icon name="external"/>{t(now.open ? 'Open the page again' : 'Open the page')}</Button>
+        {owner && <Button data-action="refresh" disabled={still} onClick={() => act(() => api().refresh(guide))}>{t('I have made it')}</Button>}
       </div>
     </details>}
     {page && !page.alone && !helper && ready.length > 1 && <label className="guided-agent">{t('Which AI leads')}
@@ -145,7 +146,6 @@ interface Props {
 }
 export function Guided({ guide, product, agents, close, watch, newProduct }: Props) {
   const t = useText(guidedMessages)
-  const dialog = useRef<HTMLDialogElement>(null)
   const [view, setView] = useState<GuideView>()
   const [error, setError] = useState('')
   const show = useCallback(async () => { try { setView(await api().view(guide)) } catch (e) { setError(message(e)) } }, [guide])
@@ -153,7 +153,6 @@ export function Guided({ guide, product, agents, close, watch, newProduct }: Pro
     setError('')
     void (async () => { try { await work() } catch (e) { setError(message(e)) } await show() })()
   }, [show])
-  useEffect(() => { dialog.current?.showModal() }, [])
   useEffect(() => {
     const stop = api().subscribe(() => void show())
     act(() => api().start(guide, product))
@@ -162,13 +161,13 @@ export function Guided({ guide, product, agents, close, watch, newProduct }: Pro
   const spec = guides[guide]
   const step = view?.now && stepOf(guide, view.now.id)
   const done = view?.steps.filter(row => row.state === 'done').length ?? 0
-  return <dialog ref={dialog} className="setup guided" aria-label={t(spec.title)} onCancel={e => { e.preventDefault(); close() }}>
+  return <Dialog className="setup guided" aria-label={t(spec.title)} onDismiss={close}>
     <header><Icon name="agent"/><strong>{t(spec.title)}</strong><span className="path">{[view?.account, view?.product].filter(Boolean).join(' · ')}</span>
-      <DialogControls name="guide"><button data-window="close" aria-label={t('Close the guide')} className="icon" onClick={close}><Icon name="close"/></button></DialogControls></header>
+      <DialogControls name="guide" closeLabel={t('Close the guide')}/></header>
     <div className="guided-body">
       <nav aria-label={t('Steps')}><ol>{view?.steps.map(row => <li key={row.id} data-state={row.state} aria-current={row.state === 'now' ? 'step' : undefined}>
         <span>{t(stepOf(guide, row.id)!.title)}</span>
-        {row.state === 'skipped' && <button className="ghost" data-resume={row.id} onClick={() => act(() => api().resume(guide, row.id))}>{t('Do it now')}</button>}
+        {row.state === 'skipped' && <Button variant="ghost" data-resume={row.id} onClick={() => act(() => api().resume(guide, row.id))}>{t('Do it now')}</Button>}
       </li>)}</ol>
         {view && <small>{t('{done} of {all} done', { done, all: view.steps.length })}</small>}</nav>
       <article>
@@ -178,10 +177,10 @@ export function Guided({ guide, product, agents, close, watch, newProduct }: Pro
           <section className="guided-step" data-step="finished"><h2>{t('{name} is ready', { name: spec.name })}</h2>
             <p>{t(guide === 'google' ? 'Planaria has just read both projects as the service account, so this is tried, not guessed. The Infrastructure page can now make its first plan.' : 'GitHub has just confirmed that this account may push code and start automatic releases.')}</p>
             {view.steps.some(row => row.state === 'skipped') && <p>{t('You left something for later. It waits in the list on the left.')}</p>}
-            <div className="actions"><button className="primary" data-action="finish" onClick={close}>{t('Done')}</button>
-              <button data-action="again" onClick={() => act(() => api().start(guide))}>{t('Check everything again')}</button></div></section>}
+            <div className="actions"><Button variant="primary" data-action="finish" onClick={close}>{t('Done')}</Button>
+              <Button data-action="again" onClick={() => act(() => api().start(guide))}>{t('Check everything again')}</Button></div></section>}
         {view && !view.finished && <p className="guided-promise"><small>{t('You can close this at any time. Planaria finds its place again by looking at your account, not by remembering clicks.')}</small></p>}
       </article>
     </div>
-  </dialog>
+  </Dialog>
 }

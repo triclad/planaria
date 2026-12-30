@@ -54,6 +54,10 @@ describe('Mac package signing', () => {
     const { mac } = load(readFileSync('electron-builder.yml', 'utf8')) as { mac: Record<string, unknown> }
     expect(mac).toMatchObject({ hardenedRuntime: true, entitlements: 'resources/entitlements.mac.plist', entitlementsInherit: 'resources/entitlements.mac.plist' })
     expect(mac).not.toHaveProperty('identity')
+    expect(mac.extendInfo).toMatchObject({ NSMicrophoneUsageDescription: expect.stringContaining('voice input') })
+    const entitlements = readFileSync('resources/entitlements.mac.plist', 'utf8')
+    expect(entitlements).toContain('com.apple.security.device.audio-input')
+    expect(entitlements).not.toContain('com.apple.security.device.camera')
   })
 
   it('passes the five secrets to the packing step of both Mac workflows and to no other step', () => {

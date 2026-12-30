@@ -16,6 +16,7 @@ import { createInfrastructure } from './integrations/infrastructure-host'
 import { systemFetch } from './publish/desktop'
 import { ProfileRegistry } from './settings/profiles'
 import { profileRuntime } from './terminals/profile-env'
+import { ask } from './question'
 
 export function startAccountTrial(root: string, language: LanguageState, icon: string, hiddenCheck: boolean) {
   const instrumented = !app.isPackaged || !!debuggerUrl() || !!process.env.ELECTRON_RENDERER_URL ||
@@ -45,9 +46,7 @@ export function startAccountTrial(root: string, language: LanguageState, icon: s
   const changed = () => { if (!win.isDestroyed()) win.webContents.send('infrastructure:changed') }
   const approve = async (message: string, detail: string) => {
     if (win.isDestroyed()) return false
-    const answer = await dialog.showMessageBox(win, { type: 'warning', message, detail: title + '\n' + detail,
-      buttons: [t('Cancel'), t('Continue')], defaultId: 0, cancelId: 0 })
-    return answer.response === 1 && !win.isDestroyed()
+    return await ask(win, { title: message, detail: title + '\n' + detail, cancel: t('Cancel'), accept: t('Continue'), place: title }, { theme: 'midnight', language: language.language }) && !win.isDestroyed()
   }
   const unavailable = (): never => { throw new Error('Unavailable in account verification.') }
   const accounts = new AccountCenter(runtime, { language: () => language.language, busy: () => false,

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { inventoryLifetimeMs, isNative, type AccountsView, type Connection, type ConnectionView, type Inventory, type NativeId } from '../domain/accounts'
 import { providers, resourceIds, type ResourceId } from '../domain/resources'
@@ -12,7 +12,8 @@ import { discoverGitHub } from './github-discovery'
 import { discoverGoogle } from './google-discovery'
 
 type Row = { connection: Connection; revision: string; endpoint?: string }
-type Check = { revision: string; checkedAt: number; inventory?: Inventory }
+/** `earlier` is a passed check from before a restart: when it was, without the list it returned. */
+type Check = { revision: string; checkedAt: number; inventory?: Inventory; earlier?: true }
 interface Host {
   language(): Language
   changed(): void
@@ -79,6 +80,7 @@ export class AccountCenter {
 
   constructor(private runtime: ProfileRuntime, private host: Host, private discoverTargets = inspect) {
     this.path = join(runtime.root, 'connections.json')
+    this.recall()
   }
 
   get loginActive() { return this.signingIn }
@@ -113,6 +115,32 @@ export class AccountCenter {
     return row
   }
 
+  private get checksPath() { return join(this.runtime.root, 'connection-checks.json') }
+  /** Which saved accounts passed a check, and when. No account name, list or credential is in this file. */
+  private recall() {
+    try {
+      if (!existsSync(this.checksPath)) return
+      const data: unknown = JSON.parse(boundedFile(this.checksPath, 8192))
+      if (!Array.isArray(data)) return
+      for (const { id, revision, checkedAt } of data) {
+        if (Object.hasOwn(providers, id) && typeof revision === 'string' && Number.isSafeInteger(checkedAt) && checkedAt > 0 && checkedAt <= Date.now())
+          this.checks.set(id, { revision, checkedAt, earlier: true })
+      }
+    } catch { this.checks.clear() }
+  }
+  private remember() {
+    const passed = [...this.checks].filter(([, check]) => check.inventory || check.earlier)
+      .map(([id, { revision, checkedAt }]) => ({ id, revision, checkedAt }))
+    const file = this.checksPath + '.' + randomUUID()
+    try {
+      writeFileSync(file, JSON.stringify(passed), { mode: 0o600, flag: 'wx' })
+      renameSync(file, this.checksPath)
+    } catch {
+      // Without a current record, nothing may look connected after a restart.
+      for (const path of [file, this.checksPath]) try { rmSync(path, { force: true }) } catch { /* the folder is not writable */ }
+    }
+  }
+
   private discardChecks(id: ResourceId) {
     this.checks.delete(id)
     // Google-backed inventories describe the previous CLI identity until a fresh verification.
@@ -120,6 +148,7 @@ export class AccountCenter {
       this.checks.delete('firebase')
       this.checks.delete('ga4')
     }
+    this.remember()
   }
   private write(rows: Row[], id: ResourceId, fromInfrastructure = false) {
     const file = this.path + '.' + randomUUID()
@@ -141,6 +170,7 @@ export class AccountCenter {
     const check = this.checks.get(id)
     if (!check || check.revision !== revision) return { ...row, status: 'unverified' }
     const { checkedAt, inventory } = check
+    if (check.earlier) return { ...row, status: 'expired', checkedAt }
     if (!inventory) return { ...row, status: 'failed' }
     const age = Date.now() - checkedAt
     if (age < 0 || age >= inventoryLifetimeMs) {
@@ -204,6 +234,7 @@ export class AccountCenter {
       signal?.throwIfAborted()
       this.current(id, revision)
       requireRelease(!this.host.busy(), unavailable)
+      const siblings = (['firebase', 'ga4'] as const).flatMap(other => { const check = this.checks.get(other); return check ? [[other, check] as const] : [] })
       this.discardChecks(id)
       this.host.invalidate?.(id, false)
       this.host.changed()
@@ -211,6 +242,10 @@ export class AccountCenter {
         const inventory = await this.discoverTargets(this.runtime.env, connection)
         this.current(id, revision)
         this.checks.set(id, { revision, inventory, checkedAt: Date.now() })
+        // The same Google account passed again, so what was signed in through it still is. Its lists are read again.
+        if (id === 'gcp') for (const [other, check] of siblings) if (check.inventory || check.earlier)
+          this.checks.set(other, { revision: check.revision, checkedAt: check.checkedAt, earlier: true })
+        this.remember()
       } catch (error) {
         this.checks.set(id, { revision, checkedAt: Date.now() })
         throw error instanceof ReleaseError ? error : new ReleaseError('Account verification failed. Check sign-in and access.')
@@ -235,7 +270,7 @@ export class AccountCenter {
     const same = known && JSON.stringify(parseConnection(known.connection)) === JSON.stringify(connection)
     const revision = same ? known.revision : randomUUID()
     if (!same) this.write([...rows.filter(r => r.connection.id !== id), { connection, revision }], id, true)
-    if (inventory) this.checks.set(id, { revision, inventory, checkedAt: Date.now() })
+    if (inventory) { this.checks.set(id, { revision, inventory, checkedAt: Date.now() }); this.remember() }
     else this.discardChecks(id)
     this.host.changed()
   }

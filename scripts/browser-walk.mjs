@@ -39,7 +39,9 @@ if (action === '--version') { console.log('2.1.300 (Claude Code)'); process.exit
 if (!config || config !== join(HOME, '.claude') || !HOME.startsWith(${JSON.stringify(join(data, 'profiles'))} + '/')) process.exit(20)
 const path = join(config, 'test-owner')
 if (action === 'auth login' && ['Default', 'Profile 2'].includes(chrome)) {
-  writeFileSync(path, chrome === 'Default' ? 'sun' : 'moon')
+  const owner = chrome === 'Default' ? 'sun' : 'moon', settings = join(config, '.claude.json') // Claude Code keeps the account name here.
+  writeFileSync(path, owner)
+  writeFileSync(settings, JSON.stringify({ ...(existsSync(settings) ? JSON.parse(readFileSync(settings, 'utf8')) : {}), oauthAccount: { emailAddress: owner + '-cli@example.invalid' } }))
   console.log('Test login complete')
 } else if (action === 'auth status --json') {
   const name = existsSync(path) ? readFileSync(path, 'utf8') : ''
@@ -47,6 +49,7 @@ if (action === 'auth login' && ['Default', 'Profile 2'].includes(chrome)) {
   console.log(JSON.stringify({ loggedIn: !!name, authMethod: 'claude.ai', configDirectory: config,
     email: name + '-cli@example.invalid', orgName: org + ' studio', orgId: 'org-' + org }))
   process.exitCode = name ? 0 : 1
+} else if (process.argv.includes('--no-chrome') && !process.argv.includes('--chrome')) { console.log('ordinary session'); setInterval(() => {}, 1000) // A normal session of the owner.
 } else { writeFileSync(${JSON.stringify(flag)}, 'blocked'); process.exit(21) }
 `, { mode: 0o700 })
 const passwordStore = process.env.PLANARIA_PASSWORD_STORE
@@ -103,7 +106,8 @@ const login = async name => {
   await action('claude-login')
   await see('.terminal-panel [data-action=terminal-hide]')
   await w.until('window.planaria.sessions.list().then(r=>r.some(s=>s.panel?.assistantLogin==="claude" && s.exitCode===0))')
-  await see('[data-claude=ready][data-binding=none]')
+  await see('[data-claude=ready][data-binding=none] p[data-tone=good]')
+  await see('.browser-access [data-browser-match=none]:not([data-tone])')
   await action('terminal-hide')
   await w.see(name + '-cli@example.invalid')
 }
@@ -195,6 +199,23 @@ try {
   assert.equal(await w.js('window.planaria.sessions.list().then(r=>r.some(s=>s.chromeCheck))'), false)
   assert.equal(existsSync(flag), false)
   await see('[data-binding=none]')
+  // The same from an ordinary session: it says that it restarts, and a no leaves it running.
+  const ordinary = await w.js('window.planaria.sessions.start("profile","claude").then(s=>s.id)')
+  await w.until('[...document.querySelectorAll(".tab-strip .tab")].some(b=>b.innerText.endsWith("· claude"))', 'the tab of the session', 12)
+  await w.js('[...document.querySelectorAll(".tab-strip .tab")].find(b=>b.innerText.endsWith("· claude")).click()')
+  await see('[data-action=use-chrome]:enabled')
+  await shot(10, 'use-chrome')
+  await action('use-chrome')
+  for (let i = 0; i < 40 && (await app.asked()).length < 2; i++) await new Promise(done => setTimeout(done, 250))
+  const again = await app.asked()
+  assert.equal(again.length, 2)
+  assert.ok(again[1].length > asked[0].length && again[1].includes('Day studio'))
+  await see('[data-action=use-chrome]:enabled')
+  assert.equal(await w.js('window.planaria.sessions.list().then(r=>r.find(s=>s.id===' + JSON.stringify(ordinary) + ').endedAt ?? "running")'), 'running')
+  assert.equal(existsSync(flag), false)
+  await w.js('window.planaria.sessions.stop(' + JSON.stringify(ordinary) + ')')
+  await action('browser-center')
+  await see('[data-claude-extension=installed]')
   pass('Cancelling the usage prompt makes no request, creates no session and saves no account')
   await action('managed-mode')
   await see('[data-action=managed-workspace]')
@@ -220,6 +241,36 @@ try {
   await w.see('sun-cli@example.invalid')
   assert.equal(await w.js('document.body.innerText.includes("moon-cli@example.invalid")'), false)
   pass('Restore the first identity on switching back')
+  const site = id => '.prepare [data-site=' + id + ']'
+  await see('.prepare[data-ready="0"][data-needed="7"]')
+  const opened = (await app.main.evaluate('globalThis.chromeRequests')).length
+  await click(site('google') + ' [data-do=confirm]')
+  await see(site('google') + '[data-web=confirmed][data-ready=true]')
+  await click(site('claude') + ' [data-do=skip]')
+  await see('.prepare[data-ready="1"][data-needed="6"]')
+  await action('prepare-open')
+  await see(site('cloudflare') + '[data-web=opened][data-ready=false]')
+  const pages = (await app.main.evaluate('globalThis.chromeRequests')).slice(opened)
+  assert.equal(pages.length, 5)
+  for (const args of pages) assert.deepEqual(args.slice(0, 2), ['--profile-directory=Default', '--user-data-dir=' + chrome])
+  await click(site('github') + ' [data-do=confirm]')
+  await see(site('github') + '[data-web=confirmed][data-grant=none][data-ready=false]')
+  await w.js('document.querySelector(".prepare").scrollIntoView()')
+  await shot(11, 'prepare')
+  // The commands of this profile: its own Claude account, and an author that is saved in this profile only.
+  await see('.cli-accounts [data-cli=claude][data-signed=true][data-shared="0"]')
+  await see('.cli-accounts [data-cli=git][data-signed=false]')
+  await click('.cli-accounts [data-do=git-edit]')
+  await w.type('.cli-accounts [name=git-name]', 'Sun studio')
+  await w.type('.cli-accounts [name=git-email]', 'sun@example.invalid')
+  await click('.cli-accounts [data-do=git-save]')
+  await see('.cli-accounts [data-cli=git][data-signed=true]')
+  await w.js('document.querySelector(".cli-accounts").scrollIntoView()')
+  await shot(12, 'cli-accounts')
+  await click(site('github') + ' [data-do=allow]')
+  await see('dialog.infrastructure[open]')
+  await click('dialog.infrastructure[open] [data-window=close]')
+  pass('Prepare one profile: open the missing sign-ins in its own Chrome and keep tool permission apart')
   await action('profile-links')
   await see('.profile-links[open] [data-link-group="0"][data-current] [data-link=window][data-state=linked]')
   await see('.profile-links [data-link-group="1"] [data-link=chrome][data-state=linked]')

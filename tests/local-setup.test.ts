@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { inventoryLifetimeMs } from '../src/main/domain/accounts'
-import { accountVerified, checkScope, type ServiceView } from '../src/main/domain/infrastructure'
+import { accountConnected, accountVerified, checkScope, type ServiceView } from '../src/main/domain/infrastructure'
 import { localSetup, localIdentity } from '../src/main/integrations/local-setup'
 import { onboardingMessages } from '../src/main/domain/locales/onboarding'
 
@@ -15,6 +15,11 @@ describe('account onboarding', () => {
       expect(accountVerified({ ...verified, state }, 101)).toBe(false)
     for (const change of [{ checking: true }, { signing: { elsewhere: true } }, { account: undefined },
       { seen: 'other' }, { checkedAt: undefined }, { trouble: 'offline' as const }]) expect(accountVerified({ ...verified, ...change }, 101)).toBe(false)
+    const older: ServiceView = { ...verified, state: 'unchecked', passedAt: 100 }, later = 100 + inventoryLifetimeMs
+    expect(accountVerified(older, later)).toBe(false)
+    expect(accountConnected(older, later)).toBe(true)
+    for (const change of [{ passedAt: undefined }, { checking: true }, { account: undefined }, { state: 'expired' as const }, { state: 'trouble' as const },
+      { state: 'wrong-account' as const }, { state: 'signed-out' as const }]) expect(accountConnected({ ...older, ...change }, later)).toBe(false)
     expect(accountVerified(undefined, 100)).toBe(false)
     expect(accountVerified(verified, 99)).toBe(false)
     expect(accountVerified(verified, 100 + inventoryLifetimeMs)).toBe(false)

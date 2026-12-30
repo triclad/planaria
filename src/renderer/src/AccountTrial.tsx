@@ -1,3 +1,4 @@
+import { Button } from './ui'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { inventoryLifetimeMs } from '../../main/domain/accounts'
 import type { TrialView } from '../../main/domain/account-trial'
@@ -28,8 +29,8 @@ export function TrialSummary({ data, rows, busy, open, check, submit, exit }: {
     <p>{t(data.kind === 'sandbox' ? 'Simulated services. This run cannot approve a public release.' :
       'Use a dedicated account for each service. Register here or sign in with an existing test account. Confirm access one service at a time.')}</p>
     <div className="trial-count"><b role="status">{t('Connected · {count} of {total}', { count, total: rows.length })}</b>
-      <button className="line" data-action="trial-check" onClick={check}
-        disabled={busy || data.recorded || !rows.some(row => row.account)}>{t('Recheck saved test accounts')}</button>
+      <Button className="line" data-action="trial-check" onClick={check}
+        disabled={busy || data.recorded || !rows.some(row => row.account)}>{t('Recheck saved test accounts')}</Button>
     </div>
     <div className="trial-rows">
       {rows.map(row => {
@@ -40,20 +41,20 @@ export function TrialSummary({ data, rows, busy, open, check, submit, exit }: {
           row.state === 'wrong-account' ? t('Another account') : row.trouble === 'needs-google' ? t('Connect Google Cloud first') :
           row.trouble === 'tool' ? t('Requires {tool}', { tool: services[row.id].tool.name }) :
           row.state === 'trouble' ? t('Needs attention') : row.account ? t('Saved · check access') : t('Not connected')
-        return <button key={row.id} data-trial-service={row.id} data-complete={done} onClick={() => open(row.id)}
+        return <Button key={row.id} data-trial-service={row.id} data-complete={done} onClick={() => open(row.id)}
           disabled={busy || data.recorded}>
           <Icon name={done ? 'check' : 'user'} size={17}/>
           <span><b>{services[row.id].name}</b>{row.account && <small><bdi>{row.account}</bdi></small>}</span>
           <span>{status}{row.inventory?.truncated && ' · ' + t('Partial list')}</span><Icon name="arrow"/>
-        </button>
+        </Button>
       })}
     </div>
     <p>{t('Only verification results go into the report. Recheck expired lists before submitting.')}</p>
     <div className="actions">
-      <button className="ghost" data-action="trial-exit" onClick={exit} disabled={busy}>{t(data.recorded ? 'Close' : 'Exit and resume later')}</button>
+      <Button variant="ghost" data-action="trial-exit" onClick={exit} disabled={busy}>{t(data.recorded ? 'Close' : 'Exit and resume later')}</Button>
       {data.recorded ? <b role="status">{t('Results saved. Close this window to finish.')}</b> :
-        complete ? <button className="primary" data-action="trial-submit" onClick={submit} disabled={busy}>{t('Review and record results')}<Icon name="check"/></button> :
-          <button className="primary" data-action="trial-start" onClick={() => open()} disabled={busy}>{t(data.resume ? 'Resume verification' : 'Register or sign in')}<Icon name="arrow"/></button>}
+        complete ? <Button variant="primary" data-action="trial-submit" onClick={submit} disabled={busy}>{t('Review and record results')}<Icon name="check"/></Button> :
+          <Button variant="primary" data-action="trial-start" onClick={() => open()} disabled={busy}>{t(data.resume ? 'Resume verification' : 'Register or sign in')}<Icon name="arrow"/></Button>}
     </div>
   </>
 }
@@ -107,7 +108,7 @@ export function AccountTrialWindow() {
   const close = () => { change(undefined); void refresh() }
   return <div className="account-trial"><section>
     {error && <div role="alert" className="error">{t('Could not complete the check. Review the service status and try again.')}
-      <button onClick={() => void act(refresh)}>{t('Try again')}</button></div>}
+      <Button onClick={() => void act(refresh)}>{t('Try again')}</Button></div>}
     {declined && <p role="status">{t('Nothing was saved. Review the accounts and confirm again when ready.')}</p>}
     {state && <TrialSummary {...state} busy={busy} open={open}
       check={() => void act(api.infrastructure.verifySaved)}

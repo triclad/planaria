@@ -1,6 +1,11 @@
 import type { Messages } from '../language'
+import { firstLaunchMessages } from './first-launch'
 
 export const errorMessages: Messages = {
+  'Invalid product workflow. Check .planaria/workflow.json.': ['产品流程无效，请检查 .planaria/workflow.json。', '產品流程無效，請檢查 .planaria/workflow.json。'],
+  'Check the task text and remove any credentials.': ['请检查任务文本并移除凭据。', '請檢查任務文字並移除憑證。'],
+  'Remove credentials before continuing.': ['请先移除凭据。', '請先移除憑證。'],
+  'The assistant did not return a usable task.': ['助手未返回有效的任务，请重试。', '助理未傳回有效的任務，請重試。'],
   'Finish this profile’s tasks and close its terminals before changing Chrome.': ['请先完成当前档案的任务并关闭终端，再更换 Chrome 档案。', '請先完成目前設定檔的任務並關閉終端機，再更換 Chrome 設定檔。'],
   'This Chrome profile is already linked. Choose another one.': ['该 Chrome 档案已绑定，请选择另一份。', '此 Chrome 設定檔已連結，請選擇另一份。'],
   'Could not refresh the profile terminal. Reopen the profile.': ['档案终端刷新失败，请重新打开档案。', '設定檔終端機重新整理失敗，請重新開啟設定檔。'],
@@ -34,6 +39,8 @@ export const errorMessages: Messages = {
   'Choose profiles in the main window': ['请在主窗口选择档案。', '請在主視窗選擇設定檔。'],
   'Choose Chrome profiles in the main window': ['请在主窗口选择 Chrome 档案。', '請在主視窗選擇 Chrome 設定檔。'],
   'Choose this window’s Chrome profile': ['请使用此窗口绑定的 Chrome 档案。', '請使用此視窗綁定的 Chrome 設定檔。'],
+  'Enter a name and an email address for commits.': ['请填写提交用的姓名和邮箱。', '請填寫提交用的姓名和電子郵件。'],
+  'Sign in to GitHub in this profile first.': ['请先在这个档案里登录 GitHub。', '請先在這個設定檔裡登入 GitHub。'],
   'Choose a Chrome profile first': ['请先选择 Chrome 档案。', '請先選擇 Chrome 設定檔。'],
   'Choose a short profile name': ['请输入简短的档案名称。', '請輸入簡短的設定檔名稱。'],
   'Create profiles in the main window': ['请在主窗口创建档案。', '請在主視窗建立設定檔。'],
@@ -116,5 +123,13 @@ export const errorMessages: Messages = {
   'project ID': ['项目 ID', '專案 ID'],
   'GA4 property ID': ['GA4 媒体资源 ID', 'GA4 資源 ID'],
   'Stop this product’s sessions first.': ['请先停止这个产品正在运行的会话。', '請先停止這個產品正在執行的工作階段。'],
-  'Could not open Google Chrome.': ['无法打开 Google Chrome。', '無法開啟 Google Chrome。']
+  'Could not open Google Chrome.': ['无法打开 Google Chrome。', '無法開啟 Google Chrome。'],
+  'This session has no conversation view.': ['这个会话没有对话视图。', '這個工作階段沒有對話檢視。'],
+  'Send the first message in the terminal. The conversation then appears here.': ['请先在终端里发第一条消息，对话会随后出现在这里。', '請先在終端機裡傳第一則訊息，對話會隨後出現在這裡。'],
+  'The assistant is still working. If it asks for a permission, answer in the terminal.': ['AI 还在工作。如果它要求授权，请在终端里回答。', 'AI 還在工作。如果它要求授權，請在終端機裡回答。'],
+  'The last message is still on its way.': ['上一条消息还在发送。', '上一則訊息還在傳送。'],
+  'This session has ended. Resume it first.': ['这个会话已结束，请先恢复。', '這個工作階段已結束，請先恢復。'],
+  'Write a message of up to 20,000 characters.': ['请写一条不超过 20,000 字的消息。', '請寫一則不超過 20,000 字的訊息。'],
+  'Wait until the assistant has finished its turn. Two at once would change the same files.': ['请等 AI 完成这一轮。两个同时工作会改到同样的文件。', '請等 AI 完成這一輪。兩個同時工作會改到同樣的檔案。'],
+  ...firstLaunchMessages
 }

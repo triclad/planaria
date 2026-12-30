@@ -1,6 +1,7 @@
 import { join, resolve } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import { discoverGoogle } from '../src/main/integrations/google-discovery'
+import { addFirebase, firebaseOff, firebaseRefused } from '../src/main/integrations/ga4'
 import { ReleaseError } from '../src/main/release/manifest'
 
 function profile(name: string) {
@@ -149,6 +150,39 @@ it('rejects malformed or oversized payloads and pagination cycles without sharin
   deps.fetch.mockResolvedValueOnce(Response.json({ email: user.account, email_verified: true }))
     .mockResolvedValueOnce(new Response('private-data', { status: 403 }))
   await expect(discoverGoogle(env, 'gcp', user, deps)).rejects.toThrow(/^Check the Cloud Resource Manager API, project access and quota project\.$/)
+})
+
+it('tells a project without Firebase apart from a refused account', async () => {
+  const answer = (body: unknown) => {
+    const deps = fixture([])
+    deps.fetch.mockResolvedValueOnce(Response.json({ email: user.account, email_verified: true })).mockResolvedValueOnce(Response.json(body, { status: 403 }))
+    return discoverGoogle(env, 'firebase', { ...user, quotaProject: service.quotaProject }, deps)
+  }
+  await expect(answer({ error: { details: [{ reason: 'SERVICE_DISABLED' }] } })).rejects.toThrow(firebaseOff)
+  await expect(answer({ error: { status: 'PERMISSION_DENIED' } })).rejects.toThrow(/^Check the Firebase Management API/)
+})
+
+it('adds Firebase to exactly one project and waits until Google has finished', async () => {
+  const run = async (...answers: [unknown, number?][]) => {
+    const deps = fixture([])
+    deps.fetch.mockResolvedValueOnce(Response.json({ email: user.account, email_verified: true }))
+    for (const [body, status = 200] of answers) deps.fetch.mockResolvedValueOnce(Response.json(body, { status }))
+    const pause = vi.fn(async () => {})
+    const error = await addFirebase(env, 'paper-harbor', user, deps, pause).then(() => undefined, e => (e as Error).message)
+    return { error, pause, asked: deps.fetch.mock.calls.slice(1) }
+  }
+  const off = { error: { details: [{ reason: 'SERVICE_DISABLED' }] } }
+  const done = await run([off, 403], [{ name: 'operations/abc.1' }], [{ name: 'operations/abc.1' }], [{ name: 'operations/abc.1', done: true, response: {} }])
+  expect(done.error).toBeUndefined()
+  expect(done.pause).toHaveBeenCalledTimes(3)
+  expect(done.asked.map(([url, init]) => init.method + ' ' + url)).toEqual([
+    'POST https://firebase.googleapis.com/v1beta1/projects/paper-harbor:addFirebase', 'POST https://firebase.googleapis.com/v1beta1/projects/paper-harbor:addFirebase',
+    'GET https://firebase.googleapis.com/v1beta1/operations/abc.1', 'GET https://firebase.googleapis.com/v1beta1/operations/abc.1'])
+  expect(done.asked[0][1]).toMatchObject({ body: '{}', headers: { 'x-goog-user-project': 'paper-harbor' } })
+  expect((await run([{ error: { status: 'ALREADY_EXISTS' } }, 409])).error).toBeUndefined()
+  expect((await run([{ error: { status: 'PERMISSION_DENIED' } }, 403])).error).toBe(firebaseRefused)
+  expect((await run([{ name: 'operations/abc.1', done: true, error: { code: 7 } }])).error).toBe(firebaseRefused)
+  expect((await run([{ name: 'https://other.invalid/' }])).error).toContain('Unexpected Google inventory')
 })
 
 it('keeps concurrent profile identities, endpoints and results independent', async () => {

@@ -131,7 +131,8 @@ describe('journey routing', () => {
     const find = (id: string) => steps.find(s => s.id === id)!
     expect(stepTarget(view, find('gcp'))).toEqual({ panel: 'resources', product: 'paper-kite', idea: ideaId, resource: 'gcp' })
     expect(stepTarget(view, find('platforms'))).toBe('plan')
-    expect(stepTarget(view, find('snapshots'))).toBeUndefined()
+    expect(stepTarget(view, find('versions'))).toMatchObject({ panel: 'ga4', product: 'paper-kite' })
+    expect(stepTarget(view, { ...find('versions'), state: 'unavailable' })).toBeUndefined()
     const idea = center.view('idea:99999999-2222-4333-8444-555555555555')
     const ideaSteps = idea.stages.flatMap(s => s.steps)
     expect(stepTarget(idea, ideaSteps.find(s => s.id === 'evidence')!)).toEqual({ panel: 'ideas', idea: '99999999-2222-4333-8444-555555555555' })

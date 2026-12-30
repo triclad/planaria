@@ -1,0 +1,26 @@
+.preferences .voice-fields { border-bottom: 1px solid var(--line); padding-bottom: 12px; overflow-wrap: anywhere; }
+.preferences .voice-fields .preference-row { padding-bottom: 6px; }
+.preferences .voice-fields .media-actions { font-size: 12px; }
+[data-voice-field] { anchor-name: --speech-field; }
+[data-voice-field=inside] { padding-inline-end: 36px !important; }
+.voice-anchor[popover] {
+  position: fixed; inset: auto; margin: 0; background: transparent; color: var(--text); border: 0; overflow: visible;
+  padding: 0; position-anchor: --speech-field; position-visibility: anchors-visible;
+  left: calc(anchor(right) - 31px); top: calc(anchor(center) - 12px);
+  width: 24px; height: 24px; -webkit-app-region: no-drag;
+}
+.voice-anchor[data-multiline=true] { top: calc(anchor(top) + 3px); }
+.voice-anchor[data-compact=true] { top: calc(anchor(bottom) + 3px); background: var(--field); border-radius: var(--control-radius); box-shadow: var(--card-shadow); }
+.voice-anchor[data-compact=true][data-side=above] { top: calc(anchor(top) - 27px); }
+.voice-anchor button.icon { width: 24px; height: 24px; min-height: 0; padding: 0; background: transparent; color: var(--muted); }
+.voice-anchor button.icon:hover { color: var(--focus); background: var(--control); }
+.voice-anchor[data-phase=recording] button.icon { background: var(--alert); color: var(--danger); }
+.voice-anchor [role=status] {
+  position: absolute; bottom: 33px; right: 0; width: max-content; max-width: min(260px, 75vw);
+  font: 12px/1.5 system-ui; color: var(--text); padding: 7px 10px; white-space: normal; pointer-events: none;
+  background: var(--panel); border-radius: 9px; box-shadow: var(--dialog-shadow); border: 1px solid var(--surface-line);
+}
+.voice-anchor[data-side=below] [role=status] { bottom: auto; top: 33px; }
+.voice-anchor[data-align=left] [role=status] { left: 0; right: auto; }
+button.icon.terminal-voice { width: 26px; height: 26px; padding: 0; margin: 0; }
+dialog.voice-draft { width: min(510px, 92vw); }

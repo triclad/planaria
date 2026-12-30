@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { Button, Dialog } from './ui'
+import { useEffect, useState } from 'react'
 import type { LinkGroup, LinkItem, LinkKind, LinkState } from '../../main/domain/profile-links'
 import { linkMessages } from '../../main/domain/locales/profile-links'
 import { useText } from './i18n'
@@ -26,16 +27,10 @@ export function ProfileLinks({ groups, close, open, openChrome }: {
   openChrome(): void
 }) {
   const t = useText(linkMessages)
-  const ref = useRef<HTMLDialogElement>(null)
   const [follow, setFollow] = useState<boolean>()
   const [error, setError] = useState('')
   const change = (enabled?: boolean) => window.planaria.desktop.follow(enabled).then(setFollow, e => setError(String(e)))
   useEffect(() => { void change() }, [])
-  useEffect(() => {
-    const dialog = ref.current!
-    dialog.showModal()
-    return () => dialog.close()
-  }, [])
   const row = (group: LinkGroup, item: LinkItem) => {
     const session = item.session
     const action = session ? () => open(group, session) : item.kind === 'chrome' && item.state === 'linked' && group.current ? openChrome : undefined
@@ -45,15 +40,13 @@ export function ProfileLinks({ groups, close, open, openChrome }: {
         {(item.kind === 'page' || item.kind === 'lane') && item.name && <small>{item.name}</small>}
         {item.since && <small>{new Date(item.since).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small>}</span>
       <small className="link-state">{t(item.kind === 'chrome' && item.state === 'linked' ? 'Linked' : states[item.state])}</small>
-      {action && <button className="ghost" data-action="open-link" onClick={action}>{t('Open')}<Icon name="arrow" size={13}/></button>}
+      {action && <Button variant="ghost" data-action="open-link" onClick={action}>{t('Open')}<Icon name="arrow" size={13}/></Button>}
     </li>
   }
-  return <dialog className="setup profile-links" ref={ref} aria-label={t('Windows & processes')}
-    onCancel={e => { e.preventDefault(); close() }}>
+  return <Dialog className="setup profile-links" aria-label={t('Windows & processes')}
+    onDismiss={close}>
     <header><strong>{t('Windows & processes')}</strong>
-      <DialogControls name="links">
-        <button className="icon" data-window="close" aria-label={t('Close')} onClick={close}><Icon name="close"/></button>
-      </DialogControls>
+      <DialogControls name="links" closeLabel={t('Close')}/>
     </header>
     <article>
       <p>{t('Every window and process belongs to one profile. Switch the profile and this window follows. Running processes keep the accounts they started with.')}</p>
@@ -68,10 +61,10 @@ export function ProfileLinks({ groups, close, open, openChrome }: {
         <h2>{group.slot === undefined ? <Icon name="laptop" size={20}/> : <ProfileGlyph slot={group.slot} initials={group.initials}/>}
           <bdi>{group.slot === undefined ? t('Local') : group.label}</bdi>
           {group.current ? <small>{t('Current')}</small>
-            : <button className="ghost" data-action="switch-link" onClick={() => open(group)}>{t('Switch')}</button>}</h2>
+            : <Button variant="ghost" data-action="switch-link" onClick={() => open(group)}>{t('Switch')}</Button>}</h2>
         <ul>{group.items.map(item => row(group, item))}</ul>
         {!group.running && <small>{t('Nothing is running in this profile.')}</small>}
       </section>)}
     </article>
-  </dialog>
+  </Dialog>
 }

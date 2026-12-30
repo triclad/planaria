@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { Button, Dialog } from './ui'
+import { useEffect, useState } from 'react'
 import { openingKind, openingMail, openings, type OpeningState, type OpeningsView } from '../../main/domain/openings'
 import { openingMessages } from '../../main/domain/locales/openings'
 import { toolsMessages } from '../../main/domain/locales/tools'
@@ -44,17 +45,17 @@ export function OpeningSteps({ id, view, busy, run, choose, assist, connect, acc
   const connected = row.state === 'linked' || row.state === 'verified'
   if (connected) return <div className="opening-next">
     <p><Icon name={row.state === 'verified' ? 'check' : 'user'}/>{t('This profile already has an account: {account}', { account: row.account ?? '' })}</p>
-    <button className="primary" data-do="access" onClick={() => kind === 'manual' ? access(id) : connect(id)}>{t(kind === 'manual' ? 'Set up access' : 'Connect and check')}<Icon name="arrow" size={14}/></button>
+    <Button variant="primary" data-do="access" onClick={() => kind === 'manual' ? access(id) : connect(id)}>{t(kind === 'manual' ? 'Set up access' : 'Connect and check')}<Icon name="arrow" size={14}/></Button>
   </div>
   const signup = <div className="opening-actions">
-    {spec.pages.map((page, index) => <button key={page.url} className={row.state === 'none' ? 'primary' : ''} data-do="open" disabled={busy || !view.linked}
+    {spec.pages.map((page, index) => <Button key={page.url} variant={row.state === 'none' ? 'primary' : undefined} data-do="open" disabled={busy || !view.linked}
       onClick={() => run(() => api.open(id, index))}>
       {page.label ? t('Open signup page · {region}', { region: t(page.label) }) : t(row.state === 'none' ? 'Open signup page' : 'Open signup page again')}
-      <Icon name="external" size={14}/></button>)}
-    {row.state !== 'none' && view.email && openingMail(id) && <button data-do="mail" disabled={busy} onClick={() => run(() => api.mail(id))}>
-      <Icon name="search" size={14}/>{t('Find verification email')}</button>}
-    {row.state === 'opened' && spec.review && <button data-do="review" disabled={busy} onClick={() => run(() => api.review(id))}>{t('Applied, waiting for review')}</button>}
-    {row.state !== 'none' && <button className="ghost" data-do="reset" disabled={busy} onClick={() => run(() => api.reset(id))}>{t('Start over')}</button>}
+      <Icon name="external" size={14}/></Button>)}
+    {row.state !== 'none' && view.email && openingMail(id) && <Button data-do="mail" disabled={busy} onClick={() => run(() => api.mail(id))}>
+      <Icon name="search" size={14}/>{t('Find verification email')}</Button>}
+    {row.state === 'opened' && spec.review && <Button data-do="review" disabled={busy} onClick={() => run(() => api.review(id))}>{t('Applied, waiting for review')}</Button>}
+    {row.state !== 'none' && <Button variant="ghost" data-do="reset" disabled={busy} onClick={() => run(() => api.reset(id))}>{t('Start over')}</Button>}
   </div>
   return <>
     <section><h3>{t('Cost')}</h3><p data-paid={spec.paid}>{t(spec.cost)}</p></section>
@@ -62,10 +63,10 @@ export function OpeningSteps({ id, view, busy, run, choose, assist, connect, acc
     {id === 'gcp' && view.email && <p className="opening-hint">{t('The linked Chrome already uses a Google account. Sign in with it unless you want a separate one.')}</p>}
     {kind === 'assisted' ? <div className="opening-next">
       <p>{t('Planaria opens signup, then signs in with the provider’s own tool and checks the account. Your AI plan may be used once.')}</p>
-      <button className="primary" data-do="assist" onClick={() => assist(id)}><Icon name="agent"/>{t('Register and verify')}</button>
+      <Button variant="primary" data-do="assist" onClick={() => assist(id)}><Icon name="agent"/>{t('Register and verify')}</Button>
     </div> : kind === 'google' && !google.account ? <div className="opening-next">
       <p>{t('Connect Google Cloud first. This service uses the same Google account.')}</p>
-      <button className="primary" data-do="google" onClick={() => choose('gcp')}>{t('Go to Google Cloud')}<Icon name="arrow" size={14}/></button>
+      <Button variant="primary" data-do="google" onClick={() => choose('gcp')}>{t('Go to Google Cloud')}<Icon name="arrow" size={14}/></Button>
     </div> : <div className="opening-next">
       <p>{t('You sign up, confirm and pay on the provider’s page. Planaria does not fill in forms or accept terms. The page has the current price.')}</p>
       {signup}
@@ -75,7 +76,7 @@ export function OpeningSteps({ id, view, busy, run, choose, assist, connect, acc
     </div>}
     {kind === 'google' && google.account && row.state !== 'none' && <div className="opening-next">
       <p>{t('When it is set up, connect it. Planaria then checks it with Google’s own tool.')}</p>
-      <button data-do="connect" onClick={() => connect(id)}>{t('Connect and check')}<Icon name="arrow" size={14}/></button>
+      <Button data-do="connect" onClick={() => connect(id)}>{t('Connect and check')}<Icon name="arrow" size={14}/></Button>
     </div>}
     {kind === 'manual' && row.state !== 'none' && <form className="opening-next" onSubmit={event => {
       event.preventDefault()
@@ -85,7 +86,7 @@ export function OpeningSteps({ id, view, busy, run, choose, assist, connect, acc
       <div className="opening-link">
         <input name="account" aria-label={t('Public username or email')} placeholder={t('Public username or email')} maxLength={254}
           autoComplete="off" spellCheck={false} value={account} onChange={e => setAccount(e.target.value)}/>
-        <button data-do="finish" disabled={busy || !account.trim() || /\s/.test(account.trim())}>{t('Link account')}</button>
+        <Button type="submit" data-do="finish" disabled={busy || !account.trim() || /\s/.test(account.trim())}>{t('Link account')}</Button>
       </div>
       <small>{t('Planaria cannot check this service by itself, so it stays unverified. Never enter a password or a key here.')}</small>
     </form>}
@@ -96,17 +97,11 @@ export function OpeningSteps({ id, view, busy, run, choose, assist, connect, acc
 export function Openings({ name, initial, close, assist, connect, access }: Props) {
   const t = useText(openingMessages)
   const tool = useText(toolsMessages)
-  const ref = useRef<HTMLDialogElement>(null)
   const [id, choose] = useState<ResourceId>(initial ?? 'github')
   const [view, setView] = useState<OpeningsView>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const profile = useProfile()
-  useEffect(() => {
-    const dialog = ref.current!
-    dialog.showModal()
-    return () => dialog.close()
-  }, [])
   useEffect(() => { if (initial) choose(initial) }, [initial])
   useEffect(() => {
     // An account may be linked elsewhere while the owner is on the provider's page.
@@ -123,18 +118,16 @@ export function Openings({ name, initial, close, assist, connect, access }: Prop
   }
   const pick = (next: ResourceId) => { choose(next); setError('') }
   const state = (key: ResourceId) => view?.rows.find(row => row.id === key)?.state ?? 'none'
-  return <dialog className="setup openings" ref={ref} aria-label={t('Open new accounts')} onCancel={e => { e.preventDefault(); close() }}>
+  return <Dialog className="setup openings" aria-label={t('Open new accounts')} onDismiss={close}>
     <header><strong><Icon name="user"/>{t('Open new accounts')}</strong><bdi>{name}</bdi>
-      <DialogControls name="openings">
-        <button className="icon" data-window="close" title={t('Close')} aria-label={t('Close')} onClick={close}><Icon name="close"/></button>
-      </DialogControls>
+      <DialogControls name="openings" closeLabel={t('Close')}/>
     </header>
     <div className="openings-body">
       <nav aria-label={t('All services')}>{groups.map(group => <section key={group}><h2>{tool(group)}</h2>
-        {resourceIds.filter(key => providers[key].group === group).map(key => <button key={key} data-opening={key} data-state={state(key)}
+        {resourceIds.filter(key => providers[key].group === group).map(key => <Button key={key} data-opening={key} data-state={state(key)}
           aria-pressed={key === id} onClick={() => pick(key)}>
           <ServiceIcon id={key} size={24}/><span>{providers[key].name}<small>{t(openingStates[state(key)])}</small></span>
-        </button>)}
+        </Button>)}
       </section>)}</nav>
       <article>
         <div className="opening-title"><ServiceIcon id={id} size={34}/><h1>{providers[id].name}</h1>
@@ -144,5 +137,5 @@ export function Openings({ name, initial, close, assist, connect, access }: Prop
         {view && <AccountBrowser profile={profile}/>}
       </article>
     </div>
-  </dialog>
+  </Dialog>
 }

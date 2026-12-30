@@ -4,7 +4,7 @@ import { providers, resourceIds } from '../src/main/domain/resources'
 import { inventoryLifetimeMs } from '../src/main/domain/accounts'
 import { workbenchMessages } from '../src/main/domain/locales/workbench'
 import { connectionSkills, defaultTask, filterServices, serviceRows, tasks, taskSkills, validTask,
-  type Filters, type TaskScope, type WorkbenchData } from '../src/main/domain/workbench'
+  type Filters, type TaskScope, type WorkbenchData, needsAccountReview } from '../src/main/domain/workbench'
 import { taskPrompt, Workbench } from '../src/main/integrations/workbench'
 import type { StartOptions } from '../src/main/terminals/pty-manager'
 
@@ -84,6 +84,12 @@ describe('account workspace', () => {
     }
     data.connections[0].via = 'mcp'
     expect(find(data, '')).toEqual([])
+  })
+  it('does not ask to review an account only because its list is old', () => {
+    const row = { id: 'github', saved: { id: 'github', via: 'native', account: 'paper-editor', status: 'expired', revision: 'r' }, hasKey: false, configured: true, method: 'auth' } as const
+    const review = (state?: string) => needsAccountReview({ ...row, infrastructure: state ? { id: 'github', state, account: 'paper-editor' } : undefined } as never)
+    expect([review(), review('unchecked'), review('ready')]).toEqual([false, false, false])
+    expect([review('expired'), review('signed-out'), review('trouble'), review('wrong-account')]).toEqual([true, true, true, true])
   })
   it('hides Google-backed lists during a change of identity and preserves genuinely empty lists', () => {
     const data = checked()

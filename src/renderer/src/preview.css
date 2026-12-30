@@ -1,0 +1,19 @@
+.preview { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.preview-status, .preview-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.preview-status { flex-wrap: wrap; }
+.preview-status > div { flex: 1; min-width: 150px; display: grid; gap: 2px; }
+.preview-status small { color: var(--muted); }
+.preview-status > i { flex: none; width: 9px; height: 9px; margin: 0 4px; border-radius: 50%; background: var(--muted); }
+.preview-status > i[data-on="true"] { background: var(--success); box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 22%, transparent); }
+.preview-bar { padding: 6px 10px; gap: 6px; font-size: 12px; }
+.preview-bar button { flex: none; font-size: 12px; min-height: 0; padding: 4px 8px; }
+.preview-bar button.icon:first-child svg { transform: rotate(180deg); }
+.preview-bar .preview-address { flex: 1; min-width: 60px; background: var(--field); justify-content: flex-start; text-align: left; border-radius: 7px; }
+.preview-address bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, monospace; }
+.preview-choice { display: inline-flex; }
+.preview-bar button[aria-pressed="true"] { background: var(--active); color: var(--text); }
+.preview-trouble { margin: 0; padding: 7px 14px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.preview-stage { flex: 1; min-height: 0; display: flex; justify-content: center; background: var(--field); }
+.preview-stage > p, .preview-page > p { margin: auto; padding: 20px; color: var(--muted); text-align: center; }
+.preview-page { flex: 1; min-width: 0; display: flex; }
+.preview-stage[data-phone="true"] .preview-page { flex: 0 1 390px; }

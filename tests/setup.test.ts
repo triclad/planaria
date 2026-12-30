@@ -62,6 +62,18 @@ it.skipIf(process.platform==='win32')('upgrades the original Bash profile withou
   expect(readFileSync(file, 'utf8')).toEqual(edited)
 })
 
+it.skipIf(process.platform==='win32')('renews only its own older startup files, and puts Homebrew before programs for another processor', () => {
+  const { runtime } = fixture(), file = join(runtime.env.HOME!, '.zprofile'), body = readFileSync(file, 'utf8')
+  expect(body.indexOf('/opt/homebrew/bin')).toBeLessThan(body.indexOf('PATH="$PLANARIA_BIN'))
+  const older = body.split('\n').filter(line => !line.includes('/opt/homebrew')).join('\n')
+  writeFileSync(file, older)
+  saveSetup(runtime, runtime.prefs)
+  expect(readFileSync(file, 'utf8')).toBe(body)
+  writeFileSync(file, older + '# mine\n')
+  saveSetup(runtime, runtime.prefs)
+  expect(readFileSync(file, 'utf8')).toBe(older + '# mine\n')
+})
+
 it('installs industry and local skills only in the current profile, preserving existing files', async () => {
   const {runtime,root} = fixture()
   const home = runtime.env.HOME!

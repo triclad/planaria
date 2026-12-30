@@ -78,7 +78,7 @@ try {
     await w.shot('profile')
   })
   await step('Create a web app', async () => {
-    await w.click(undefined, '.tree .nav-products .section button.icon')
+    await w.click(undefined, '.tree .nav-products .section button.icon'); await w.click(undefined, '[data-action=new-product]')
     await w.until('document.querySelector("dialog.new-product input[name=slug]")', 'the new product form')
     await w.click(undefined, 'dialog.new-product input[value=webapp]')
     await w.type('input[name=name]', 'Launch check'); await w.type('input[name=slug]', slug)
@@ -98,7 +98,7 @@ try {
   }
   await step('Change the product and rehearse on this computer', async () => {
     await edit('Launch check version one')
-    await w.click(undefined, '[data-action=launch-guide]')
+    await w.click(undefined, '[data-part=version]')
     await w.choose('select[name=analytics]', 'none'); await start(); await finished(90); await w.shot('rehearsal')
     const url = await address()
     if (!(await (await fetch(url)).text()).includes('Launch check version one')) throw new Error('The rehearsal shows something else')

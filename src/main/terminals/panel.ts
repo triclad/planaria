@@ -21,7 +21,7 @@ export function terminalProgram(check: TerminalCheck, env: NodeJS.ProcessEnv) {
 
 /** An explicit user action starts just the vendor CLI's login in the current profile.
  * No model prompt, setup server, credentials from another profile or renderer-supplied command. */
-export function signInAssistant(terminals: PtyManager, agent: unknown) {
+export function signInAssistant(terminals: PtyManager, agent: unknown, finished: () => void = () => {}) {
   const runtime = terminals.runtime
   if (!runtime || !isBrowserAgent(agent)) throw new Error('Choose an available agent.')
   const waiting = terminals.list().find(row => !row.endedAt && row.panel?.assistantLogin === agent)
@@ -39,7 +39,7 @@ export function signInAssistant(terminals: PtyManager, agent: unknown) {
   const args = agent === 'claude' ? ['auth', 'login'] : ['login']
   return terminals.start('profile', runtime.directory, 'shell', undefined, 96, 16, {
     panel: { assistantLogin: agent }, programEnvironment: env,
-    program: { file: command.file, args: [...command.args, ...args], label: [agent, ...args].join(' '), onExit() {} }
+    program: { file: command.file, args: [...command.args, ...args], label: [agent, ...args].join(' '), onExit(code) { if (code === 0) finished() } }
   })
 }
 

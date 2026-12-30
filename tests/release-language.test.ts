@@ -56,7 +56,9 @@ it('renders translated release navigation without translating product, profile o
       expect(html).toContain('>Release · preview</option>')
       expect(html).toContain('<h1>' + t('Readiness') + '</h1>')
       expect(html).toContain('aria-label="' + t('Close release') + '"')
-      expect(html).toContain('>' + t('Cloud setup') + '</button>')
+      expect(html).toContain('>' + t('Delivery') + '</button>')
+      // Cloud pages belong to the resources of a product, not to its versions.
+      expect(html).not.toContain('>' + t('Cloud setup') + '</button>')
       expect(html).toContain('>' + t('Activity') + '</button>')
     }
   } finally {

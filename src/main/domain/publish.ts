@@ -60,6 +60,7 @@ export const links = {
   playApi: 'https://console.cloud.google.com/apis/library/androidpublisher.googleapis.com',
   playKeys: 'https://console.cloud.google.com/iam-admin/serviceaccounts',
   ga4: 'https://analytics.google.com/analytics/web/',
+  firebaseAnalytics: 'https://console.firebase.google.com/project/_/settings/integrations/analytics',
   ga4Realtime: 'https://analytics.google.com/analytics/web/#/realtime',
   gtm: 'https://tagmanager.google.com/',
   posthogUs: 'https://us.posthog.com/settings/project',
@@ -132,6 +133,7 @@ export const helps = help({
   secret: { kind: 'problem', title: 'A password or key seems to be in {file}', actions: ['agent'], steps: ['Nothing was saved or published.', 'Take it out of the file, or let the AI do it. Then try again. If that key was ever shared, replace it at the service it belongs to.'] },
   git: { kind: 'problem', title: 'This version could not be saved', actions: ['log'], steps: ['Close other programs that use the project folder, then try again.'] },
   tests: { kind: 'problem', title: 'A test failed, so the site was not published', actions: ['agent', 'log'], steps: ['Something in the product does not work as expected.', 'Let the AI find and repair it. Then try again.'] },
+  'tests-setup': { kind: 'problem', title: 'This project has tests, but they cannot start here', actions: ['log'], steps: ['Planaria runs {command}, the test command of this project.', 'Missing: {needs}. Install it, then try again.'] },
   start: { kind: 'problem', title: 'The product did not start', actions: ['agent', 'log'], steps: ['Planaria starts the product to collect its pages, and it stopped early.', 'Let the AI repair it. Then try again.'] },
   'no-site': { kind: 'problem', title: 'Planaria found no website in this project', actions: ['agent'], steps: ['A site needs a server.mjs file or an index.html page at the top of the project.', 'Let the AI prepare it. Then try again.'] },
   service: { kind: 'problem', title: 'This product is a background service, not a website', steps: ['This channel can only host pages. Create a Landing page, Web app or Mobile PWA for the public part.'] },
@@ -217,6 +219,16 @@ export interface Release {
   /** Set when this entry put an earlier version back. */
   restores?: string
 }
+/** A product whose website is up, for the product list and its home page. */
+export interface OnlineProduct {
+  product: string
+  url: string
+  at: number
+  /** The short name of the version that visitors see. */
+  version: string
+  /** Changes in the main copy that visitors do not see yet. Absent when git cannot tell. */
+  ahead?: number
+}
 /** The owner's answers. Kept per product and checked again whenever they are used. */
 export interface PublishChoices {
   /** Address name: https://<site>.pages.dev */
@@ -246,6 +258,8 @@ export interface PublishView {
   /** From the infrastructure profile: the Cloudflare account and the GA4 property this product is bound to. */
   bound?: { id: string; name: string }
   counting?: { measurementId: string; propertyId: string; label: string }
+  /** The Firebase project in which Planaria can make a measurement ID for this site. */
+  counter?: string
   /** The provider's sign-in page is open in the owner's browser. */
   signing?: boolean
   /** A sign-in on another device waits: open this page there and enter the code. */

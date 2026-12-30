@@ -113,7 +113,7 @@ const picture = async name => {
 }
 try {
   await step('Open a profile that is linked to Chrome', 'real', async () => {
-    const local = await app.attach(); await local.see('产品旅程')
+    const local = await app.attach(); await local.see('新建产品')
     await openLinked(local)
     w = await app.profileWindow(); await w.see('档案设置')
   })

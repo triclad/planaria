@@ -39,6 +39,8 @@ export interface OAuthDeps {
   waitMs?: number
   /** Aborting it stops waiting for the owner, as if they had cancelled in the browser. */
   signal?: AbortSignal
+  /** Ask only for these permissions instead of everything the server offers. */
+  scope?: string
 }
 
 interface Discovery {
@@ -149,8 +151,8 @@ function tokens(body: Record<string, unknown>, base: Omit<OAuthTokens, 'accessTo
   }
 }
 
-/** Wait for one request on a loopback address, then close it. */
-function callback(deps: OAuthDeps): Promise<{ redirect: string; result: Promise<URLSearchParams>; close(): void }> {
+/** Wait for one request on a loopback address, then close it. A service that wants the exact address beforehand gets a fixed port. */
+export function callback(deps: OAuthDeps, port = 0): Promise<{ redirect: string; result: Promise<URLSearchParams>; close(): void }> {
   return new Promise((resolve, reject) => {
     let done: (params: URLSearchParams) => void, fail: (error: Error) => void
     const result = new Promise<URLSearchParams>((ok, no) => { done = ok; fail = no })
@@ -168,7 +170,7 @@ function callback(deps: OAuthDeps): Promise<{ redirect: string; result: Promise<
     const close = () => { clearTimeout(timer); deps.signal?.removeEventListener('abort', cancelled); server.closeAllConnections?.(); server.close() }
     result.finally(close).catch(() => undefined)
     server.on('error', reject)
-    server.listen(0, '127.0.0.1', () => resolve({
+    server.listen(port, '127.0.0.1', () => resolve({
       redirect: `http://127.0.0.1:${(server.address() as AddressInfo).port}/oauth/callback`, result, close
     }))
   })
@@ -203,7 +205,7 @@ export async function signIn(serverUrl: string, deps: OAuthDeps): Promise<OAuthT
     const url = new URL(found.authorizationEndpoint)
     for (const [k, v] of Object.entries({
       response_type: 'code', client_id: client.client_id, redirect_uri: loop.redirect, state, resource: found.resource,
-      code_challenge: b64url(createHash('sha256').update(verifier).digest()), code_challenge_method: 'S256', ...(found.scope ? { scope: found.scope } : {})
+      code_challenge: b64url(createHash('sha256').update(verifier).digest()), code_challenge_method: 'S256', ...(deps.scope ?? found.scope ? { scope: deps.scope ?? found.scope! } : {})
     })) url.searchParams.set(k, v)
     if (deps.signal?.aborted) throw new Error('Sign-in was cancelled.')
     await deps.open(url.toString())

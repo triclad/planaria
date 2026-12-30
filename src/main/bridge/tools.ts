@@ -22,10 +22,14 @@ export const bridgeTools = [
   }, ['product', 'agent', 'task'], false),
   tool('read_task', 'Read the state and the result of a task that was handed over. Waits up to 40 seconds for news. Call it again while the task works.', { task: text('Task id') }),
   tool('report_result', 'Only for a task that was handed to you by Planaria: give the result back to whoever asked. Say what changed, what you checked and what is open.', { result: text('The result', { maxLength: 8000 }) }, ['result'], false),
-  tool('read_dashboard', 'Read the visitor numbers of a product, from the dashboard the owner set up. The owner approves each reading in Planaria.', {
-    product: text('Product id from status'), source: text('Where the numbers are', { enum: ['ga4', 'posthog'] }) })
+  tool('read_dashboard', 'Read the visitor numbers of a product, from the dashboard the owner set up, and when its last versions went online. The owner approves each reading in Planaria.', {
+    product: text('Product id from status'), source: text('Where the numbers are', { enum: ['ga4', 'posthog', 'bigquery'] }) }),
+  tool('list_tasks', 'List the open work of a product: tasks with their stage, GitHub issue, worktree and what they follow from. Look here before you propose something, so that nothing is done twice.', { product: text('Product id from status') }),
+  tool('add_task', 'Write down work that should follow, for the owner to decide about. It only adds a line to the list in Planaria. It starts nothing and creates no issue.', {
+    product: text('Product id from status'), title: text('What should be different afterwards, in one line', { maxLength: 120 }),
+    detail: text('Why, what you saw, and how to tell that it worked. No passwords or keys.', { maxLength: 3000 }), follows: text('Task id from list_tasks that this follows from') }, ['product', 'title', 'detail'], false)
 ]
-export type BridgeTool = 'status' | 'start_task' | 'read_task' | 'report_result' | 'read_dashboard'
+export type BridgeTool = 'status' | 'start_task' | 'read_task' | 'report_result' | 'read_dashboard' | 'list_tasks' | 'add_task'
 export interface BridgeReply { text: string; isError?: boolean }
 export interface BridgeCall { tool: BridgeTool; args: Record<string, string>; from: string; code: string }
 

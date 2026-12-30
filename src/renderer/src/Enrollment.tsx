@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Button, ButtonPair, Dialog } from './ui'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { registrars, type EnrollmentAgent, type EnrollmentCommand, type EnrollmentMode,
   type EnrollmentRow, type EnrollmentView, type Registrar } from '../../main/domain/enrollment'
 import { AGENT_LABELS, type AgentKind, type BrowserAgent } from '../../main/domain/model'
@@ -65,8 +66,8 @@ function Challenge({ view, row, act }: { view: EnrollmentView; row: EnrollmentRo
   const signing = service?.signing
   const name = services[id].name
   const code = signing?.code
-  const button = (command: EnrollmentCommand, text: string, primary = false) => <button data-do={command}
-    className={primary ? 'primary' : undefined} onClick={() => act(command)}>{t(text)}</button>
+  const button = (command: EnrollmentCommand, text: string, primary = false) => <Button data-do={command}
+    variant={primary ? 'primary' : undefined} onClick={() => act(command)}>{t(text)}</Button>
   return <section className="enroll-handoff" data-challenge={id} role="region" aria-label={name}>
     <h3><Icon name="user"/>{name} · {t(step === 'registering' ? 'Complete registration' :
       step === 'authorizing' ? service?.checking ? 'Reading resources' : !signing || signing.preparing ? 'Preparing sign-in' : 'Approve access' : 'Needs attention')}</h3>
@@ -83,8 +84,8 @@ function Challenge({ view, row, act }: { view: EnrollmentView; row: EnrollmentRo
           : on('Choose your {service} account in the browser and review the requested permissions.', { service: name })}</p>
         {code && <div className="enroll-code">
           <code dir="ltr">{code}</code>
-          <button data-do="copy" onClick={() => void navigator.clipboard.writeText(code).then(() => copy('done'), () => copy('failed'))}>
-            <Icon name={copied === 'done' ? 'check' : 'copy'}/>{t(copied === 'done' ? 'Copied' : 'Copy code')}</button>
+          <Button data-do="copy" onClick={() => void navigator.clipboard.writeText(code).then(() => copy('done'), () => copy('failed'))}>
+            <Icon name={copied === 'done' ? 'check' : 'copy'}/>{t(copied === 'done' ? 'Copied' : 'Copy code')}</Button>
           {copied === 'failed' && <small>{on('Select the code to copy it manually.')}</small>}
         </div>}
         {signing.browser === 'failed' && <p role="alert">{on('The browser could not open. Retry or use the other device option if available.')}</p>}
@@ -122,7 +123,6 @@ export function EnrollmentDialog({ name, agents, preferred, initialServices, ini
   const open = useText(openingMessages)
   const profile = useProfile()
   const api = window.planaria.enrollment
-  const dialog = useRef<HTMLDialogElement>(null)
   const choices = (['codex', 'claude'] as const).filter(id => agents[id])
   const [mode, setMode] = useState<EnrollmentMode>(initialMode)
   const [agent, setAgent] = useState<EnrollmentAgent>(preferred && agents[preferred] ? preferred : choices[0] ?? (initialMode === 'live' ? 'ollama' : 'local'))
@@ -150,15 +150,13 @@ export function EnrollmentDialog({ name, agents, preferred, initialServices, ini
   const reset = () => { update(undefined); fail(false); confirm(false) }
   const requestClose = () => { if (!pending) active ? confirm(true) : close() }
   useLayoutEffect(() => {
-    const el = dialog.current!
-    el.showModal()
     const off = api.subscribe(next => {
       update(next)
       fail(false)
       if (next.phase === 'owner' || next.phase === 'failed') restoreWindow('enrollment')
       if (next.phase !== 'owner') confirm(false)
     })
-    return () => { off(); el.close() }
+    return off
   }, [api])
   useEffect(() => {
     if (agent !== 'ollama') return
@@ -197,19 +195,17 @@ export function EnrollmentDialog({ name, agents, preferred, initialServices, ini
   const status = !view ? '' : view.phase === 'assistant' ? t(agent === 'local' ? 'Preparing the rehearsal' : '{agent} is preparing the steps', { agent: who }) :
     view.phase === 'stopped' ? t('Task stopped') : view.phase === 'failed' ? t('Task paused') : view.phase === 'owner' ? t('Your turn') :
     view.phase === 'running' ? t('Setting up accounts') : !completed ? t('Some accounts still need attention') : t(practice ? 'Rehearsal complete' : 'Accounts verified')
-  return <dialog className="setup enrollment" ref={dialog} data-phase={view?.phase ?? 'plan'} data-mode={mode}
-    aria-label={title} onCancel={event => { event.preventDefault(); requestClose() }}>
+  return <Dialog className="setup enrollment" data-phase={view?.phase ?? 'plan'} data-mode={mode}
+    aria-label={title} dismissDisabled={pending} onDismiss={requestClose}>
     <header><strong><Icon name="agent"/>{title}</strong>
-      <DialogControls name="enrollment">
-        <button className="icon" data-window="close" title={t('Close')} aria-label={t('Close')} onClick={requestClose}><Icon name="close"/></button>
-      </DialogControls>
+      <DialogControls name="enrollment" closeLabel={t('Close')}/>
     </header>
     <article>
       {!view ? <>
         <div className="enroll-title"><h2>{t('Set up resource accounts')}</h2><bdi>{name}</bdi></div>
         <div className="enroll-mode" role="group" aria-label={t('Setup mode')}>
-          <button aria-pressed={practice} data-choice="practice" onClick={() => chooseMode('practice')}><Icon name="laptop"/>{t('Isolated rehearsal')}</button>
-          <button aria-pressed={!practice} data-choice="live" onClick={() => chooseMode('live')}><Icon name="globe"/>{t('Real accounts')}</button>
+          <Button aria-pressed={practice} data-choice="practice" onClick={() => chooseMode('practice')}><Icon name="laptop"/>{t('Isolated rehearsal')}</Button>
+          <Button aria-pressed={!practice} data-choice="live" onClick={() => chooseMode('live')}><Icon name="globe"/>{t('Real accounts')}</Button>
         </div>
         <p>{t(practice ? 'Create temporary identities, confirm test emails, authorize access and read sample resources. Nothing is linked to your profile.' :
           'Reuse verified profile sign-ins. When a login is missing, choose whether to open registration or sign in directly.')}</p>
@@ -224,8 +220,8 @@ export function EnrollmentDialog({ name, agents, preferred, initialServices, ini
             </select>}
           </div>)}
         </div>
-        <button className="ghost enroll-more" data-do="others" onClick={others}>
-          {open('{n} more services, such as {names}', { n: resourceIds.length - registrars.length, names: 'AWS, Vercel, PostHog' })}<Icon name="arrow" size={14}/></button>
+        <Button variant="ghost" className="enroll-more" data-do="others" onClick={others}>
+          {open('{n} more services, such as {names}', { n: resourceIds.length - registrars.length, names: 'AWS, Vercel, PostHog' })}<Icon name="arrow" size={14}/></Button>
         <label className="enroll-agent"><strong>{t('Run with')}</strong>
           <select value={agent} data-agent="" onChange={e => setAgent(e.target.value as EnrollmentAgent)}>
             {choices.map(id => <option key={id} value={id}>{AGENT_LABELS[id]}</option>)}
@@ -235,7 +231,7 @@ export function EnrollmentDialog({ name, agents, preferred, initialServices, ini
         {agent === 'ollama' && <label className="enroll-agent"><strong>{t('Local model')}</strong>
           {models?.length ? <select data-model="" value={model} onChange={e => setModel(e.target.value)}>
             {models.map(id => <option key={id} value={id}>{id}</option>)}
-          </select> : <button disabled={!models} onClick={() => rescan(n => n + 1)}>{t(models ? 'Check again' : 'Looking for models…')}</button>}
+          </select> : <Button disabled={!models} onClick={() => rescan(n => n + 1)}>{t(models ? 'Check again' : 'Looking for models…')}</Button>}
         </label>}
         <div className="enroll-note"><Icon name={practice ? 'laptop' : 'user'}/><div>
           <p>{t(agent === 'ollama' && !available ? 'Start Ollama with a downloaded model, then check again. Cloud models are excluded.' :
@@ -264,8 +260,8 @@ export function EnrollmentDialog({ name, agents, preferred, initialServices, ini
             view.error === 'busy' ? problems.busy : agent === 'ollama' ? 'The local model could not produce a valid plan. Check Ollama or try another model.' :
               '{agent} did not finish the plan. Check its login or choose another assistant.', { agent: who })}</p>
           {agent !== 'local' && (view.error === 'assistant-login' || view.error === 'assistant') &&
-            <div>{agent !== 'ollama' && <button data-do="agent-login" onClick={login}>{t('Sign in to {agent}', { agent: who })}</button>}
-              {practice && <button data-do="local" onClick={() => { setAgent('local'); reset() }}>{t('Use local simulation')}</button>}</div>}
+            <div>{agent !== 'ollama' && <Button data-do="agent-login" onClick={login}>{t('Sign in to {agent}', { agent: who })}</Button>}
+              {practice && <Button data-do="local" onClick={() => { setAgent('local'); reset() }}>{t('Use local simulation')}</Button>}</div>}
         </div>}
         {view.phase === 'finished' && <div className="enroll-note"><Icon name={completed ? 'check' : 'status'}/>
           <p>{t(practice ? 'Test emails confirmed and one-time grants redeemed. Temporary accounts have been cleared. Your real connections are unchanged.' :
@@ -285,17 +281,17 @@ export function EnrollmentDialog({ name, agents, preferred, initialServices, ini
       {error && <p role="alert">{t('This action is unavailable. Close other sign-in pages and retry.')}</p>}
     </article>
     <footer>
-      {!view ? <><button className="ghost" disabled={pending} onClick={close}>{t('Cancel')}</button>
-        <button className="primary" data-do="start" disabled={!available || !selected.length || pending || !practice && !profile?.directory} onClick={start}>
-          <Icon name={agent === 'local' ? 'laptop' : 'agent'}/>{t(practice ? 'Start rehearsal' : 'Review and start')}</button></> :
-        active ? closing ? <><button data-do="stop" onClick={() => act('stop')}>{t('Stop task')}</button>
-          <button className="primary" onClick={() => confirm(false)}>{t('Keep running')}</button></> :
-          <><button className="ghost" data-do="ask-stop" onClick={requestClose}><Icon name="stop"/>{t('Stop task')}</button>
-            {view.phase === 'owner' && <button data-do="skip" onClick={() => act('skip')}>{t('Skip this service')}</button>}</> :
-          <><button data-do="reset" onClick={reset}>{t('Review plan')}</button>
-            {completed && practice && <button data-do="live-plan" onClick={() => { reset(); chooseMode('live') }}>{t('Set up real accounts')}</button>}
-            <button className="primary" data-do="finish" onClick={firstVerified && !practice ? () => showResults(firstVerified.id) : close}>
-              {t(verified && !practice ? 'View resources' : 'Done')}</button></>}
+      {!view ? <ButtonPair><Button disabled={pending} onClick={close}>{t('Cancel')}</Button>
+        <Button variant="primary" data-do="start" disabled={!available || !selected.length || pending || !practice && !profile?.directory} onClick={start}>
+          <Icon name={agent === 'local' ? 'laptop' : 'agent'}/>{t(practice ? 'Start rehearsal' : 'Review and start')}</Button></ButtonPair> :
+        active ? closing ? <ButtonPair><Button data-do="stop" onClick={() => act('stop')}>{t('Stop task')}</Button>
+          <Button variant="primary" onClick={() => confirm(false)}>{t('Keep running')}</Button></ButtonPair> :
+          <><Button variant="ghost" data-do="ask-stop" onClick={requestClose}><Icon name="stop"/>{t('Stop task')}</Button>
+            {view.phase === 'owner' && <Button data-do="skip" onClick={() => act('skip')}>{t('Skip this service')}</Button>}</> :
+          <><Button data-do="reset" onClick={reset}>{t('Review plan')}</Button>
+            {completed && practice && <Button data-do="live-plan" onClick={() => { reset(); chooseMode('live') }}>{t('Set up real accounts')}</Button>}
+            <Button variant="primary" data-do="finish" onClick={firstVerified && !practice ? () => showResults(firstVerified.id) : close}>
+              {t(verified && !practice ? 'View resources' : 'Done')}</Button></>}
     </footer>
-  </dialog>
+  </Dialog>
 }

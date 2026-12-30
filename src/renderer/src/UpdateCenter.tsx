@@ -1,3 +1,4 @@
+import { Button, ButtonPair, Dialog } from './ui'
 import { DialogControls, useWindowState } from './WindowControls'
 import { useEffect, useRef, useState } from 'react'
 import { updateMessages } from '../../main/domain/locales/updates'
@@ -60,6 +61,39 @@ export function useUpdates(recheck: () => Promise<unknown>) {
   return { state, open, show, close, count }
 }
 
+/** Text the owner has typed and not sent yet, or an open window. A restart would lose it. */
+function unsaved() {
+  return !!document.querySelector('dialog[open]:not(.updates)') ||
+    [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('.main textarea:not(.xterm-helper-textarea), .main input:not([type=search], [type=checkbox], [type=radio])')]
+      .some(field => !field.readOnly && field.value !== field.defaultValue && !!field.value.trim())
+}
+
+/** Planaria is about to restart by itself: say so, count down, and let the owner put it off. */
+export function UpdateNotice({ app }: { app: AppUpdate }) {
+  const t = useText(updateMessages)
+  const api = window.planaria.updates
+  const at = app.stage === 'ready' ? app.restartAt : undefined
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (!at) return
+    const tick = () => {
+      setNow(Date.now())
+      if (unsaved()) void api.postpone('typing')
+    }
+    tick()
+    const timer = setInterval(tick, 1000)
+    return () => clearInterval(timer)
+  }, [at, api])
+  if (!at) return null
+  return <aside className="update-notice" role="status">
+    <img src={mark} width={26} height={26} alt=""/>
+    <div><b>{t('Version {version} is ready.', { version: app.latest ?? '' })}</b>
+      <small>{t('Planaria restarts in {seconds} s to update.', { seconds: Math.max(0, Math.ceil((at - now) / 1000)) })}</small></div>
+    <Button variant="ghost" data-action="update-later" onClick={() => void api.postpone('later')}>{t('Later')}</Button>
+    <Button variant="primary" data-action="update-now" onClick={() => void api.restart()}>{t('Restart now')}</Button>
+  </aside>
+}
+
 interface Props {
   state: UpdateSnapshot
   product?: string
@@ -69,7 +103,6 @@ interface Props {
 
 export function UpdateCenter({ state, product, close, terminal }: Props) {
   const api = window.planaria.updates
-  const ref = useRef<HTMLDialogElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const t = useText(updateMessages)
   const language = useLanguage()
@@ -82,7 +115,6 @@ export function UpdateCenter({ state, product, close, terminal }: Props) {
   const { app, tools, scanning, automatic, running, last, checked, toolError } = state
   const locked = pending || !!running || app.stage === 'installing' || app.stage === 'downloading'
   useEffect(() => {
-    ref.current?.showModal()
     if (!checked && automatic && !scanning) void api.check(false)
   }, [])
   useEffect(() => { list.current?.scrollTo(0, 0) }, [query, filter])
@@ -122,25 +154,25 @@ export function UpdateCenter({ state, product, close, terminal }: Props) {
       <code>{latest ?? '—'}</code>
       <span className="update-status">{t(states[status])}</span>
       {status !== 'managed' && <div className="update-actions">
-        {action && <button data-action="tool-review" disabled={locked || scanning || !!plan || restart}
-          onClick={() => run(async () => setPlan(await api.prepare(id)))}>{t(action === 'install' ? 'Install' : 'Update')}</button>}
-        <button className={action ? 'icon' : 'ghost'} data-action="tool-guide" disabled={pending || !!plan || restart}
+        {action && <Button data-action="tool-review" disabled={locked || scanning || !!plan || restart}
+          onClick={() => run(async () => setPlan(await api.prepare(id)))}>{t(action === 'install' ? 'Install' : 'Update')}</Button>}
+        <Button variant={action ? 'icon' : 'ghost'} data-action="tool-guide" disabled={pending || !!plan || restart}
           title={t('Official guide')} aria-label={t('Official guide') + ' · ' + toolNames[id]} onClick={() => guide(id)}>
-          {!action && t('Official guide')}<Icon name="globe" size={13}/></button>
+          {!action && t('Official guide')}<Icon name="globe" size={13}/></Button>
       </div>}
     </div>
-  return <dialog className="updates" data-action="update-center" ref={ref} aria-label={t('Update center')}
-    onCancel={event => {
-      if (plan || restart) { event.preventDefault(); setPlan(undefined); setRestart(false) }
+  return <Dialog className="updates" data-action="update-center" aria-label={t('Update center')}
+    onDismiss={() => {
+      if (plan || restart) { setPlan(undefined); setRestart(false) }
       else close()
     }}>
     <header>
       <h1><Icon name="updates" size={19}/>{t('Update center')}</h1>
       {checked && <small>{t('Checked {time}', { time: new Date(checked).toLocaleString(language,
         { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) })}</small>}
-      <button data-action="updates-refresh" disabled={locked || scanning || !!plan || restart}
-        onClick={() => run(() => api.check(), issues.check)}><Icon name="search" size={14}/>{t(scanning ? 'Checking…' : 'Check for updates')}</button>
-      <DialogControls name="updates"><button data-window="close" className="icon" aria-label={t('Close update center')} data-action="updates-close" onClick={close}><Icon name="close"/></button></DialogControls>
+      <Button data-action="updates-refresh" disabled={locked || scanning || !!plan || restart}
+        onClick={() => run(() => api.check(), issues.check)}><Icon name="search" size={14}/>{t(scanning ? 'Checking…' : 'Check for updates')}</Button>
+      <DialogControls name="updates" closeLabel={t('Close update center')} closeAction="updates-close"/>
     </header>
     <section className="update-planaria" data-stage={app.stage}>
       <img src={mark} width={34} height={34} alt=""/>
@@ -148,20 +180,21 @@ export function UpdateCenter({ state, product, close, terminal }: Props) {
         <b>Planaria</b> <code>{app.version}</code>
         {stages[app.stage] && <p>{t(stages[app.stage], { version: app.latest ?? '' })}</p>}
         {app.stage === 'downloading' && <div className="update-progress"><progress max={100} value={app.percent ?? 0}/>{app.percent}%</div>}
+        {app.waiting && <p>{t('It installs by itself when the running work is finished.')}</p>}
         {app.error && <div className="update-problem" role="alert">{t(issues[app.error])}</div>}
       </div>
-      {app.stage === 'available' && <button className="primary" data-action="updates-download"
+      {app.stage === 'available' && <Button variant="primary" data-action="updates-download"
         disabled={locked || !!plan} onClick={() => run(() => api.download(), issues.download)}>
-        {t('Download update')}{app.size ? ' · ' + Math.ceil(app.size / 1048576) + ' MB' : ''}</button>}
-      {app.stage === 'downloading' && <button data-action="updates-cancel" onClick={() => void api.cancel()}>{t('Cancel')}</button>}
-      {app.stage === 'ready' && !restart && <button className="primary" data-action="updates-restart" disabled={locked || !!plan}
-        onClick={() => setRestart(true)}>{t('Restart and install')}</button>}
-      {app.stage === 'manual' && <button onClick={() => guide('planaria')}>{t('Official download')}</button>}
+        {t('Download update')}{app.size ? ' · ' + Math.ceil(app.size / 1048576) + ' MB' : ''}</Button>}
+      {app.stage === 'downloading' && <Button data-action="updates-cancel" onClick={() => void api.cancel()}>{t('Cancel')}</Button>}
+      {app.stage === 'ready' && !restart && <Button variant="primary" data-action="updates-restart" disabled={locked || !!plan}
+        onClick={() => setRestart(true)}>{t('Restart and install')}</Button>}
+      {app.stage === 'manual' && <Button onClick={() => guide('planaria')}>{t('Official download')}</Button>}
     </section>
     <div className="updates-auto">
       <label><input type="checkbox" data-action="updates-auto" checked={automatic} disabled={!!plan || restart || pending}
-        onChange={e => void api.automatic(e.target.checked).catch(() => setError(issues.check))}/>{t('Check at startup and daily')}</label>
-      <small>{t('Checks public version catalogs. You choose what to install.')}</small>
+        onChange={e => void api.automatic(e.target.checked).catch(() => setError(issues.check))}/>{t('Update Planaria automatically')}</label>
+      <small>{t('Checks at startup and daily. Tools on this computer change only when you say so.')}</small>
     </div>
     {(restart || plan) && <div className="updates-review" role="group" aria-label={t(plan ? 'Run in terminal' : 'Restart and install')}>
       {plan && <>
@@ -169,13 +202,13 @@ export function UpdateCenter({ state, product, close, terminal }: Props) {
         <pre>{plan.command}</pre>
       </>}
       <p>{t(plan ? scopeText[plan.scope] : 'Save your work first. Restarting closes all terminal tabs.')}</p>
-      <div className="actions">
-        <button data-action="updates-back" onClick={() => { setPlan(undefined); setRestart(false) }}>{t('Cancel')}</button>
-        {plan ? <button className="primary" data-action="tool-run" disabled={locked || scanning}
-          onClick={() => apply(plan)}>{t('Run in terminal')}</button> :
-          <button className="primary" data-action="updates-confirm" disabled={locked}
-            onClick={() => { setRestart(false); void run(() => api.restart(), issues.install) }}>{t('Restart now')}</button>}
-      </div>
+      <ButtonPair>
+        <Button data-action="updates-back" onClick={() => { setPlan(undefined); setRestart(false) }}>{t('Cancel')}</Button>
+        {plan ? <Button variant="primary" data-action="tool-run" disabled={locked || scanning}
+          onClick={() => apply(plan)}>{t('Run in terminal')}</Button> :
+          <Button variant="primary" data-action="updates-confirm" disabled={locked}
+            onClick={() => { setRestart(false); void run(() => api.restart(), issues.install) }}>{t('Restart now')}</Button>}
+      </ButtonPair>
     </div>}
     {error && <div className="update-problem" role="alert">{t(error)}</div>}
     {toolError && <div className="update-problem" role="alert">{t('Tool detection failed. Check again.')}</div>}
@@ -184,9 +217,9 @@ export function UpdateCenter({ state, product, close, terminal }: Props) {
         : 'The command for {tool} did not finish successfully. See the terminal.', { tool: toolNames[last.id] })}</div>}
     <div className="updates-filter">
       <nav aria-label={t('Local tools')}>{filters.map(option =>
-        <button key={option} data-filter={option} aria-pressed={filter === option} onClick={() => setFilter(option)}>
+        <Button key={option} data-filter={option} aria-pressed={filter === option} onClick={() => setFilter(option)}>
           {t(option)}<small>{tools.filter(row => matches(row, option)).length}</small>
-        </button>)}</nav>
+        </Button>)}</nav>
       <input type="search" aria-label={t('Filter tools')} placeholder={t('Filter tools')} value={query} onChange={e => setQuery(e.target.value)}/>
     </div>
     <div className="updates-list" aria-busy={scanning} ref={list}>
@@ -200,5 +233,5 @@ export function UpdateCenter({ state, product, close, terminal }: Props) {
         !checked ? 'Check to see installed tools and available versions.' : filter === 'Updates' && !search ?
         'No updates found for the selected tools.' : 'No matches')}</p>}
     </div>
-  </dialog>
+  </Dialog>
 }

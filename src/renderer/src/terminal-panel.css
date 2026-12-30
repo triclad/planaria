@@ -3,35 +3,29 @@ button.terminal-toggle[aria-pressed="true"] { color: var(--text); background: va
 .sessions.covered { flex: 0 0 40px; }
 .sessions.covered > :not(.tab-strip, dialog) { display: none; }
 .terminal-panel {
-  position: relative; display: flex; flex-direction: column; flex: 0 0 42%;
-  min-height: 186px; max-height: calc(100% - 105px); min-width: 0;
+  display: flex; flex-direction: column; min-width: 0; min-height: 0;
   border-top: 1px solid var(--line); background: var(--surface); container-type: inline-size;
 }
-.terminal-panel[data-expanded="true"] { flex: 1; max-height: none; }
-.terminal-split {
-  position: absolute; inset: -4px 0 auto; height: 8px; cursor: row-resize;
-  touch-action: none; z-index: 1; outline: none;
-}
-.terminal-split::after {
-  content: ""; display: block; width: 38px; margin: 2px auto; height: 3px;
-  background: var(--muted); border-radius: 5px; opacity: .5;
-}
-.terminal-split:is(:hover, :focus-visible, :active)::after { background: var(--focus); opacity: 1; }
 .terminal-toolbar, .terminal-tabs, .terminal-confirm {
   display: flex; align-items: center; gap: 5px; flex: none; min-width: 0;
   padding: 0 9px; font-size: 12px; background: var(--top);
 }
-.terminal-toolbar { min-height: 40px; }
-.terminal-toolbar strong { display: flex; align-items: center; gap: 6px; margin: 0 6px 0 3px; }
+.terminal-toolbar { min-height: 35px; }
+.terminal-toolbar strong { display: flex; align-items: center; align-self: stretch; gap: 6px; margin: 0 6px 0 3px; font-weight: 550; box-shadow: inset 0 -1px var(--focus); }
+.terminal-actions { display: inline-flex; flex: none; align-items: center; gap: 2px; }
+.terminal-actions button.icon { width: 24px; height: 24px; min-height: 0; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--muted); }
+.terminal-actions :is(button.icon, select):not(:disabled):hover { background: var(--control); color: var(--text); }
+.terminal-actions i { width: 1px; height: 16px; margin: 0 4px; background: var(--line); }
 .terminal-scope { flex: 1; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .terminal-toolbar select {
-  field-sizing: content; width: auto; max-width: 150px; padding: 4px 8px;
-  background: var(--control); cursor: pointer; font-size: 12px;
+  field-sizing: content; width: auto; max-width: 150px; height: 24px; padding: 0 6px; border: 0; border-radius: 5px;
+  background: transparent; color: var(--muted); cursor: pointer; font-size: 12px;
 }
-.terminal-tabs { min-height: 35px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.terminal-tabs { min-height: 31px; padding-block: 3px; border-bottom: 1px solid var(--line); }
 .terminal-tabs nav { display: flex; overflow-x: auto; scrollbar-width: none; gap: 5px; flex: 1; }
 .terminal-tabs button { flex: none; white-space: nowrap; font-size: 12px; }
-.terminal-tabs button:not(.icon) { padding: 4px 9px; }
+.terminal-tabs button:not(.icon) { padding: 3px 9px; border-radius: 5px; }
+.terminal-tabs .tab { color: var(--muted); }
 .terminal-tabs .tab { max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: block; }
 .terminal-tabs .dot { margin-right: 6px; vertical-align: 1px; }
 .terminal-tabs .tab[aria-pressed="true"] { background: var(--active); color: var(--text); }
@@ -41,6 +35,11 @@ button.terminal-toggle[aria-pressed="true"] { color: var(--text); background: va
 .terminal-confirm span { flex: 1 1 130px; }
 .terminal-confirm button { padding: 4px 7px; font-size: inherit; }
 .terminal-confirm [data-action="terminal-stop"] { color: var(--danger); }
+.terminal-signin { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex: none; padding: 7px 12px; font-size: 13px; background: var(--field); border-bottom: 1px solid var(--line); }
+.terminal-signin span { flex: 1 1 200px; }
+.terminal-signin button { padding: 4px 10px; font-size: 12px; }
+.terminal-signin[data-signin="done"] span { color: var(--success); }
+.terminal-signin[data-signin="failed"] span { color: var(--danger); }
 .terminal-panel .notice { overflow: auto; max-height: 50%; }
 .terminal-panel .terminal { margin: 9px 12px; }
 .terminal-panel > p, .terminal-panel .terminal-retry { margin: auto; }

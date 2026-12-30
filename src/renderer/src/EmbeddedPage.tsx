@@ -1,3 +1,4 @@
+import { Button, Dialog } from './ui'
 import { DialogControls } from './WindowControls'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toCanvas } from 'qrcode'
@@ -13,38 +14,31 @@ const problems = {
   offline: 'Could not load the page. Check the connection and try again.',
   download: 'Downloads are disabled on this page.'
 }
-const purpose = { signup: 'Sign up', login: 'Sign in', help: 'Help', site: 'Web page' }
+const purpose = { duet: 'Claude Duet', signup: 'Sign up', login: 'Sign in', help: 'Help', site: 'Web page' }
 
 function Toolbar({ page }: { page: EmbeddedState }) {
   const t = useText(onboardingMessages)
-  const dialog = useRef<HTMLDialogElement>(null)
   const [copied, setCopied] = useState(false)
   const action = (name: EmbeddedAction) => void window.planaria.embedded.action(page.key, name)
   useLayoutEffect(() => {
-    const el = dialog.current!
-    el.showModal()
     void window.planaria.embedded.action(page.key, 'show')
-    return () => el.close()
   }, [page.key])
-  return <dialog className="embedded-page" ref={dialog} aria-label={t(purpose[page.purpose])}
-    onCancel={event => { event.preventDefault(); action('close') }}>
+  return <Dialog className="embedded-page" aria-label={t(purpose[page.purpose])}
+    onDismiss={() => action('close')}>
     <header>
-      <button className="line" title={t('Back')} aria-label={t('Back')} disabled={!page.back} onClick={() => action('back')}><Icon name="arrow"/></button>
-      <button className="line" title={t('Forward')} aria-label={t('Forward')} disabled={!page.forward} onClick={() => action('forward')}><Icon name="arrow"/></button>
-      <button className="line" onClick={() => action('reload')}>{t('Reload')}</button>
+      <Button className="line" title={t('Back')} aria-label={t('Back')} disabled={!page.back} onClick={() => action('back')}><Icon name="arrow"/></Button>
+      <Button className="line" title={t('Forward')} aria-label={t('Forward')} disabled={!page.forward} onClick={() => action('forward')}><Icon name="arrow"/></Button>
+      <Button className="line" onClick={() => action('reload')}>{t('Reload')}</Button>
       <div className="embedded-address">
         <strong dir="ltr">{page.origin}</strong>
         <small role="status" className={page.trouble ? 'warn' : ''}>{
             t(page.trouble ? problems[page.trouble] : page.loading ? 'Loading…' : purpose[page.purpose])}</small>
       </div>
-      {page.code && <button onClick={() => void navigator.clipboard.writeText(page.code!).then(() => setCopied(true), () => setCopied(false))}>
-        <b>{page.code}</b><Icon name={copied ? 'check' : 'copy'}/>{t(copied ? 'Copied' : 'Copy code')}</button>}
-      <DialogControls name="browser" embedded={action}>
-        <button className="icon" data-window="close" data-action="embedded-close" title={t('Back to Planaria')}
-          aria-label={t('Back to Planaria')} onClick={() => action('close')}><Icon name="close"/></button>
-      </DialogControls>
+      {page.code && <Button onClick={() => void navigator.clipboard.writeText(page.code!).then(() => setCopied(true), () => setCopied(false))}>
+        <b>{page.code}</b><Icon name={copied ? 'check' : 'copy'}/>{t(copied ? 'Copied' : 'Copy code')}</Button>}
+      <DialogControls name="browser" embedded={action} closeLabel={t('Back to Planaria')} closeAction="embedded-close"/>
     </header>
-  </dialog>
+  </Dialog>
 }
 
 /** Only the origin and safe controls come from main. No provider HTML runs in this renderer. */
@@ -78,8 +72,8 @@ export function DeviceLink({ url }: { url: string }) {
     <canvas ref={canvas} hidden={!ready} aria-label={t('Scan on another device')}/>
     <div>
       <small>{t('Generated on this computer. Keep this link and code private.')}</small>
-      <button type="button" onClick={() => void navigator.clipboard.writeText(url).then(() => setCopied(true), () => setCopied(false))}>
-        <Icon name={copied ? 'check' : 'copy'}/>{t(copied ? 'Copied' : 'Copy link')}</button>
+      <Button onClick={() => void navigator.clipboard.writeText(url).then(() => setCopied(true), () => setCopied(false))}>
+        <Icon name={copied ? 'check' : 'copy'}/>{t(copied ? 'Copied' : 'Copy link')}</Button>
       <details><summary>{t('Show address')}</summary><code className="infra-address">{url}</code></details>
     </div>
   </div>

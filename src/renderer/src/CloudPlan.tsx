@@ -1,3 +1,4 @@
+import { Button } from './ui'
 import { useState } from 'react'
 import type { CloudRequest, CloudView } from '../../main/domain/cloud-run'
 import { AGENT_LABELS, type AgentKind, type BrowserAgent } from '../../main/domain/model'
@@ -94,15 +95,15 @@ export function CloudPlan({ expectedLogin, view, agents, email, busy, waiting, e
         <small>{t('The agent is asked to edit only the local launch.yaml. Configure organization settings and credentials separately. Your AI provider receives project context and may charge credits.')}</small>
         <div className="release-buttons">
           <label style={{ flex: '1 1 160px', minWidth: 0 }}>{agentSelector('Preparation agent')}</label>
-          <button disabled={waiting || busy || !agents[agent]} onClick={() => send({ op: 'prepare', agent })}>
+          <Button disabled={waiting || busy || !agents[agent]} onClick={() => send({ op: 'prepare', agent })}>
             <Icon name="agent" size={14}/>{t('Prepare with AI')}
-          </button>
+          </Button>
         </div>
       </section>}
       <div className="release-buttons">
-        {blocked.some(s => s.id === 'offline') && <button onClick={readiness}>{t('View readiness')}</button>}
-        {blocked.some(s => ['analytics', 'plan'].includes(s.id)) && <button onClick={organization}>{t('Open Organization')}</button>}
-        {reveal && <button onClick={reveal}><Icon name="folder" size={14}/>{t('Show launch.yaml')}</button>}
+        {blocked.some(s => s.id === 'offline') && <Button onClick={readiness}>{t('View readiness')}</Button>}
+        {blocked.some(s => ['analytics', 'plan'].includes(s.id)) && <Button onClick={organization}>{t('Open Organization')}</Button>}
+        {reveal && <Button onClick={reveal}><Icon name="folder" size={14}/>{t('Show launch.yaml')}</Button>}
       </div>
     </>}
     <ol className="cloud-steps" aria-label={t('Setup steps')}>
@@ -118,26 +119,26 @@ export function CloudPlan({ expectedLogin, view, agents, email, busy, waiting, e
       </li>)}
     </ol>
     <div className="cloud-actions">
-      {['draft', 'paused', 'complete'].includes(phase) && <button disabled={busy || waiting} onClick={edit}>
+      {['draft', 'paused', 'complete'].includes(phase) && <Button disabled={busy || waiting} onClick={edit}>
         <Icon name="setup" size={14}/>{t('Edit choices')}
-      </button>}
+      </Button>}
       {(['terminal', 'pairing', 'review'].includes(phase) || (phase === 'paused' && view.authorized)) &&
-        <button disabled={waiting} onClick={() => send({ op: 'stop' })}
-        title={t('Stop this setup. Earlier changes remain in place.')}><Icon name="stop" size={14}/>{t('Stop setup')}</button>}
-      {session && <button className={phase === 'terminal' ? 'primary' : ''} onClick={() => showSession(session)}>
+        <Button disabled={waiting} onClick={() => send({ op: 'stop' })}
+        title={t('Stop this setup. Earlier changes remain in place.')}><Icon name="stop" size={14}/>{t('Stop setup')}</Button>}
+      {session && <Button variant={phase === 'terminal' ? 'primary' : undefined} onClick={() => showSession(session)}>
         <Icon name="terminal" size={14}/>{t('View session')}
-      </button>}
-      {phase === 'draft' && <button className={blocked.length ? '' : 'primary'} disabled={disabled}
-        onClick={() => run('start')}>{t('Start setup')}<Icon name="arrow"/></button>}
-      {phase === 'draft' && !!blocked.length && <button className="primary" disabled={waiting || busy}
-        onClick={() => send({ op: 'plan', choices: view.choices })}>{t('Review again')}</button>}
-      {phase === 'pairing' && <button className="primary" disabled={waiting || busy || !view.ready}
-        onClick={() => run('continue')}>{t('Start agent on this tab')}</button>}
-      {(phase === 'paused' || phase === 'review') && <button disabled={disabled} className={phase === 'paused' ? 'primary' : ''}
+      </Button>}
+      {phase === 'draft' && <Button variant={blocked.length ? undefined : 'primary'} disabled={disabled}
+        onClick={() => run('start')}>{t('Start setup')}<Icon name="arrow"/></Button>}
+      {phase === 'draft' && !!blocked.length && <Button variant="primary" disabled={waiting || busy}
+        onClick={() => send({ op: 'plan', choices: view.choices })}>{t('Review again')}</Button>}
+      {phase === 'pairing' && <Button variant="primary" disabled={waiting || busy || !view.ready}
+        onClick={() => run('continue')}>{t('Start agent on this tab')}</Button>}
+      {(phase === 'paused' || phase === 'review') && <Button disabled={disabled} variant={phase === 'paused' ? 'primary' : undefined}
         onClick={() => run('continue')}>{t(current?.action === 'status' || current?.action === 'checks' ? 'Check again' :
-          phase === 'review' ? 'Retry step' : 'Continue')}</button>}
-      {phase === 'review' && <button disabled={disabled} className="primary" onClick={() => run('confirm')}>{t('Confirm & continue')}</button>}
-      {phase === 'complete' && <button className="primary" onClick={readiness}>{t('View readiness')}<Icon name="arrow"/></button>}
+          phase === 'review' ? 'Retry step' : 'Continue')}</Button>}
+      {phase === 'review' && <Button disabled={disabled} variant="primary" onClick={() => run('confirm')}>{t('Confirm & continue')}</Button>}
+      {phase === 'complete' && <Button variant="primary" onClick={readiness}>{t('View readiness')}<Icon name="arrow"/></Button>}
       {phase === 'running' && <small>{t('Waiting for the current operation…')}</small>}
     </div>
   </>

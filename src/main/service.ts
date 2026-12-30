@@ -1,3 +1,4 @@
+import { parseLook } from './domain/product-nav'
 import type { BootstrapInput, BootstrapResult } from './domain/bootstrap'
 import { buildPrompt, checkBrief, createStarter } from './products/bootstrap'
 // What the window can ask for. Pure application logic over the store, git and terminals; index.ts only wires
@@ -108,8 +109,11 @@ export class PlanariaService {
     return this.startSession(workspace.id, agent, buildPrompt)
   }
 
+  /** The first version, and every later task of the same product: each worktree has the starter's server and tests. */
   runStarter(id: string, action: 'preview' | 'test'): SessionInfo {
-    const workspace = this.starterWorkspace(id)
+    const { workspaces } = this.store.read()
+    const workspace = workspaces.find(w => w.id === id)
+    if (!workspace || !workspaces.some(w => w.productId === workspace.productId && w.starter)) throw new Error('Choose a starter workspace in this profile.')
     if (action !== 'preview' && action !== 'test') throw new Error('Unknown starter action.')
     const label = workspace.productId + ' · ' + action
     const running = this.terminals.list().find(s => s.workspaceId === id && s.program === label && !s.endedAt)
@@ -135,6 +139,15 @@ export class PlanariaService {
     return product
   }
 
+  private patchProduct(id: string, change: Partial<Product>): Product {
+    const found = this.store.update(s => { s.products = s.products.map(p => p.id === id ? { ...p, ...change } : p) }).products.find(p => p.id === id)
+    if (!found) throw new Error('Unknown product in this profile')
+    return found
+  }
+  /** The look is only for the list. Folder, address and repository follow from the id, which never changes. */
+  setLook(id: string, input: unknown): Product { return this.patchProduct(id, parseLook(input)) }
+  foldProduct(id: string, open: unknown): Product { return this.patchProduct(id, { open: open === true }) }
+
   /** An agent or a preview would go on in a folder Planaria no longer shows. */
   checkIdle(id: string): void {
     const own = new Set(this.listWorkspaces(id).map(w => w.id))
@@ -154,12 +167,20 @@ export class PlanariaService {
     return this.store.read().workspaces.filter((w) => w.productId === productId)
   }
 
-  async createWorkspace(productId: string, name: string): Promise<Workspace> {
+  async reviewWorkspace(product: string, id: string) {
+    const work = this.listWorkspaces(product).find(row => row.id === id)
+    if (!work) throw new Error('Workspace is not available in this profile')
+    const status = await this.git(['status', '--short'], work.path)
+    const diff = await this.git(['diff', '--no-ext-diff', '--no-textconv', '--stat', '--end-of-options', work.baseRef, '--'], work.path)
+    return [status, diff].filter(Boolean).join('\n').slice(0, 12000)
+  }
+
+  async createWorkspace(productId: string, name: string, base: 'default' | 'checkout' = 'default'): Promise<Workspace> {
     const product = this.listProducts().find((p) => p.id === productId)
     if (!product) throw new Error(`no product ${productId}`)
     const profile = this.terminals.runtime?.profile
     const created = await createWorktree(product.repoPath, this.workspaceRoot, name || 'task', this.git,
-      profile ? profile.id + '/' : '')
+      profile ? profile.id + '/' : '', base)
     const workspace: Workspace = {
       id: randomUUID(), productId, name: created.name, branch: created.branch, path: created.path,
       baseRef: created.baseRef, createdAt: new Date().toISOString()
@@ -189,8 +210,8 @@ export class PlanariaService {
     return this.terminals.start(workspaceId, this.sessionDirectory(workspaceId), agent, prompt, cols, rows)
   }
 
-  /** Let the CLI choose a saved conversation in this worktree. Never replay the original prompt. */
-  resumeSession(id: string): SessionInfo {
+  /** Go on with the same conversation when its record is known, otherwise let the CLI offer the saved ones. Never replay the original prompt. */
+  resumeSession(id: string, recorded = false): SessionInfo {
     const previous = this.terminals.list().find((s) => s.id === id)
     if (!previous?.endedAt) throw new Error('Choose a finished session')
     if (previous.panel?.assistantLogin) throw new Error('Start a new task from the account workspace.')
@@ -199,7 +220,7 @@ export class PlanariaService {
       const { product, workspace, check } = previous.panel
       return this.openTerminal({ product, workspace, check })
     }
-    if (previous.program) throw new Error('Use Release to run this action again')
+    if (previous.program && !previous.chromeCheck) throw new Error('Use Release to run this action again')
     if (previous.connectionTask) throw new Error('Start a new task from the account workspace.')
     if (previous.ideaResearch) throw new Error('Start another research session from Ideas.')
     if (previous.resourceReview) throw new Error('Return to Resources and approve a new MCP review.')
@@ -207,7 +228,7 @@ export class PlanariaService {
     if (previous.lane || previous.sharedOrigin) throw new Error('Start a new browser task to check the lane and account again')
     if (previous.agent === 'shell') return this.startSession(previous.workspaceId, 'shell')
     const dir = this.sessionDirectory(previous.workspaceId)
-    const flags = AGENTS[previous.agent].resume
+    const flags = [...AGENTS[previous.agent].resume, ...(recorded && isBrowserAgent(previous.agent) && previous.conversation ? [previous.conversation] : [])]
     return this.terminals.start(previous.workspaceId, dir, previous.agent, undefined, undefined, undefined, { flags })
   }
 

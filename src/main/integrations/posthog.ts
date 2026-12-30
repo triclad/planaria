@@ -1,6 +1,7 @@
 // Reads numbers from, and builds one dashboard in, the owner's PostHog project. Shapes were taken from PostHog's published
 // OpenAPI schema (https://us.posthog.com/api/schema/) and query schema on 2026-12-25.
-import { cardIds, posthogSite, type Board, type BoardDays, type Card, type CardId, type OnlineBoard, type PosthogPlace, type Total } from '../domain/dashboard'
+import { cardIds, posthogSite, type Board, type BoardDays, type Card, type CardId, type Live, type OnlineBoard, type PosthogPlace, type Total } from '../domain/dashboard'
+import type { Counted, LoopReader, Span } from '../domain/loop'
 import { ReleaseError, requireRelease } from '../release/manifest'
 import { boundedJson, type Fields } from './bounded-json'
 
@@ -48,7 +49,7 @@ const totalMetrics = ['visitors', 'sessions', 'pageviews', 'events']
 const totalsSql = (days: BoardDays) => {
   const now = 'timestamp >= ' + from(days), before = 'timestamp < ' + from(days)
   return 'SELECT ' + [now, before].flatMap(when => ['uniqIf(person_id, ' + when + ')', 'uniqIf(properties.$session_id, ' + when + ')',
-    'countIf(' + view + ' AND ' + when + ')', 'countIf(' + when + ')']).join(', ') + ' FROM events WHERE ' + period(days * 2)
+    'countIf(' + view + ' AND ' + when + ')', 'countIf(' + when + ')']).join(', ') + ', timeZoneOf(now()) FROM events WHERE ' + period(days * 2)
 }
 
 async function rows(access: PosthogAccess, name: string, query: string, width: number): Promise<unknown[][]> {
@@ -62,11 +63,17 @@ function count(value: unknown) {
   requireRelease(typeof value === 'number' && Number.isFinite(value) && value >= 0, unexpected)
   return value
 }
+/** The project's own time zone, in which PostHog counts its days. */
+function zone(value: unknown) {
+  requireRelease(typeof value === 'string' && /^[\w/+:.-]{1,80}$/.test(value), unexpected)
+  return value
+}
 export const plainLabel = (value: unknown) => typeof value === 'string' ? value.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 200) : ''
 
 export async function readPosthog(access: PosthogAccess, days: BoardDays, wanted: CardId[]): Promise<Board> {
-  const [sums] = await rows(access, 'totals', totalsSql(days), totalMetrics.length * 2)
+  const [sums] = await rows(access, 'totals', totalsSql(days), totalMetrics.length * 2 + 1)
   requireRelease(sums, unexpected)
+  const timeZone = zone(sums[totalMetrics.length * 2])
   const totals: Total[] = totalMetrics.map((metric, i) => ({ metric, value: count(sums[i]), before: count(sums[i + totalMetrics.length]) }))
   const cards: Card[] = []
   // One at a time: PostHog runs at most three queries of a project together.
@@ -75,7 +82,42 @@ export async function readPosthog(access: PosthogAccess, days: BoardDays, wanted
     const found = (await rows(access, id, sql(days), metrics.length + 1)).map(([label, ...values]) => ({ label: plainLabel(label), values: values.map(count) }))
     cards.push({ id, metrics, rows: id === 'trend' ? found : found.slice(0, top), more: id !== 'trend' && found.length > top })
   }
-  return { source: 'posthog', target: access.project, days, at: Date.now(), totals, cards, notes: [] }
+  return { source: 'posthog', target: access.project, days, at: Date.now(), timeZone, totals, cards, notes: [] }
+}
+
+/** The last 30 minutes, in three small queries. */
+export async function readPosthogLive(access: PosthogAccess): Promise<Live> {
+  const recent = 'timestamp > now() - INTERVAL 30 MINUTE AND timestamp <= now()'
+  const [sum] = await rows(access, 'live', 'SELECT uniq(person_id) FROM events WHERE ' + recent, 1)
+  requireRelease(sum, unexpected)
+  const minutes = new Map((await rows(access, 'live minutes', "SELECT dateDiff('minute', timestamp, now()) AS ago, uniq(person_id) FROM events WHERE " + recent + ' GROUP BY ago ORDER BY ago LIMIT 31', 2)).map(([ago, people]) => [count(ago), count(people)]))
+  const part = (list: string, label: string, where = '') => "(SELECT '" + list + "' AS list, " + label + ' AS label, count() AS n FROM events WHERE ' + recent + where + ' GROUP BY label ORDER BY n DESC LIMIT 8)'
+  const parts = await rows(access, 'live lists', [part('pages', 'properties.$pathname', ' AND ' + view), part('events', 'event'), part('countries', 'properties.$geoip_country_name', ' AND ' + view)].join(' UNION ALL '), 3)
+  return { source: 'posthog', target: access.project, at: Date.now(), visitors: count(sum[0]), minutes: Array.from({ length: 30 }, (_, i) => minutes.get(29 - i) ?? 0),
+    lists: (['pages', 'events', 'countries'] as const).map(id => ({ id, rows: parts.filter(row => row[0] === id).map(row => ({ label: plainLabel(row[1]), value: count(row[2]) })).sort((a, b) => b.value - a.value) })) }
+}
+
+/** The days around a version. The event name was checked for quotes when it came in. */
+export function posthogLoop(access: PosthogAccess): LoopReader {
+  return {
+    async daily(days) {
+      const found = await rows(access, 'days', 'SELECT toString(toDate(timestamp)) AS label, uniq(person_id) AS people, timeZoneOf(now()) AS zone FROM events WHERE ' + period(days) +
+        ' GROUP BY label ORDER BY label LIMIT 100', 3)
+      return { ...(found.length ? { timeZone: zone(found[0][2]) } : {}), notes: [], rows: found.map(([label, people]) => {
+        requireRelease(typeof label === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(label), unexpected)
+        return { day: label, visitors: count(people) }
+      }) }
+    },
+    async people(spans, event) {
+      const inside = ({ from, to }: Span) => "toDate(timestamp) >= toDate('" + from + "') AND toDate(timestamp) <= toDate('" + to + "')"
+      const columns = spans.flatMap(span => ['uniqIf(person_id, ' + inside(span) + ')', event ? "uniqIf(person_id, event = '" + event + "' AND " + inside(span) + ')' : '0'])
+      const [found] = await rows(access, 'version', 'SELECT ' + columns.map((column, i) => column + ' AS n' + i).join(', ') + ' FROM events WHERE ' +
+        inside({ from: spans[0].from, to: spans[1].to }), 4)
+      requireRelease(found, unexpected)
+      const side = (at: number): Counted => ({ visitors: count(found[at]), ...(event ? { matched: count(found[at + 1]) } : {}) })
+      return { counts: [side(0), side(2)], notes: [] }
+    }
+  }
 }
 
 // ── The dashboard inside PostHog ─────────────────────────────────────────────────────────────────────────────

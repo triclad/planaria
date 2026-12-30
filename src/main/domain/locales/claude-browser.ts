@@ -36,7 +36,9 @@ export const browserMessages: Messages = {
   'Switch sign-in': ['切换登录', '切換登入'],
   'Show sign-in': ['查看登录进度', '查看登入進度'],
   'Matches this profile’s saved account and organization': ['与本档案保存的 Claude 账号和组织一致', '與此設定檔儲存的 Claude 帳號及組織相符'],
-  'Signed in · not confirmed': ['已登录，待确认', '已登入，待確認'],
+  'Signed in · ready in the terminal': ['已登录，终端可用', '已登入，終端機可用'],
+  'This Chrome is not matched with the Claude Code account yet. Only tasks where Claude uses Chrome need it.': [
+    '这个 Chrome 还没有和上方的 Claude Code 账号核对。只有让 Claude 操作 Chrome 时才需要。', '這個 Chrome 還沒有和上方的 Claude Code 帳號核對。只有讓 Claude 操作 Chrome 時才需要。'],
   'This is a different account or organization. Switch back or explicitly replace the saved match.': [
     '检测到不同的 Claude 账号或组织。请切回原账号，或明确更换绑定。', '偵測到不同的 Claude 帳號或組織。請切回原帳號，或明確更換連結。'],
   'The extension connects only to a Claude Code with the same account and organization. A matching window confirms both at startup, and Planaria then saves the match.': [
@@ -64,6 +66,11 @@ export const browserMessages: Messages = {
   'Check and link this account': ['核对并绑定这个账号', '核對並連結這個帳號'],
   'Check and replace the saved account': ['核对并更换绑定的账号', '核對並更換連結的帳號'],
   'Send one Chrome check to Claude?': ['向 Claude 发送一次 Chrome 核对请求？', '向 Claude 傳送一次 Chrome 核對要求？'],
+  'Use Chrome in this session': ['让这个会话使用 Chrome', '讓這個工作階段使用 Chrome'],
+  'Claude works in the linked Chrome through its official extension. The conversation goes on.': ['Claude 通过官方扩展操作绑定的 Chrome，对话会接着继续。', 'Claude 透過官方擴充功能操作連結的 Chrome，對話會接著繼續。'],
+  'This session restarts and the conversation goes on. Work that is running right now stops.': ['这个会话会重启，对话接着继续。正在进行的操作会中断。', '這個工作階段會重新啟動，對話接著繼續。正在進行的操作會中斷。'],
+  'This session cannot use Chrome.': ['这个会话不能使用 Chrome。', '這個工作階段不能使用 Chrome。'],
+  'The session did not stop. Stop it, then try again.': ['会话没有停下来。请先停止会话，再试一次。', '工作階段沒有停止。請先停止工作階段，再試一次。'],
   'Start and check window': ['启动并核对窗口', '啟動並核對視窗'],
   'Opening the linked Chrome window…': ['正在打开绑定的 Chrome 窗口…', '正在開啟連結的 Chrome 視窗…'],
   'One request to Claude will open a local check page and may use your plan. The session stops if the window differs or the check times out in ten minutes.': [

@@ -10,7 +10,7 @@ import { updateName, type Target } from '../src/main/domain/update-asset'
 import { isReleaseVersion, newer, type ToolVersion } from '../src/main/domain/updates'
 import { fetchOffer, offer, publicText, releaseUrl, updateTarget, type Asset } from '../src/main/updates/feed'
 import { approvedProvider, nativeInstaller, verifyArtifact } from '../src/main/updates/installer'
-import { UpdateCenter, type UpdateHost } from '../src/main/updates/center'
+import { restartNotice, UpdateCenter, type UpdateHost } from '../src/main/updates/center'
 
 const version = '1.4.9', latest = '1.4.10'
 const asset = (target: Target = 'mac', build = latest): Asset => ({ version: build, size: 3,
@@ -151,20 +151,23 @@ describe('approved update channel', () => {
   })
 })
 
-function fixture(change: Partial<UpdateHost> = {}) {
+function fixture(change: Partial<UpdateHost> = {}, automatic = false) {
   const verify = vi.fn(async () => {}), install = vi.fn(), download = vi.fn(async () => {})
   const offer = vi.fn(async () => available())
   const item: ToolVersion = { id: 'codex', state: 'available', source: 'npm', installed: '1.0.0', latest: '1.1.0' }
   const operation = { file: '/bin/npm', command: 'npm install --global @openai/codex@1.1.0', fingerprint: 'one', args: [], scope: 'system' as const }
   const host: UpdateHost = { version, root: directory(), offer, busy: () => false, installer: () => ({ verify, install, download }),
     scan: vi.fn(async () => [item]), operation: () => operation, notify: vi.fn(), ...change }
+  if (!automatic) writeFileSync(join(host.root, 'updates.json'), '{"automatic":false}')
   return { center: new UpdateCenter(host), offer, host, install, download, verify, operation }
 }
 
 describe('the update lifecycle', () => {
-  it('honors automatic checks at startup and once a day, persists opt-out and never installs in the background', async () => {
+  it('honors automatic checks at startup and once a day, and persists opt-out', async () => {
     vi.useFakeTimers()
-    const { center, host, offer, download, install } = fixture()
+    const { center, host, offer, download, install } = fixture({ offer: undefined }, true)
+    host.offer = offer
+    offer.mockResolvedValue({ state: { stage: 'current', version } })
     center.schedule()
     await vi.advanceTimersByTimeAsync(15_000)
     expect(offer).toHaveBeenCalledTimes(1)
@@ -183,6 +186,69 @@ describe('the update lifecycle', () => {
     expect(offer).toHaveBeenCalledTimes(3)
     expect(() => reopened.automatic('false')).toThrow()
     reopened.close()
+  })
+
+  it('downloads, announces the restart and installs a new version without being asked', async () => {
+    vi.useFakeTimers()
+    const { center, download, install, offer } = fixture({}, true)
+    center.schedule()
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(download).toHaveBeenCalledOnce()
+    expect(center.snapshot().app).toMatchObject({ stage: 'ready', restartAt: Date.now() + restartNotice })
+    await vi.advanceTimersByTimeAsync(restartNotice - 1)
+    expect(install).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(offer).toHaveBeenCalledTimes(2)
+    expect(install).toHaveBeenCalledOnce()
+    center.close()
+  })
+
+  it('never restarts over running work, unsaved text or the owner’s “later”', async () => {
+    vi.useFakeTimers()
+    let busy = true
+    const { center, install } = fixture({ busy: () => busy }, true)
+    await center.check()
+    await vi.advanceTimersByTimeAsync(3 * 3600_000)
+    expect(center.snapshot().app).toMatchObject({ stage: 'ready', waiting: true })
+    busy = false
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(center.snapshot().app.restartAt).toBeDefined()
+    busy = true // Work that starts during the notice counts too.
+    await vi.advanceTimersByTimeAsync(restartNotice)
+    expect(center.snapshot().app.waiting).toBe(true)
+    busy = false
+    await vi.advanceTimersByTimeAsync(30_000)
+    center.postpone('typing')
+    await vi.advanceTimersByTimeAsync(119_000)
+    expect(center.snapshot().app.restartAt).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(1_000)
+    center.postpone('later')
+    await vi.advanceTimersByTimeAsync(4 * 3600_000 - 1)
+    expect(install).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    center.automatic(false)
+    await vi.advanceTimersByTimeAsync(86400000)
+    expect(install).not.toHaveBeenCalled()
+    expect(() => center.postpone('never')).toThrow()
+    center.close()
+  })
+
+  it('tries again in an hour after a failed download, and says when this copy cannot update itself', async () => {
+    vi.useFakeTimers()
+    const { center, download, install } = fixture({}, true)
+    download.mockRejectedValueOnce(new Error('offline'))
+    await center.check()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(center.snapshot().app).toMatchObject({ stage: 'available', error: 'download' })
+    await vi.advanceTimersByTimeAsync(3600_000)
+    expect(center.snapshot().app.stage).toBe('ready')
+    center.close()
+    const unsigned = fixture({ installer: () => undefined }, true)
+    await unsigned.center.check()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(unsigned.center.snapshot().app).toMatchObject({ stage: 'manual', error: 'signature' })
+    unsigned.center.close()
+    expect(install).not.toHaveBeenCalled()
   })
 
   it('reports progress, handles cancellation, and never races two downloads', async () => {

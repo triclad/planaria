@@ -207,7 +207,7 @@ function fixture(chrome = first) {
   const open = vi.fn(async (url: string) => { cookie = await seed(url) })
   const confirm = vi.fn(async () => true)
   const extension = vi.fn(async (_directory: string): Promise<ClaudeExtension> => ({ state: 'installed', version: '1.0.40' }))
-  const browser = new ClaudeBrowser({ confirm, runtime, registry, terminals, language: () => 'en', verify, open, read, extension })
+  const browser = new ClaudeBrowser({ confirm, runtime, registry, terminals, language: () => 'en', verify, open, read, extension, directory: () => '/work/kite' })
   cleanup.push(() => { browser.detach(); terminals.killAll() })
   return { profile, account, confirm, browser, runtime, registry, terminals, verify, read, extension, open, calls, kill, executable,
     print: (chunk: string) => print(chunk), cookie: () => cookie,
@@ -396,12 +396,13 @@ describe('official sessions', () => {
       expect(file).toBe(f.executable)
       expect(env.CLAUDE_CONFIG_DIR).toBe(f.runtime.env.CLAUDE_CONFIG_DIR)
       expect(env.PLANARIA_BROWSER_RESTRICTED).toBe('1')
-      expect(args.slice(0, 2)).toEqual(['--chrome', '--'])
-      expect(args).toHaveLength(3)
-      expect(args[2]).not.toMatch(/@|org-one|--mcp-config|--no-chrome/)
-      expect(args[2]).not.toContain(f.cookie().split('=')[1])
-      expect(args[2]).not.toContain(f.open.mock.calls[0][0])
-      f.print(args[2])
+      expect(args.slice(0, 3)).toEqual(['--session-id', session.id, '--append-system-prompt'])
+      expect(args.slice(4, 6)).toEqual(['--chrome', '--'])
+      expect(args).toHaveLength(7)
+      expect(args.join(' ')).not.toMatch(/@|org-one|--mcp-config|--no-chrome/)
+      expect(args[6]).not.toContain(f.cookie().split('=')[1])
+      expect(args[6]).not.toContain(f.open.mock.calls[0][0])
+      f.print(args[6])
       expect(session.preview).toBeUndefined()
       await expect(f.browser.launch(review!)).rejects.toThrow('Finish')
       return session
@@ -417,5 +418,47 @@ describe('official sessions', () => {
     expect(b.kill).toHaveBeenCalledOnce()
     a.terminals.reportChromeCheck(sa.id, 'different')
     expect(sa.chromeCheck).toBe('matched')
+  })
+
+  it('keeps Chrome off in an ordinary profile without a shell launcher', () => {
+    const f = fixture()
+    f.runtime.browserLauncher = undefined
+    f.terminals.start('kite', '/work/kite', 'claude', 'Build the page')
+    expect(f.calls[0].args.join(' ')).toContain('--no-chrome')
+  })
+
+  it('goes on with the same conversation in its worktree, and never runs it twice', async () => {
+    const f = fixture()
+    f.runtime.prefs.servers = [{ name: 'notes', url: 'https://notes.example/mcp' }]
+    const { review } = await f.browser.inspect()
+    const task = f.terminals.start('kite', '/work/kite', 'claude', 'Build the page')
+    expect(f.calls[0].args.join(' ')).toContain('--no-chrome')
+    f.confirm.mockImplementationOnce(async () => false)
+    expect(await f.browser.launch(review!, false, { id: task.id, recorded: true })).toBeUndefined()
+    expect(task.endedAt).toBeUndefined()
+
+    const next = (await f.browser.launch(review!, false, { id: task.id, recorded: true }))!
+    expect(f.confirm).toHaveBeenLastCalledWith(true)
+    expect(task.status).toBe('stopped')
+    expect(next).toMatchObject({ workspaceId: 'kite', conversation: task.id, chromeCheck: 'waiting' })
+    const { args } = f.calls[1]
+    expect(args.slice(args.indexOf('--resume'), args.indexOf('--resume') + 2)).toEqual(['--resume', task.id])
+    expect(args).toContain('--chrome')
+    expect(args.join(' ')).toContain('https://notes.example/mcp')
+    // The extension's own tools must load beside the servers of the owner.
+    for (const flag of ['--strict-mcp-config', '--no-chrome', '--session-id']) expect(args).not.toContain(flag)
+  })
+
+  it('starts a new conversation when nothing was said yet, and leaves controlled tasks alone', async () => {
+    const f = fixture()
+    const { review } = await f.browser.inspect()
+    const shell = f.terminals.start('kite', '/work/kite', 'shell')
+    const lane = f.terminals.start('kite', '/work/kite', 'claude', undefined, 100, 30, { sharedOrigin: 'https://kite.example' })
+    for (const { id } of [shell, lane, { id: 'absent' }]) await expect(f.browser.launch(review!, false, { id, recorded: true })).rejects.toThrow('cannot use Chrome')
+    const task = f.terminals.start('kite', '/work/kite', 'claude')
+    const next = (await f.browser.launch(review!, false, { id: task.id, recorded: false }))!
+    expect(next.id).not.toBe(task.id)
+    expect(f.calls.at(-1)!.args).toEqual(expect.arrayContaining(['--session-id', next.id]))
+    expect(f.calls.at(-1)!.args).not.toContain('--resume')
   })
 })

@@ -1,3 +1,4 @@
+import { Button } from './ui'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLanguage, useText } from './i18n'
 import { ownDomainMessages } from '../../main/domain/locales/own-domain'
@@ -56,7 +57,7 @@ export function OwnDomain({ product, workspace }: { product: string; workspace: 
   const help: DomainHelp | undefined = stop && domainHelps[stop.code]
   const works = connection?.state === 'works'
   const open = isOpen(purchase)
-  const link = (id: DomainLink) => <button key={id} type="button" data-link={id} onClick={() => act(() => api.link(scope, id))}><Icon name="external"/>{t(openLabels[id])}</button>
+  const link = (id: DomainLink) => <Button key={id} data-link={id} onClick={() => act(() => api.link(scope, id))}><Icon name="external"/>{t(openLabels[id])}</Button>
   const askKey = !works && (!view.key || stop?.code === 'key')
 
   const started = domainStarted(view)
@@ -67,13 +68,13 @@ export function OwnDomain({ product, workspace }: { product: string; workspace: 
     {error && <div role="alert" className="error">{t(error)}</div>}
     <p>{t(view.plan ? 'Skipped. Your site keeps its free address.' : 'Your site is already online at its free address, and nothing more is needed. A name such as paperkite.app is a paid extra from Cloudflare.')}</p>
     <div className="actions">
-      <button data-action="domain-want" onClick={() => plan('wanted')}>{t(view.plan ? 'Set up a domain after all' : 'Set up my own domain')}</button>
-      {!view.plan && <button className="ghost" data-action="domain-skip" onClick={() => plan('skipped')}>{t('Skip this step')}</button>}
+      <Button data-action="domain-want" onClick={() => plan('wanted')}>{t(view.plan ? 'Set up a domain after all' : 'Set up my own domain')}</Button>
+      {!view.plan && <Button variant="ghost" data-action="domain-skip" onClick={() => plan('skipped')}>{t('Skip this step')}</Button>}
     </div>
   </section>
 
   return <section className="own-domain" data-domain-plan={started ? 'started' : 'wanted'} aria-busy={!!busy}>
-    <header>{title}{!started && <button className="ghost" data-action="domain-skip" disabled={!!busy} onClick={() => plan('skipped')}>{t('Skip this step')}</button>}</header>
+    <header>{title}{!started && <Button variant="ghost" data-action="domain-skip" disabled={!!busy} onClick={() => plan('skipped')}>{t('Skip this step')}</Button>}</header>
     {error && error !== linkChromeFirst && <div role="alert" className="error">{t(error)}</div>}
 
     {works && <div className="publish-card good" data-domain="works" role="status">
@@ -102,24 +103,24 @@ export function OwnDomain({ product, workspace }: { product: string; workspace: 
       </ol>
       <div className="actions">
         <input type="password" name="domainKey" autoComplete="off" aria-label={t('Cloudflare key')} placeholder="cfat_…" value={key} disabled={!!busy} onChange={e => setKey(e.target.value)}/>
-        <button className="primary" data-action="domain-key" disabled={!key.trim() || !!busy} onClick={() => act(async () => { await api.key(scope, key); setKey('') })}>{t('Save key')}</button>
+        <Button variant="primary" data-action="domain-key" disabled={!key.trim() || !!busy} onClick={() => act(async () => { await api.key(scope, key); setKey('') })}>{t('Save key')}</Button>
       </div>
     </div>}
 
     {busy && <div className="actions publish-main"><small role="status">{t(busy === 'buy' ? 'Ordering… Do not buy this name anywhere else.' : busy === 'search' ? 'Asking the registries…' : 'Checking…')}</small>
-      <button data-action="domain-stop" onClick={() => act(() => api.stop(scope))}><Icon name="stop"/>{t('Stop waiting')}</button></div>}
+      <Button data-action="domain-stop" onClick={() => act(() => api.stop(scope))}><Icon name="stop"/>{t('Stop waiting')}</Button></div>}
 
     {view.key && !open && !works && <form className="publish-address" onSubmit={e => { e.preventDefault(); void act(() => api.search(scope, text)) }}>
       <input name="domain" value={text} maxLength={253} spellCheck={false} disabled={!!busy} aria-label={t('Name or domain')} placeholder="paper-kite" onChange={e => setText(e.target.value)}/>
-      <button data-action="domain-search" disabled={!text.trim() || !!busy}><Icon name="search"/>{t('Search')}</button>
-      <button type="button" className="ghost" disabled={!!busy} onClick={() => act(() => api.key(scope, null))}>{t('Forget the key')}</button>
+      <Button type="submit" data-action="domain-search" disabled={!text.trim() || !!busy}><Icon name="search"/>{t('Search')}</Button>
+      <Button variant="ghost" disabled={!!busy} onClick={() => act(() => api.key(scope, null))}>{t('Forget the key')}</Button>
     </form>}
 
     {view.offers && !open && !works && <ul className="domain-offers">{view.offers.map(o => <li key={o.domain} data-offer={o.domain} data-state={o.state}>
       <b>{o.domain}</b>
       <span>{o.price ? t('{first} {currency} the first year, then {renewal} {currency} a year', { first: o.price.first, renewal: o.price.renewal, currency: o.price.currency }) : t(says[o.state])}</span>
-      {o.state === 'free' && <button disabled={!!busy} onClick={() => act(() => api.choose(scope, o.domain))}>{t('See the full price')}</button>}
-      {o.state === 'mine' && <button disabled={!!busy} onClick={() => act(() => api.use(scope, o.domain))}>{t('Connect')}</button>}
+      {o.state === 'free' && <Button disabled={!!busy} onClick={() => act(() => api.choose(scope, o.domain))}>{t('See the full price')}</Button>}
+      {o.state === 'mine' && <Button disabled={!!busy} onClick={() => act(() => api.use(scope, o.domain))}>{t('Connect')}</Button>}
       {o.state === 'dashboard' && link('manage')}
     </li>)}</ul>}
 
@@ -128,7 +129,7 @@ export function OwnDomain({ product, workspace }: { product: string; workspace: 
       <h2>{t(help.title, stop.params)}</h2>
       <ol>{help.steps.map(step => <li key={step}>{t(step, stop.params)}</li>)}</ol>
       <div className="actions">
-        {help.again && <button className="primary" data-action="domain-check" disabled={!!busy || !view.key} onClick={() => act(() => api.check(scope))}>{t('Check again')}</button>}
+        {help.again && <Button variant="primary" data-action="domain-check" disabled={!!busy || !view.key} onClick={() => act(() => api.check(scope))}>{t('Check again')}</Button>}
         {help.open?.map(link)}
       </div>
     </div>}
@@ -149,7 +150,7 @@ export function OwnDomain({ product, workspace }: { product: string; workspace: 
       </fieldset>
       <label className="publish-check"><input type="checkbox" name="agreed" checked={agreed} onChange={e => setAgreed(e.target.checked)}/>{t('I have read Cloudflare’s Domain Registration Agreement and accept it.')}</label>
       <div className="actions">
-        <button className="primary" data-action="domain-buy" disabled={renew === undefined || !agreed}>{t('Buy for {total}', { total: money(quote.price) })}</button>
+        <Button type="submit" variant="primary" data-action="domain-buy" disabled={renew === undefined || !agreed}>{t('Buy for {total}', { total: money(quote.price) })}</Button>
         {link('agreement')}
       </div>
     </form>}

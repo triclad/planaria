@@ -1,3 +1,6 @@
+import { readWorkflow } from './products/workflow'
+import { implementationPrompt } from './domain/workflow'
+import { duetPage } from './domain/embedded-page'
 import { signInAssistant } from './terminals/panel'
 import { applicationMenu } from './application-menu'
 import { desktopUpdates } from './updates/desktop'
@@ -7,6 +10,8 @@ import { backgroundCheck } from './qa-window'
 import { Enrollment } from './integrations/enrollment'
 import { localModels } from './integrations/enrollment-ollama'
 import { AccountOpenings } from './integrations/openings'
+import { CliIdentity } from './integrations/cli-identity'
+import { Preparation } from './integrations/prepare'
 import { enrollmentAgent } from './integrations/enrollment-agent'
 import { pages, registrationPage, services } from './domain/infrastructure'
 import { enrollmentMessages } from './domain/locales/enrollment'
@@ -22,6 +27,7 @@ import { accountSite, linkChromeFirst } from './domain/account-browser'
 import { ChromeWindow, setupLane } from './browser/chrome-window'
 import { GitHubSetup, GoogleSetup, guideProduct } from './guided/tools'
 import { infrastructureMessages } from './domain/locales/infrastructure'
+import { refineTask, type TaskDraft } from './domain/task-editor'
 import { nativeText } from './domain/locales/native'
 import type { BootstrapInput, BootstrapResult } from './domain/bootstrap'
 import { IdeaBook } from './products/ideas'
@@ -35,21 +41,26 @@ import { createTabShare } from './browser/tab-share'
 import { verifyChromeProfile } from './browser/profiles'
 import type { ReleaseScope, ReleaseRequest } from './domain/release'
 import { SkillCatalog } from './integrations/skills'
+import { ExtensionCenter, agentCommand, savedExtensions } from './integrations/extensions'
 import { ResourceCenter } from './integrations/resources'
 import { bridgeLauncher, openExternalTerminal, saveSetup, toolInfo, writeBridgeLauncher } from './terminals/setup'
 import { AgentBridge, socketPath } from './bridge/center'
 import { toolsMessages } from './domain/locales/tools'
 import { agentPage } from './domain/agent-install'
 import { unfinished } from './domain/leaving'
+import { ask } from './question'
 import { onboardingMessages } from './domain/locales/onboarding'
 import { EmbeddedBrowser } from './browser/embedded'
+import type { ProductStatus } from './domain/product-nav'
+import { PreviewViews } from './browser/preview'
 import type { PagePurpose } from './domain/embedded-page'
 import { keyringSwitch } from './settings/key-storage'
-import { nativeSource, type Theme } from './domain/theme'
-import { resolveLanguage, type LanguageState } from './domain/language'
+import { nativeSource, type Appearance } from './domain/theme'
+import { languageNames, resolveLanguage, type LanguageState } from './domain/language'
 import { readLanguage, saveLanguage } from './settings/language'
-import { readTheme, saveTheme } from './settings/appearance'
-import { BrowserWindow, Menu, app, dialog, ipcMain, nativeTheme, net, safeStorage, shell, type WebContents } from 'electron'
+import { LocalVoice } from './settings/voice'
+import { BackgroundStore, readAppearance, saveTheme, saveTransparency } from './settings/appearance'
+import { BrowserWindow, Menu, app, dialog, ipcMain, nativeImage, nativeTheme, net, safeStorage, shell, type WebContents } from 'electron'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import * as pty from 'node-pty'
@@ -59,6 +70,9 @@ import { listChromeProfiles, openChromeProfile, openExtensionPage, openProfileCh
 import { ChromeFollow } from './browser/chrome-follow'
 import { AGENT_LABELS, isBrowserAgent, type SessionProfile } from './domain/model'
 import { JourneyCenter } from './journey/center'
+import { GrowthCenter } from './growth/center'
+import { assistant } from './growth/writer'
+import { networkPages, networks, type GrowthService } from './domain/growth'
 import { DirectionBook } from './products/directions'
 import { ResearchGuards } from './market/guards'
 import { McpSignIns } from './market/sign-ins'
@@ -71,6 +85,11 @@ import { PublishGuide, type PublishTarget } from './publish/guide'
 import { renderPicture, systemFetch, systemVault, toolEnvironment, visitSite } from './publish/desktop'
 import { everyWatch, ga4Watch, posthogWatch } from './publish/arrival'
 import { DashboardCenter } from './integrations/dashboard'
+import { LoopCenter } from './integrations/loop'
+import { githubCall } from './integrations/issues'
+import { TrackerCenter } from './integrations/tracker'
+import { Conversations } from './integrations/conversations'
+import { handOverPrompt } from './domain/chat'
 import { allowAnalyticsChanges } from './integrations/infrastructure-tools'
 import { keyAccess, packKey, playScope, serviceKey, unpackKey } from './publish/play'
 import { DomainDesk } from './publish/domain-desk'
@@ -109,6 +128,16 @@ if (process.platform === 'win32') app.setAppUserModelId('com.ngmob.planaria')
 const keysOnlyMenu = () => Menu.buildFromTemplate([{ label: 'View', submenu: [
   { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'togglefullscreen' }
 ] }])
+/** Makes a picture fit a network: first as a JPEG of the same size, then smaller. Undefined when it cannot be read. */
+function fitPicture(bytes: Buffer, max: number, jpeg: boolean): Buffer | undefined {
+  const picture = nativeImage.createFromBuffer(bytes)
+  if (picture.isEmpty()) return
+  if (!jpeg && bytes.length <= max) return bytes
+  for (let width = picture.getSize().width; width >= 320; width = Math.round(width * .8)) {
+    const made = picture.resize({ width, quality: 'best' }).toJPEG(90)
+    if (made.length <= max) return made
+  }
+}
 const posthogKeyName = 'posthog-personal'
 const playKeyName = 'google-play'
 const domainKeyName = 'cloudflare-domain'
@@ -116,12 +145,17 @@ const keyring = keyringSwitch(process.platform, process.env.XDG_CURRENT_DESKTOP,
 if (keyring) app.commandLine.appendSwitch('password-store', keyring)
 
 interface Desktop {
+  confirmWork(name: string, branch: string, prompt: string): Promise<boolean>
+  refine(product: string, draft: unknown): Promise<TaskDraft | undefined>
   claudeBrowser?: ClaudeBrowser
   browser?: EmbeddedBrowser
+  previews?: PreviewViews
   showIdentity?(id: unknown): Promise<string | null | undefined>
   workbench?: Workbench
   enrollment?: Enrollment
   openings?: AccountOpenings
+  preparation?: Preparation
+  cli?: CliIdentity
   publish?: PublishGuide
   domains?: DomainDesk
   ideas: IdeaBook
@@ -136,16 +170,22 @@ interface Desktop {
   release?: ReleaseCenter
   resources?: ResourceCenter
   dashboard?: DashboardCenter
+  growth?: GrowthCenter
+  loop?: LoopCenter
+  tracker?: TrackerCenter
   bridge?: AgentBridge
   accounts?: AccountCenter
   infrastructure?: InfrastructureCenter
   cloud?: CloudSetup
   guided?: GuideCenter
   skills?: SkillCatalog
+  extensions?: ExtensionCenter
   terminals: PtyManager
   /** Shells opened in another terminal app, with the Chrome link they started with. */
   external?: { pid: number; binding?: string }[]
   service: PlanariaService
+  /** The assistants' own records of their sessions in this window. */
+  conversations: Conversations
 }
 
 const desktops = new Map<string, Desktop>()
@@ -154,13 +194,24 @@ let menu: ReturnType<typeof applicationMenu> | undefined
 let inline: ReturnType<typeof mountProfile> | undefined
 let registry: ProfileRegistry
 let chromeFollow: ChromeFollow
-let theme: Theme
+let appearance: Appearance
 let languageState: LanguageState
 const language = () => languageState.language
 const t = (key: string) => nativeText(language())(key)
 function systemLocales() {
   const preferences = app.getPreferredSystemLanguages?.()
-  return preferences?.length ? preferences : [app.getLocale?.() ?? 'en']
+  return preferences?.length ? preferences : [app.getSystemLocale?.() || app.getLocale?.() || 'en']
+}
+function refreshLanguage(setting = languageState.setting) {
+  const next = setting === 'system' ? resolveLanguage(setting, systemLocales()) : setting
+  if (setting === languageState.setting && next === languageState.language) return
+  const rebuildMenu = next !== languageState.language
+  languageState = { setting, language: next }
+  if (rebuildMenu) menu?.install()
+  // Picking the current language explicitly also changes the setting on the other pages.
+  for (const contents of owners.keys()) {
+    if (!contents.isDestroyed()) contents.send('language:changed', languageState)
+  }
 }
 let linksPending = false
 /** Every page shows how many processes each profile runs. */
@@ -191,7 +242,8 @@ function followChrome(profile: SessionProfile, host?: BrowserWindow) {
   void showChrome(profile, host?.isFocused() ? host : undefined).catch(() => {})
 }
 const alive = (pid: number) => { try { process.kill(pid, 0); return true } catch { return false } }
-const iconFile = () => join(app.getAppPath(), 'resources', 'icon.png')
+// The Dock shows this picture as it is, so the Mac one carries its rounded shape and margin itself.
+const iconFile = () => join(app.getAppPath(), 'resources', process.platform === 'darwin' ? 'icon-mac.png' : 'icon.png')
 
 /** Resolve by the calling window, never by a profile ID supplied with a task or terminal message. */
 function owner(event: { sender: WebContents }): Desktop {
@@ -268,10 +320,8 @@ function createDesktop(profile?: SessionProfile): Desktop {
     const win = desktop.window
     const page = desktop.contents
     if (!win || win.isDestroyed() || !page || (!desktop.profile && inline)) return false
-    const answer = await dialog.showMessageBox(win, {
-      type: 'warning', buttons: [t('Cancel'), accept], defaultId: 0, cancelId: 0, message, detail
-    })
-    return answer.response === 1 && desktop.contents === page && desktop.window === win && !win.isDestroyed() && (!!profile || !inline)
+    const yes = await ask(win, { title: message, detail, cancel: t('Cancel'), accept, place: profile?.name }, { ...appearance, language: language() })
+    return yes && desktop.contents === page && desktop.window === win && !win.isDestroyed() && (!!profile || !inline)
   }
   const ideas = new IdeaBook(root, {
     language,
@@ -281,7 +331,20 @@ function createDesktop(profile?: SessionProfile): Desktop {
       terminals.start('profile', job.cwd, agent, job.prompt, 100, 30, { ideaResearch: true }).id : undefined,
     create: input => bootstrap(desktop, input)
   })
-  const desktop: Desktop = { profile, terminals, service, ideas, skills: runtime && new SkillCatalog(runtime.env.HOME!) }
+  const conversations = new Conversations({ env: () => runtime?.env ?? process.env, sessions: () => terminals.list(),
+    directory: id => terminals.directory(id), write: (id, data) => terminals.write(id, data) })
+  const desktop: Desktop = { profile, terminals, service, conversations, ideas,
+    confirmWork: (name, branch, prompt) => approve(t('Start Claude Code in this worktree?'),
+      [name, branch, t('The assistant can edit files here and use your plan. Review the instructions before continuing.'), prompt].join('\n\n')),
+    refine: async (id, draft) => {
+      const product = service.listProducts().find(row => row.id === id)
+      if (!product) throw new Error('Unknown product.')
+      const lang = language()
+      return refineTask(draft, languageNames[lang], text => approve(t('Refine this task with AI?'),
+        [product.name, t('Claude Code or Codex will receive the text below and use your plan. No task will start.'), text].join('\n\n')),
+        assistant(runtime?.env ?? process.env, join(root, 'task-writing')))
+    },
+    skills: runtime && new SkillCatalog(runtime.env.HOME!, undefined, () => savedExtensions(root).origins) }
   // Keys and sign-in tokens for paid MCP servers stay encrypted by the system keychain; the spend guard alone sends them upstream.
   const cipher = {
     available: () => safeStorage.isEncryptionAvailable(),
@@ -341,6 +404,7 @@ function createDesktop(profile?: SessionProfile): Desktop {
       return live && (desktop.domains?.address({ product: product.id, addedAt: product.addedAt }) ?? live)
     },
     measured: product => desktop.publish?.measured({ product: product.id, addedAt: product.addedAt }),
+    loop: product => desktop.loop?.progress(product),
     tested: product => desktop.publish?.tested({ product: product.id, addedAt: product.addedAt }),
     readiness: product => desktop.release?.view({ product: product.id, cwd: product.repoPath }).report
   })
@@ -383,7 +447,8 @@ function createDesktop(profile?: SessionProfile): Desktop {
     changed: () => send('publish:changed'),
     // What the owner decided once in the infrastructure profile is not asked again here.
     bound: product => desktop.infrastructure?.hosting(product),
-    counting: product => desktop.infrastructure?.counting(product)
+    counting: product => desktop.infrastructure?.counting(product),
+    counter: product => desktop.infrastructure?.counter(product)
   })
   // Buying a domain: reached only through the domains: messages of this window. Agents get no way in.
   desktop.domains = new DomainDesk({
@@ -401,8 +466,9 @@ function createDesktop(profile?: SessionProfile): Desktop {
   if (!runtime || !profile) return desktop
   desktop.claudeBrowser = new ClaudeBrowser({
     runtime, registry, terminals, language,
-    confirm: () => approve(translate(language(), browserMessages, 'Send one Chrome check to Claude?'),
-      profile.name + ' · ' + profile.directory + '\n' + translate(language(), browserMessages,
+    directory: workspace => desktop.service.sessionDirectory(workspace),
+    confirm: restart => approve(translate(language(), browserMessages, 'Send one Chrome check to Claude?'),
+      profile.name + ' · ' + profile.directory + '\n' + (restart ? translate(language(), browserMessages, 'This session restarts and the conversation goes on. Work that is running right now stops.') + '\n' : '') + translate(language(), browserMessages,
         'One request to Claude will open a local check page and may use your plan. The session stops if the window differs or the check times out in ten minutes.'),
       translate(language(), browserMessages, 'Start and check window')),
     verify: () => verifyChromeProfile(profile.directory ?? '', undefined, profile.email ?? ''),
@@ -508,6 +574,16 @@ function createDesktop(profile?: SessionProfile): Desktop {
       } else if (view.phase !== 'owner') win.flashFrame(false)
     }
   })
+  desktop.cli = new CliIdentity({ root, env: runtime.env,
+    others: () => registry.list().filter(other => other.id !== profile.id)
+      .map(other => ({ name: other.name, home: join(app.getPath('userData'), 'profiles', other.id, 'home') })) })
+  desktop.preparation = new Preparation(root, {
+    chrome: () => ({ directory: profile.directory, email: profile.email }),
+    services: () => desktop.infrastructure!.serviceViews(),
+    connections: () => desktop.accounts!.view().connections,
+    open: providerBrowser,
+    verify: () => desktop.infrastructure!.verifySaved()
+  })
   desktop.openings = new AccountOpenings(root, {
     profile: () => ({ linked: !!profile.directory, ...(profile.directory && profile.email ? { email: profile.email } : {}) }),
     connections: () => desktop.accounts!.view().connections,
@@ -543,19 +619,72 @@ function createDesktop(profile?: SessionProfile): Desktop {
     review: (target, agent, prompt, server) => terminals.start(target.workspace ?? 'profile',
       target.cwd, agent, prompt, 100, 30, { resourceServer: server }).id
   })
+  // The launch already recorded which property counts this product, so it need not be chosen a second time.
+  const ga4Of = (id: string) => {
+    const chosen = desktop.resources!.reportView(id).binding
+    if (chosen) return chosen
+    const p = service.listProducts().find(row => row.id === id), propertyId = p && desktop.publish?.counts({ product: p.id, addedAt: p.addedAt }), reader = desktop.infrastructure?.binding('ga4')
+    return propertyId && reader ? { propertyId, account: reader.account, ...(reader.serviceAccount ? { serviceAccount: reader.serviceAccount } : {}), ...(reader.quotaProject ? { quotaProject: reader.quotaProject } : {}) } : undefined
+  }
   desktop.dashboard = new DashboardCenter(runtime, {
     language,
     product: id => service.listProducts().find(p => p.id === id),
-    binding: product => desktop.resources!.reportView(product).binding,
+    binding: ga4Of,
     suggested: product => { const project = desktop.resources!.targets(product).posthog; return project ? { project } : undefined },
     key: () => desktop.secrets?.get(posthogKeyName),
     fetch: systemFetch((input, init) => net.fetch(input as string, init)),
+    google: product => {
+      const { gcp } = desktop.resources!.identities(product), binding = desktop.resources!.reportView(product).binding
+      const identity = gcp ?? (binding && { account: binding.account, serviceAccount: binding.serviceAccount, quotaProject: binding.quotaProject })
+      return identity && { identity, project: desktop.resources!.targets(product).gcp }
+    },
+    // A failure leaves the task on the list without its issue, where the owner sees it and can create it by hand.
+    found: (product, found) => { void desktop.tracker?.found(product, found).catch(() => {}) },
     approve, changed,
     allowChanges: () => {
       if (!profile.directory) throw new Error(linkChromeFirst)
       return allowAnalyticsChanges({ env: runtime.env }, url => openAccountPage(profile, url, openProfileLink))
     },
     open: url => openAccountPage(profile, url, openProfileLink)
+  })
+  // Only this window reaches it: coding agents and other tools cannot make, post or spend anything.
+  desktop.growth = new GrowthCenter(runtime.root, {
+    language, approve, changed: () => send('growth:changed'),
+    product: id => service.listProducts().find(p => p.id === id),
+    products: () => service.listProducts().map(p => p.id),
+    signIns: desktop.signIns!,
+    vault: { get: k => tokens.get(k), set: (k, v) => tokens.set(k, v), remove: k => tokens.remove(k) },
+    open: url => openAccountPage(profile, url, openProfileLink),
+    picture: fitPicture,
+    address: id => { const p = service.listProducts().find(row => row.id === id); return p && desktop.publish?.live({ product: p.id, addedAt: p.addedAt }) },
+    write: assistant(runtime.env, join(root, 'growth', 'writing')),
+    signInReady: () => { if (!profile.directory) throw new Error(linkChromeFirst) },
+    fetch: systemFetch((input, init) => net.fetch(input as string, init))
+  })
+  // Only this window reaches it too: a session cannot give itself another skill, plugin or server through Planaria.
+  desktop.extensions = new ExtensionCenter(runtime, desktop.skills!, agentCommand(() => runtime.env, runtime.env.HOME!), {
+    language, approve, changed: () => send('extensions:changed'),
+    save: prefs => { saveSetup(runtime, prefs); desktop.workbench?.accountsChanged() },
+    trash: path => shell.trashItem(path),
+    fetch: systemFetch((input, init) => net.fetch(input as string, init))
+  })
+  desktop.loop = new LoopCenter(runtime.root, {
+    language, changed,
+    product: id => service.listProducts().find(p => p.id === id),
+    published: ({ id, addedAt }) => desktop.publish!.versions({ product: id, addedAt }),
+    read: (product, source, reader, also) => desktop.dashboard!.read(product, source, reader, also),
+    compare: (...asked) => desktop.dashboard!.compare(...asked),
+    start: (product, name, agent, prompt) => service.startTask(product, name, agent, prompt)
+  })
+  desktop.tracker = new TrackerCenter(runtime.root, {
+    language, approve, changed,
+    product: id => service.listProducts().find(p => p.id === id),
+    workspaces: id => service.listWorkspaces(id), sessions: () => terminals.list(),
+    versions: product => desktop.loop!.view(product).markers,
+    repo: product => desktop.resources!.targets(product).github,
+    start: (product, options) => service.startHandedTask(product, { ...options, env: {} }),
+    open: url => openAccountPage(profile, url, openProfileLink),
+    git: gitWithEnv(runtime.env), github: githubCall(runtime.env)
   })
   desktop.release = new ReleaseCenter(runtime, {
     language,
@@ -627,6 +756,9 @@ function createDesktop(profile?: SessionProfile): Desktop {
         attention()
         return desktop.dashboard!.read(product, source, from)
       },
+      versions: product => desktop.loop!.view(product).markers,
+      tasks: product => desktop.tracker!.list(product),
+      addTask: (product, { follows, ...task }) => desktop.tracker!.add(product, task, follows, 'assistant'),
       ready: () => !!desktop.contents && !desktop.contents.isDestroyed(),
       approve: (title, detail) => { attention(); return approve(title, detail) },
       text: (key, params) => translate(language(), toolsMessages, key, params)
@@ -644,11 +776,19 @@ function unfinishedWork() {
     busy: { panelCommands: d.terminals.panelCommands(), launching: d.publish?.busy, settingUp: d.cloud?.busy || d.claudeBrowser?.busy, signingIn: d.infrastructure?.busy || d.guided?.busy || d.enrollment?.busy } })))
 }
 
-/** Ask once before running work is cut off. */
-function mayLeave(window?: BrowserWindow): boolean {
+let asking = false
+/** Ask once before running work is cut off. A visible window shows the question itself and calls `go` after a yes. */
+function mayLeave(window: BrowserWindow | undefined, go: () => void): boolean {
   const work = unfinishedWork()
   if (work.length) {
     const say = nativeText(language())
+    if (asking) return false
+    if (window?.isVisible()) {
+      asking = true
+      void ask(window, { title: say('Close Planaria now?'), detail: work.map(row => say(row.text, row.params)).join('\n'), cancel: say('Keep Planaria open'), accept: say('Stop them and close') },
+        { ...appearance, language: language() }, true).then(yes => { asking = false; if (yes) { leaving = true; go() } }, () => { asking = false })
+      return false
+    }
     const question = { type: 'question' as const, buttons: [say('Keep Planaria open'), say('Stop them and close')], defaultId: 0, cancelId: 0,
       message: say('Close Planaria now?'), detail: work.map(row => say(row.text, row.params)).join('\n') }
     if ((window ? dialog.showMessageBoxSync(window, question) : dialog.showMessageBoxSync(question)) !== 1) return false
@@ -663,11 +803,14 @@ function bindPage(desktop: Desktop, win: BrowserWindow, contents: WebContents) {
   owners.set(contents, desktop)
   menu?.sync()
   desktop.browser = new EmbeddedBrowser(win, contents, 'account-web-' + (desktop.profile?.id ?? 'local'))
+  desktop.previews = new PreviewViews(win, contents, 'preview-' + (desktop.profile?.id ?? 'local'),
+    id => desktop.terminals.list().find(s => s.id === id && !s.endedAt)?.preview)
   const reset = () => {
     if (desktop.contents !== contents) return
     menu?.detach(contents)
     desktop.claudeBrowser?.detach()
     desktop.browser?.close()
+    desktop.previews?.close()
     desktop.enrollment?.close()
     desktop.workbench?.close()
     desktop.infrastructure?.close()
@@ -675,6 +818,7 @@ function bindPage(desktop: Desktop, win: BrowserWindow, contents: WebContents) {
   contents.on('did-start-loading', reset)
   contents.on('render-process-gone', reset)
   contents.on('will-navigate', (e) => e.preventDefault())
+  contents.on('context-menu', (_event, params) => menu?.editPopup(contents, params))
   contents.setWindowOpenHandler(({ url }) => {
     void openPage(desktop, url).catch(() => {
       if (!contents.isDestroyed()) contents.send('profiles:linkError')
@@ -687,6 +831,8 @@ function releasePage(desktop: Desktop) {
   desktop.claudeBrowser?.detach()
   desktop.browser?.close()
   desktop.browser = undefined
+  desktop.previews?.close()
+  desktop.previews = undefined
   desktop.infrastructure?.close()
   if (desktop.contents) { owners.delete(desktop.contents); menu?.detach(desktop.contents) }
   desktop.contents = undefined
@@ -750,7 +896,7 @@ function showDesktop(profile?: SessionProfile, host?: BrowserWindow, collapsed =
   bindPage(desktop, win, win.webContents)
   // On Windows and Linux the last window ends the app, and everything it runs with it. Closing another window ends nothing.
   win.on('close', event => {
-    if (!leaving && process.platform !== 'darwin' && BrowserWindow.getAllWindows().length === 1 && !mayLeave(win)) event.preventDefault()
+    if (!leaving && process.platform !== 'darwin' && BrowserWindow.getAllWindows().length === 1 && !mayLeave(win, () => { if (!win.isDestroyed()) win.close() })) event.preventDefault()
   })
   win.on('closed', () => releasePage(desktop))
   win.on('page-title-updated', (e) => e.preventDefault())
@@ -760,7 +906,8 @@ function showDesktop(profile?: SessionProfile, host?: BrowserWindow, collapsed =
 app.whenReady().then(() => {
   if (second) return
   if (accountTest && !mac) Menu.setApplicationMenu(keysOnlyMenu())
-  if (!hiddenCheck) app.dock?.setIcon(iconFile())
+  // Only while developing, where the Dock would show Electron's icon. A packed app keeps the one macOS draws, with its own corners.
+  if (!hiddenCheck && !app.isPackaged) app.dock?.setIcon(iconFile())
   const root = app.getPath('userData')
   const setting = readLanguage(root)
   languageState = { setting, language: resolveLanguage(setting, systemLocales()) }
@@ -769,10 +916,11 @@ app.whenReady().then(() => {
     catch { app.exit(2) }
     return
   }
-  menu = applicationMenu(language, () => {
+  const activePage = () => {
     const page = inline?.contents ?? desktops.get('local')?.contents
     if (page && owners.has(page) && !owners.get(page)?.browser?.visible()) return page
-  }, page => owners.has(page), () => {
+  }
+  menu = applicationMenu(language, activePage, page => owners.has(page), () => {
     const desk = inline ? owners.get(inline.contents) : desktops.get('local')
     if (desk?.browser?.visible()) desk.browser.close()
     else if (desk?.window && !desk.window.isDestroyed()) desk.window.close()
@@ -784,26 +932,87 @@ app.whenReady().then(() => {
     return { terminals: desktop.terminals, product: id => desktop.service.listProducts().some(p => p.id === id),
       open: url => openInApp(desktop, url) }
   })
-  ipcMain.handle('language:get', e => { owner(e); return languageState })
+  app.on('browser-window-focus', () => refreshLanguage())
+  ipcMain.handle('language:get', e => { owner(e); refreshLanguage(); return languageState })
   ipcMain.handle('language:set', (e, value) => {
     owner(e)
-    const setting = saveLanguage(root, value)
-    languageState = { setting, language: resolveLanguage(setting, systemLocales()) }
-    menu?.install()
+    refreshLanguage(saveLanguage(root, value))
+  })
+  appearance = readAppearance(root)
+  nativeTheme.themeSource = nativeSource(appearance.theme)
+  const updateAppearance = () => {
     for (const contents of owners.keys()) {
-      if (!contents.isDestroyed()) contents.send('language:changed', languageState)
+      if (!contents.isDestroyed()) contents.send('theme:changed', appearance)
+    }
+  }
+  const voice = new LocalVoice(root)
+  const recordings = new WeakMap<WebContents, AbortController>()
+  const voiceOwner = (e: Electron.IpcMainInvokeEvent) => {
+    const desktop = owner(e)
+    if (e.senderFrame !== e.sender.mainFrame || e.sender !== activePage()) throw new Error('Inactive window.')
+    return desktop
+  }
+  ipcMain.handle('voice:system', e => {
+    voiceOwner(e)
+    if (mac && e.sender.isFocused()) Menu.sendActionToFirstResponder('startDictation:')
+  })
+  ipcMain.handle('voice:status', e => { owner(e); return voice.status() })
+  ipcMain.handle('voice:choose', async e => {
+    const desktop = voiceOwner(e)
+    if (!desktop.window || !voice.status().available) return voice.status()
+    const result = await dialog.showOpenDialog(desktop.window, {
+      properties: ['openFile'], filters: [{ name: 'Whisper GGML', extensions: ['bin'] }]
+    })
+    voiceOwner(e)
+    return result.canceled || !result.filePaths.length ? voice.status() : voice.select(result.filePaths[0])
+  })
+  ipcMain.handle('voice:reset', e => { voiceOwner(e); return voice.select() })
+  ipcMain.handle('voice:cancel', e => { owner(e); recordings.get(e.sender)?.abort() })
+  ipcMain.handle('voice:transcribe', async (e, samples) => {
+    voiceOwner(e)
+    const page = e.sender
+    if (recordings.has(page)) throw new Error('Transcription in progress.')
+    const controller = new AbortController()
+    const cancel = () => controller.abort()
+    recordings.set(page, controller)
+    page.once('destroyed', cancel)
+    page.once('did-start-navigation', cancel)
+    try {
+      const result = await voice.transcribe(samples, controller.signal)
+      voiceOwner(e)
+      return result
+    } finally {
+      recordings.delete(page)
+      page.off('destroyed', cancel)
+      page.off('did-start-navigation', cancel)
     }
   })
-  theme = readTheme(root)
-  nativeTheme.themeSource = nativeSource(theme)
-  ipcMain.handle('theme:get', () => theme)
+  const backgrounds = new BackgroundStore(root)
+  ipcMain.handle('theme:media', (e, id) => {
+    owner(e)
+    return backgrounds.bytes(id)
+  })
+  ipcMain.handle('theme:replace', async (e, data) => {
+    owner(e)
+    appearance.background = await backgrounds.replace(data)
+    updateAppearance()
+  })
+  ipcMain.handle('theme:adjust', (e, id, amount, paused) => {
+    owner(e)
+    appearance.background = backgrounds.adjust(id, amount, paused)
+    updateAppearance()
+  })
+  ipcMain.handle('theme:get', e => { owner(e); return appearance })
   ipcMain.handle('theme:set', (e, value) => {
     owner(e)
-    theme = saveTheme(root, value)
-    nativeTheme.themeSource = nativeSource(theme)
-    for (const contents of owners.keys()) {
-      if (!contents.isDestroyed()) contents.send('theme:changed', theme)
-    }
+    appearance.theme = saveTheme(root, value)
+    nativeTheme.themeSource = nativeSource(appearance.theme)
+    updateAppearance()
+  })
+  ipcMain.handle('theme:transparency', (e, value) => {
+    owner(e)
+    appearance.transparency = saveTransparency(root, value)
+    updateAppearance()
   })
   function scoped(e: Electron.IpcMainInvokeEvent) {
     const desktop = owner(e)
@@ -840,6 +1049,27 @@ app.whenReady().then(() => {
     if (!center) throw new Error('Open a named profile to bind resources.')
     return center
   }
+  function extensions(e: Electron.IpcMainInvokeEvent) {
+    const center = owner(e).extensions
+    if (!center) throw new Error('Open a session profile to configure tools')
+    return center
+  }
+  function growth(e: Electron.IpcMainInvokeEvent) {
+    const center = owner(e).growth
+    if (!center) throw new Error('Open a named profile to promote a product.')
+    return center
+  }
+  const growthService = (value: unknown): GrowthService => { if (value !== 'floniks' && value !== 'meta' && value !== 'tiktok') throw new Error('Choose one of the listed options.'); return value }
+  function loop(e: Electron.IpcMainInvokeEvent) {
+    const center = owner(e).loop
+    if (!center) throw new Error('Open a named profile to bind resources.')
+    return center
+  }
+  function tracker(e: Electron.IpcMainInvokeEvent) {
+    const center = owner(e).tracker
+    if (!center) throw new Error('Open a named profile to bind resources.')
+    return center
+  }
   function directions(e: Electron.IpcMainInvokeEvent) {
     const book = owner(e).directions
     if (!book) throw new Error('Open Planaria again to use directions.')
@@ -873,6 +1103,25 @@ app.whenReady().then(() => {
     if (!openings) throw new Error('Open a session profile')
     return openings
   }
+  const preparation = (e: Electron.IpcMainInvokeEvent) => {
+    const { preparation } = owner(e)
+    if (!preparation) throw new Error('Open a session profile')
+    return preparation
+  }
+  const cli = (e: Electron.IpcMainInvokeEvent) => {
+    const { cli } = owner(e)
+    if (!cli) throw new Error('Open a session profile')
+    return cli
+  }
+  ipcMain.handle('cli:view', e => cli(e).view())
+  ipcMain.handle('cli:git', (e, identity) => cli(e).save(identity))
+  ipcMain.handle('cli:suggest', e => cli(e).suggest())
+  ipcMain.handle('prepare:view', e => preparation(e).view())
+  ipcMain.handle('prepare:open', (e, id) => preparation(e).open(id))
+  ipcMain.handle('prepare:rest', e => preparation(e).openRest())
+  ipcMain.handle('prepare:confirm', (e, id, signedIn) => preparation(e).confirm(id, signedIn))
+  ipcMain.handle('prepare:need', (e, id, needed) => preparation(e).need(id, needed))
+  ipcMain.handle('prepare:check', e => preparation(e).check())
   ipcMain.handle('openings:view', e => accountOpenings(e).view())
   ipcMain.handle('openings:open', (e, id, choice) => accountOpenings(e).open(id, choice))
   ipcMain.handle('openings:mail', (e, id) => accountOpenings(e).mail(id))
@@ -913,6 +1162,7 @@ app.whenReady().then(() => {
   ipcMain.handle('infrastructure:useAccount', (e, id, account) => infrastructure(e).useAccount(id, account))
   ipcMain.handle('infrastructure:choose', (e, id, target) => infrastructure(e).choose(id, target))
   ipcMain.handle('infrastructure:readThrough', (e, account, quota) => infrastructure(e).readThrough(account, typeof quota === 'string' ? quota : undefined))
+  ipcMain.handle('infrastructure:setUpReader', (e, quota) => infrastructure(e).setUpReader(typeof quota === 'string' ? quota : undefined))
   ipcMain.handle('infrastructure:fix', (e, id) => infrastructure(e).fix(id))
   ipcMain.handle('infrastructure:page', (e, id) => infrastructure(e).openPage(id))
   ipcMain.handle('infrastructure:offer', (e, slug) => owner(e).infrastructure?.offer(typeof slug === 'string' ? slug : '') ?? [])
@@ -963,6 +1213,105 @@ app.whenReady().then(() => {
   ipcMain.handle('dashboard:view', (e, product) => dashboard(e).view(product))
   ipcMain.handle('dashboard:save', (e, product, settings) => dashboard(e).save(product, settings))
   ipcMain.handle('dashboard:read', (e, product, source) => { requireStableLogin(e); return dashboard(e).read(product, source) })
+  ipcMain.handle('dashboard:report', (e, product, source) => dashboard(e).report(product, source))
+  ipcMain.handle('dashboard:watch', (e, product, source) => { requireStableLogin(e); return dashboard(e).watch(product, source) })
+  ipcMain.handle('dashboard:refresh', (e, product, source) => { requireStableLogin(e); return dashboard(e).refresh(product, source) })
+  ipcMain.handle('dashboard:unwatch', (e, product, source) => dashboard(e).unwatch(product, source))
+  ipcMain.handle('dashboard:question', (e, product, question) => dashboard(e).question(product, question))
+  ipcMain.handle('dashboard:unquestion', (e, product, id) => dashboard(e).unquestion(product, id))
+  ipcMain.handle('dashboard:ask', (e, product, id) => { requireStableLogin(e); return dashboard(e).ask(product, id) })
+  ipcMain.handle('dashboard:reports', (e, product, reports) => dashboard(e).reports(product, reports))
+  ipcMain.handle('dashboard:fields', (e, product) => { requireStableLogin(e); return dashboard(e).fields(product) })
+  ipcMain.handle('dashboard:runReport', (e, product, id) => { requireStableLogin(e); return dashboard(e).runReport(product, id) })
+  ipcMain.handle('dashboard:saveReport', async (e, product, source) => {
+    const { text } = dashboard(e).report(product, source), win = owner(e).window
+    if (!win || win.isDestroyed()) return false
+    const { canceled, filePath } = await dialog.showSaveDialog(win, { defaultPath: 'report-' + new Date().toISOString().slice(0, 10) + '.md', filters: [{ name: 'Markdown', extensions: ['md'] }] })
+    if (canceled || !filePath) return false
+    writeFileSync(filePath, text, { mode: 0o600 })
+    return true
+  })
+  ipcMain.handle('extensions:view', e => extensions(e).view())
+  ipcMain.handle('extensions:repo', (e, address) => extensions(e).inspect(address))
+  ipcMain.handle('extensions:keep', (e, repo, keep) => extensions(e).keepRepo(repo, keep))
+  ipcMain.handle('extensions:read', (e, id) => extensions(e).readSkill(id))
+  ipcMain.handle('extensions:install', (e, id) => extensions(e).installSkill(id))
+  ipcMain.handle('extensions:removeSkill', (e, name) => extensions(e).removeSkill(name))
+  ipcMain.handle('extensions:plugins', e => extensions(e).plugins())
+  ipcMain.handle('extensions:plugin', (e, id, action) => extensions(e).changePlugin(id, action))
+  ipcMain.handle('extensions:market', (e, name, action) => action === 'add' ? extensions(e).addMarket(name) : action === 'remove' ? extensions(e).removeMarket(name) : extensions(e).updateMarket(name))
+  ipcMain.handle('extensions:registry', (e, query, cursor) => extensions(e).registry(query, cursor))
+  ipcMain.handle('extensions:addServer', (e, server) => extensions(e).addServer(server))
+  ipcMain.handle('extensions:removeServer', (e, name) => extensions(e).removeServer(name))
+  ipcMain.handle('growth:view', (e, product) => growth(e).view(product))
+  ipcMain.handle('growth:models', (e, product, kind, reference) => growth(e).models(product, kind, reference))
+  ipcMain.handle('growth:options', (e, product, model) => growth(e).options(product, model))
+  ipcMain.handle('growth:make', (e, product, request) => growth(e).make(product, request))
+  ipcMain.handle('growth:collect', (e, product, task) => growth(e).collect(product, task))
+  // The owner picks the file in the system's own dialog; the window never names a path.
+  ipcMain.handle('growth:add', async (e, product) => {
+    const center = growth(e), win = owner(e).window
+    if (!win || win.isDestroyed()) return null
+    const { canceled, filePaths: [file] } = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'PNG, JPEG, WebP, MP4, MOV', extensions: ['png', 'jpg', 'jpeg', 'webp', 'mp4', 'mov'] }] })
+    return canceled || !file ? null : center.add(product, file)
+  })
+  ipcMain.handle('growth:remove', (e, product, creative) => growth(e).remove(product, creative))
+  ipcMain.handle('growth:media', (e, product, creative) => readFileSync(growth(e).mediaPath(product, creative).path))
+  ipcMain.handle('growth:reveal', (e, product, creative) => shell.showItemInFolder(growth(e).mediaPath(product, creative).path))
+  ipcMain.handle('growth:signIn', (e, service) => { requireStableLogin(e); return growth(e).signIn(growthService(service)) })
+  ipcMain.handle('growth:reopen', (e, service) => growth(e).reopen(growthService(service)))
+  ipcMain.handle('growth:cancel', (e, service) => growth(e).cancel(growthService(service)))
+  ipcMain.handle('growth:signOut', (e, service) => growth(e).signOut(growthService(service)))
+  ipcMain.handle('growth:connect', (e, product, network) => { requireStableLogin(e); return growth(e).connect(product, network) })
+  ipcMain.handle('growth:networks', e => growth(e).networks())
+  ipcMain.handle('growth:connecting', e => growth(e).connecting())
+  ipcMain.handle('growth:reopenConnect', e => growth(e).reopenConnect())
+  ipcMain.handle('growth:cancelConnect', e => growth(e).cancelConnect())
+  ipcMain.handle('growth:disconnect', (e, product, account) => growth(e).disconnect(product, account))
+  ipcMain.handle('growth:link', (e, product, accounts) => growth(e).link(product, accounts))
+  ipcMain.handle('growth:suggest', (e, product, note) => growth(e).suggest(product, note))
+  ipcMain.handle('growth:post', (e, product, request) => growth(e).post(product, request))
+  ipcMain.handle('growth:saveDraft', (e, product, draft, id) => growth(e).saveDraft(product, draft, id))
+  ipcMain.handle('growth:removeDraft', (e, product, id) => growth(e).removeDraft(product, id))
+  ipcMain.handle('growth:resend', (e, product, post) => growth(e).resend(product, post))
+  ipcMain.handle('growth:unschedule', (e, product, post) => growth(e).unschedule(product, post))
+  ipcMain.handle('growth:adPlaces', (e, product, platform) => growth(e).adPlaces(product, platform))
+  ipcMain.handle('growth:linkAds', (e, product, platform, account, page) => growth(e).linkAds(product, platform, account, page))
+  ipcMain.handle('growth:createTest', (e, product, request) => growth(e).createTest(product, request))
+  ipcMain.handle('growth:finishTest', (e, product, test) => growth(e).finishTest(product, test))
+  ipcMain.handle('growth:startTest', (e, product, test) => growth(e).startTest(product, test))
+  ipcMain.handle('growth:pauseTest', (e, product, test) => growth(e).pauseTest(product, test))
+  ipcMain.handle('growth:readTest', (e, product, test) => growth(e).readTest(product, test))
+  // Only pages from this list, or the public address of a post that was sent from here.
+  ipcMain.handle('growth:open', (e, product, page) => {
+    const view = growth(e).view(product), sent = view.posts.find(p => p.id === page)?.url, network = networks.find(n => n === page)
+    const url = sent ?? (network ? networkPages[network] : page === 'meta' ? 'https://adsmanager.facebook.com/adsmanager/manage/campaigns' + (view.ads?.meta ? '?act=' + view.ads.meta.account.id : '')
+      : page === 'tiktok' ? 'https://ads.tiktok.com/i18n/manage/campaign' + (view.ads?.tiktok ? '?aadvid=' + view.ads.tiktok.account.id : '') : page === 'floniks' ? 'https://floniks.com/' : undefined)
+    if (!url) throw new Error('Choose one of the listed options.')
+    return openAccountPage(owner(e).profile, url, openProfileLink)
+  })
+  ipcMain.handle('tracker:view', (e, product) => tracker(e).view(product))
+  ipcMain.handle('tracker:refine', (e, product, draft) => { requireStableLogin(e); return owner(e).refine(product, draft) })
+  ipcMain.handle('tracker:edit', (e, product, task, draft) => tracker(e).edit(product, task, draft))
+  ipcMain.handle('tracker:add', (e, product, draft, parent) => tracker(e).add(product, draft, parent))
+  ipcMain.handle('tracker:adopt', (e, product, worktree) => tracker(e).adopt(product, worktree))
+  ipcMain.handle('tracker:take', (e, product, source, key) => {
+    const finding = dashboard(e).report(product, source).findings.find(row => row.key === key)
+    if (!finding) throw new Error('Read the numbers first.')
+    return tracker(e).take(product, finding)
+  })
+  ipcMain.handle('tracker:settings', (e, product, repo, auto) => { requireStableLogin(e); return tracker(e).settings(product, repo, auto) })
+  ipcMain.handle('tracker:issue', (e, product, task) => { requireStableLogin(e); return tracker(e).issue(product, task) })
+  ipcMain.handle('tracker:sync', (e, product) => { requireStableLogin(e); return tracker(e).sync(product) })
+  ipcMain.handle('tracker:start', (e, product, task, agent) => tracker(e).start(product, task, agent))
+  ipcMain.handle('tracker:update', (e, product, task, input) => tracker(e).update(product, task, input))
+  ipcMain.handle('tracker:open', (e, product, task, what) => tracker(e).open(product, task, what))
+  ipcMain.handle('loop:view', (e, product) => loop(e).view(product))
+  ipcMain.handle('loop:mark', (e, product, marker) => loop(e).mark(product, marker))
+  ipcMain.handle('loop:unmark', (e, product, marker) => loop(e).unmark(product, marker))
+  ipcMain.handle('loop:compare', (e, product, source, goal, marker) => { requireStableLogin(e); return loop(e).compare(product, source, goal, marker) })
+  ipcMain.handle('loop:propose', (e, product, source, goal, agent, idea) => { requireStableLogin(e); return loop(e).propose(product, source, goal, agent, idea) })
+  ipcMain.handle('loop:update', (e, product, change, input) => loop(e).update(product, change, input))
   ipcMain.handle('dashboard:setup', (e, product) => { requireStableLogin(e); return dashboard(e).setup(product) })
   ipcMain.handle('dashboard:apply', (e, product, changes) => { requireStableLogin(e); return dashboard(e).apply(product, changes) })
   ipcMain.handle('dashboard:allowChanges', (e, product) => { requireStableLogin(e); return dashboard(e).allowChanges(product) })
@@ -1025,9 +1374,8 @@ app.whenReady().then(() => {
     desktop.external = [...desktop.external ?? [], { pid, binding }]
     linksChanged()
   })
-  ipcMain.handle('setup:skills', (e, source, repo) => {
+  ipcMain.handle('setup:skills', (e, source) => {
     const { catalog } = scoped(e)
-    if (source === 'cloud') return catalog.cloud(repo)
     if (source === 'local') return catalog.local()
     return catalog.industry()
   })
@@ -1144,10 +1492,10 @@ app.whenReady().then(() => {
     return desk.claudeBrowser
   }
   ipcMain.handle('claudeBrowser:inspect', e => claudeBrowser(e).inspect())
-  ipcMain.handle('claudeBrowser:launch', (e, review, replace) => {
+  ipcMain.handle('claudeBrowser:launch', async (e, review, replace, session) => {
     const browser = claudeBrowser(e)
     if (!canLeaveProfile(owner(e))) throw new Error('Finish the current sign-in or setup first.')
-    return browser.launch(review, replace)
+    return browser.launch(review, replace, typeof session === 'string' ? { id: session, recorded: await owner(e).conversations.recorded(session) } : undefined)
   })
   ipcMain.handle('desktop:create', async (e, name: string, directory?: string, expectedEmail?: string) => {
     const source = owner(e)
@@ -1219,8 +1567,20 @@ app.whenReady().then(() => {
     return book.importFile(ref, candidate, result.filePaths[0])
   })
   ipcMain.handle('publish:view', (e, scope, channel) => { const { guide, target } = publishing(e, scope); return guide.view(target, channel) })
+  ipcMain.handle('publish:online', async e => {
+    const { publish, service } = owner(e)
+    if (!publish) return []
+    return (await Promise.all(service.listProducts().map(p => publish.online({ product: p.id, name: p.name, addedAt: p.addedAt, cwd: p.repoPath, starter: false }).catch(() => undefined)))).filter(row => !!row)
+  })
   ipcMain.handle('publish:choose', (e, scope, channel, value) => { const { guide, target } = publishing(e, scope); return guide.choose(target, channel, value) })
   ipcMain.handle('publish:start', (e, scope, channel, done) => { const { guide, target } = publishing(e, scope); return guide.start(target, channel, done) })
+  ipcMain.handle('publish:count', (e, scope, channel, site) => { requireStableLogin(e); const { guide, target } = publishing(e, scope); return guide.count(target, channel, site) })
+  ipcMain.handle('publish:merge', (e, scope) => {
+    const { guide, target, desktop } = publishing(e, scope)
+    const product = desktop.service.listProducts().find(p => p.id === target.product), workspace = desktop.service.listWorkspaces(target.product).find(w => w.id === target.workspace)
+    if (!product || !workspace) throw new Error('Unknown worktree for this product')
+    return guide.merge(target, { repo: product.repoPath, branch: workspace.branch, baseRef: workspace.baseRef })
+  })
   ipcMain.handle('publish:stop', (e, scope) => { const { guide, target } = publishing(e, scope); guide.stop(target) })
   ipcMain.handle('publish:signIn', (e, scope, elsewhere) => { const { guide, target } = publishing(e, scope); return guide.signIn(target, elsewhere === true) })
   ipcMain.handle('publish:rollback', (e, scope, channel, id) => { const { guide, target } = publishing(e, scope); return guide.rollback(target, channel, id) })
@@ -1315,6 +1675,34 @@ app.whenReady().then(() => {
     shell.showItemInFolder(join(workspace.path, 'launch.yaml'))
   })
   ipcMain.handle('products:list', (e) => owner(e).service.listProducts())
+  ipcMain.handle('products:look', (e, id, look) => owner(e).service.setLook(id, look))
+  ipcMain.handle('products:fold', (e, id, open) => owner(e).service.foldProduct(id, open))
+  // Each part is read by itself. What cannot be read is left out, and the list says so.
+  ipcMain.handle('products:status', async (e, id: string): Promise<ProductStatus> => {
+    const desktop = owner(e), { service, terminals, publish, resources, tracker } = desktop
+    const product = service.listProducts().find(p => p.id === id)
+    if (!product) throw new Error('Unknown product in this profile')
+    const read = async <T>(work: () => T | Promise<T>) => { try { return await work() } catch { return undefined } }
+    const copies = service.listWorkspaces(id), own = new Set(copies.map(w => w.id))
+    const target = { product: id, name: product.name, addedAt: product.addedAt, cwd: product.repoPath, starter: false }
+    const [direction, tasks, version, bound, growing, numbers] = await Promise.all([
+      read(() => {
+        const steps = desktop.journey!.view('product:' + id).stages.filter(s => s.id === 'direction' || s.id === 'report').flatMap(s => s.steps).filter(s => !s.optional && s.state !== 'skipped')
+        return { done: steps.filter(s => s.state === 'done').length, total: steps.length }
+      }),
+      read(async () => { const rows = (await tracker!.view(id)).tasks.filter(task => !task.outcome && task.stage !== 'online'); return { open: rows.length, waiting: rows.filter(task => task.stage === 'waiting' || task.stage === 'review').length } }),
+      read(async () => { const live = await publish!.online(target); return { live: !!live, ...(live?.ahead === undefined ? {} : { ahead: live.ahead }) } }),
+      read(() => { const view = resources!.view(id); return { bound: view.bindings.length, stale: view.stale.length } }),
+      read(() => desktop.growth!.status(id)),
+      read(() => { const seenVisit = publish!.measured(target), state = seenVisit?.state
+        // Counting visits and reading them here are two connections: green needs both.
+        const board = desktop.profile ? dashboard(e).view(id) : undefined, seen = !!board?.binding && (!!board.proven || !!resources!.reportView(id).binding || !!desktop.infrastructure?.sees('ga4', board.binding.propertyId)), readable = !!board && (seen || board.key && !!board.settings.place)
+        // A property that is linked can be read. Only without one is there something left to connect.
+        return state === 'arrived' || state === 'confirmed' ? readable || state === 'arrived' && seenVisit?.provider !== 'posthog' && board?.binding ? 'on' as const : board?.binding ? 'ready' as const : 'counting' as const : state === 'sent' ? 'waiting' as const : 'off' as const })
+    ])
+    return { product: id, work: { copies: copies.length, running: terminals.list().filter(s => own.has(s.workspaceId) && !s.endedAt && s.agent !== 'shell' && !s.program).length },
+      ...(direction ? { direction } : {}), ...(tasks ? { tasks } : {}), ...(version ? { version } : {}), ...(bound ? { resources: bound } : {}), ...(growing ? { growth: growing } : {}), ...(numbers ? { numbers } : {}) }
+  })
   ipcMain.handle('products:add', async (e) => {
     const desktop = owner(e)
     const pick = await dialog.showOpenDialog(desktop.window!, { properties: ['openDirectory'], title: t('Choose a product repository') })
@@ -1329,14 +1717,43 @@ app.whenReady().then(() => {
     const product = service.listProducts().find(p => p.id === id)
     if (!product) throw new Error('Unknown product in this profile')
     service.checkIdle(id)
-    const { response } = await dialog.showMessageBox(window!, {
-      type: 'question', buttons: [t('Keep it'), t('Remove from the list')], defaultId: 0, cancelId: 0,
-      message: nativeText(language())('Remove {product} from Planaria?', { product: product.name }),
+    if (!await ask(window!, { cancel: t('Keep it'), accept: t('Remove from the list'), title: nativeText(language())('Remove {product} from Planaria?', { product: product.name }),
       detail: t('Its folder, code and versions stay on this computer, and a website that is online stays online. You can add the folder again later.') + '\n\n' + product.repoPath
-    })
-    if (response !== 1) return false
+    }, { ...appearance, language: language() })) return false
+    // The question can stay open for a while. Work may have started since.
+    service.checkIdle(id)
     service.removeProduct(id)
     return true
+  })
+  const flowProduct = (desktop: Desktop, id: unknown) => {
+    const product = desktop.service.listProducts().find(row => row.id === id)
+    if (!product) throw new Error('Unknown product.')
+    return product
+  }
+  ipcMain.handle('workflow:read', (e, id) => readWorkflow(flowProduct(owner(e), id).repoPath))
+  ipcMain.handle('workflow:duet', (e, id) => {
+    const desktop = owner(e)
+    flowProduct(desktop, id)
+    return openInApp(desktop, duetPage, 'duet')
+  })
+  ipcMain.handle('workflow:review', (e, id, work) => owner(e).service.reviewWorkspace(id, work))
+  ipcMain.handle('workflow:start', async (e, id, work, tool, input, task) => {
+    requireStableLogin(e)
+    const desktop = owner(e), product = flowProduct(desktop, id)
+    if (tool !== 'claude' && tool !== 'shell') throw new Error('Choose an available agent.')
+    const existing = desktop.service.listWorkspaces(id).find(row => row.id === work)
+    if (work !== null && !existing) throw new Error('Workspace is not available in this profile')
+    const prompt = tool === 'claude' ? implementationPrompt(input, languageNames[language()]) : undefined
+    if (prompt && !await desktop.confirmWork(product.name, existing?.branch ?? t('New worktree'), prompt)) return
+    if (owner(e) !== desktop || flowProduct(desktop, id).repoPath !== product.repoPath) throw new Error('Unknown product.')
+    const board = task === undefined ? undefined : tracker(e)
+    board?.workflowTarget(id, task, work)
+    const workspace = existing ?? await desktop.service.createWorkspace(id, 'iteration', 'checkout')
+    if (owner(e) !== desktop) throw new Error('Unknown product.')
+    if (!existing) board?.bindWorkflow(id, task, workspace)
+    if (tool === 'claude' && desktop.terminals.list().some(s => s.workspaceId === workspace.id && !s.endedAt && s.agent !== 'shell'))
+      throw new Error('An assistant already works on this task.')
+    return { workspace, session: desktop.service.startSession(workspace.id, tool, prompt) }
   })
   ipcMain.handle('workspaces:list', (e, productId: string) => owner(e).service.listWorkspaces(productId))
   ipcMain.handle('agents:detect', (e) => owner(e).service.detectAgents())
@@ -1348,7 +1765,14 @@ app.whenReady().then(() => {
     const { runtime } = desktop.terminals
     if (runtime && desktop.secrets && !hiddenCheck && !accountTest && !openProfileKeychain(runtime, desktop.secrets))
       throw new Error('This profile’s keychain could not be opened, so a sign-in could not be saved. Create a new profile. Do not reset your Mac keychain.')
-    return signInAssistant(desktop.terminals, agent)
+    // The owner is still in Chrome when the sign-in completes. Come back, or it looks as if nothing happened.
+    return signInAssistant(desktop.terminals, agent, () => {
+      const win = desktop.window
+      if (hiddenCheck || !win || win.isDestroyed()) return
+      if (win.isMinimized()) win.restore()
+      win.show()
+      app.focus({ steal: true })
+    })
   })
   ipcMain.handle('agents:page', (e, agent) => openInApp(owner(e), agentPage(agent)))
   ipcMain.handle('tasks:start', (e, productId: string, name: string, agent, prompt: string) =>
@@ -1363,6 +1787,9 @@ app.whenReady().then(() => {
     }
     return listChromeProfiles()
   })
+  ipcMain.handle('preview:get', (e, id) => owner(e).previews?.state(id) ?? null)
+  ipcMain.handle('preview:place', (e, id, place) => owner(e).previews?.place(id, place))
+  ipcMain.handle('preview:action', (e, id, action) => owner(e).previews?.action(id, action))
   ipcMain.handle('embedded:get', e => owner(e).browser?.state() ?? null)
   ipcMain.handle('embedded:action', (e, key, action) => owner(e).browser?.action(key, action))
   ipcMain.handle('profiles:openLink', (e, url: string) => openPage(owner(e), url))
@@ -1402,9 +1829,27 @@ app.whenReady().then(() => {
   ipcMain.on('terminal:resize', (e, id: string, cols: number, rows: number) => owners.get(e.sender)?.terminals.resize(id, cols, rows))
   ipcMain.handle('sessions:list', (e) => owner(e).terminals.list())
   ipcMain.handle('sessions:stop', (e, id: string) => owner(e).terminals.kill(id))
-  ipcMain.handle('sessions:resume', (e, id: string) => owner(e).service.resumeSession(id))
+  ipcMain.handle('sessions:resume', async (e, id: string) => { const { service, conversations } = owner(e); return service.resumeSession(id, await conversations.recorded(id)) })
+  ipcMain.handle('chat:read', (e, id, version) => owner(e).conversations.read(id, version))
+  ipcMain.handle('chat:send', (e, id, text) => owner(e).conversations.send(id, text))
+  ipcMain.handle('chat:stop', (e, id) => owner(e).conversations.stop(id))
+  ipcMain.handle('chat:handOver', async (e, id, agent) => {
+    const { conversations, service, terminals, tracker } = owner(e)
+    const session = terminals.list().find(row => row.id === id)
+    if (!session || !isBrowserAgent(session.agent) || !isBrowserAgent(agent) || session.workspaceId === 'profile') throw new Error('This session has no conversation view.')
+    const view = await conversations.read(id)
+    if (view?.found !== 'yes') throw new Error('Send the first message in the terminal. The conversation then appears here.')
+    // Two assistants that change the same files at once undo each other's work.
+    if (view.turn !== 'idle') throw new Error('Wait until the assistant has finished its turn. Two at once would change the same files.')
+    const product = service.listProducts().find(row => service.listWorkspaces(row.id).some(w => w.id === session.workspaceId))
+    const task = product && (await tracker?.view(product.id))?.tasks.find(row => row.worktree?.id === session.workspaceId)
+    return service.startSession(session.workspaceId, agent, handOverPrompt({ from: session.agent, items: view.items, language: languageNames[language()],
+      ...(task ? { task: { title: task.title, detail: task.detail, ...(task.issue ? { issue: task.issue.repo + '#' + task.issue.number } : {}) } } : {}) }))
+  })
   ipcMain.handle('sessions:dismiss', (e, id: string) => owner(e).terminals.dismiss(id))
   ipcMain.handle('terminal:snapshot', (e, id: string) => owner(e).terminals.snapshot(id))
+  // Approved posts go out at their time while their profile is open.
+  setInterval(() => { for (const desktop of desktops.values()) void desktop.growth?.tick().catch(() => {}) }, 20_000)
   // The computer is shutting down: do not hold it up with a question.
   powerMonitor.on('shutdown', () => { leaving = true })
   showDesktop()
@@ -1412,7 +1857,7 @@ app.whenReady().then(() => {
 })
 
 app.on('before-quit', event => {
-  if (!leaving && process.platform === 'darwin' && !mayLeave(BrowserWindow.getFocusedWindow() ?? undefined)) { event.preventDefault(); return }
+  if (!leaving && process.platform === 'darwin' && !mayLeave(BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows().find(w => w.isVisible()), () => app.quit())) { event.preventDefault(); return }
   leaving = true
   for (const desktop of desktops.values()) {
     // A sign-in that waits for the owner is a program of its own. Without this it would outlive Planaria.

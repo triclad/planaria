@@ -55,6 +55,8 @@ it('creates a clean baseline, keeps the brief private and starts the selected ag
   expect(later.starter).toBeUndefined()
   expect(existsSync(join(later.path,'.planaria'))).toBe(false)
   expect(() => service.startBuild(later.id,'codex')).toThrow()
+  // A later change is tried the same way as the first version, in its own worktree.
+  expect(service.runStarter(later.id,'preview').workspaceId).toBe(later.id)
 })
 
 it('supports starter-only, explicit follow-up and fixed commands, never runs an arbitrary program',async()=>{

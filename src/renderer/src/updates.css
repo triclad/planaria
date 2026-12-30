@@ -2,15 +2,13 @@ button.app-version.ghost { font-size: 11px; color: var(--muted); padding: 2px 5p
 .update-badge { margin-left: auto; border-radius: 10px; color: var(--ink); background: var(--focus); padding: 0 7px; font-size: 11px; }
 dialog.updates {
   width: min(858px, 94vw); height: min(735px, 92vh); padding: 0; margin: auto;
-  color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 15px;
-  box-shadow: 0 20px 70px #0005; overflow: hidden;
+  overflow: hidden;
 }
 .updates[open] { display: flex; flex-direction: column; }
-.updates::backdrop { background: #0008; }
 .updates > :not(.updates-list) { flex: none; }
 .updates > header, .updates h1, .updates-auto, .updates-filter, .updates-filter nav, .update-actions,
 .update-progress, .updates-auto label { display: flex; align-items: center; gap: 9px; }
-.updates > header { padding: 15px 18px 14px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.updates > header { padding: 15px 18px 14px 24px; background: var(--dialog-bar); border-bottom: 1px solid var(--line); }
 .updates h1 { margin: 0 auto 0 0; font-size: 17px; }
 .updates > header small { margin-right: 6px; }
 .update-planaria {
@@ -31,7 +29,6 @@ dialog.updates {
 .updates-review { border: 1px solid var(--focus); overflow: auto; max-height: 34vh; }
 .updates-review pre { margin: 7px 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font-size: 12px; }
 .updates-review p { margin: 0 0 6px; }
-.updates-review .actions { justify-content: end; }
 .update-problem { font-size: 12px; color: var(--danger); }
 .update-result { font-size: 12px; color: var(--muted); }
 .updates-filter { border-top: 1px solid var(--line); justify-content: space-between; padding: 15px 23px 9px; }
@@ -67,3 +64,7 @@ dialog.updates {
   .updates-filter { padding-block: 8px; }
   .updates-review { max-height: 27vh; }
 }
+.update-notice { position: fixed; right: 18px; bottom: 42px; z-index: 40; display: flex; align-items: center; gap: 11px; max-width: calc(100vw - 36px);
+  padding: 12px 14px; border-radius: 12px; border: 1px solid var(--focus); background: var(--panel); box-shadow: 0 10px 34px #0006; }
+.update-notice small { display: block; color: var(--muted); font-variant-numeric: tabular-nums; }
+.update-notice button { font-size: 12px; padding: 6px 10px; white-space: nowrap; }

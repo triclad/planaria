@@ -1,3 +1,5 @@
+import { trackerMessages } from '../../main/domain/locales/tracker'
+import { editorMessages } from '../../main/domain/locales/task-editor'
 import { connectionMessages } from '../../main/domain/locales/connection'
 import { translate, type Language, type Parameters } from '../../main/domain/language'
 import { appMessages } from '../../main/domain/locales/app'
@@ -16,6 +18,8 @@ export function errorText(language: Language, raw: string, release = false) {
   const message = raw.replace(/^(?:Error: )?(?:Error invoking remote method '[^']+': )?(?:\w*Error: )?/, '')
   if (language === 'en') return message
   const t = (key: string, params?: Parameters) => translate(language, errorMessages, key, params)
+  if (Object.hasOwn(editorMessages, message)) return translate(language, editorMessages, message)
+  if (Object.hasOwn(trackerMessages, message)) return translate(language, trackerMessages, message)
   if (Object.hasOwn(connectionMessages, message)) return translate(language, connectionMessages, message)
   if (Object.hasOwn(releaseMessages, message)) return translate(language, releaseMessages, message)
   if (Object.hasOwn(errorMessages, message)) return t(message)

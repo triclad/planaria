@@ -1,5 +1,7 @@
+import { SplitBody } from './ui/SplitBody'
+import { Button, Dialog } from './ui'
 import { DialogControls } from './WindowControls'
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 import { inventoryLifetimeMs, isNative, type AccountsView, type Connection, type ConnectionView } from '../../main/domain/accounts'
 import { onboardingMessages } from '../../main/domain/locales/onboarding'
 import { accountsMessages } from '../../main/domain/locales/accounts'
@@ -29,7 +31,7 @@ interface Props {
 type Operation = 'save' | 'discover' | 'forget' | 'login' | 'open'
 interface Edit { value: Connection; revision?: string }
 const groups = [...new Set(resourceIds.map(id => providers[id].group))]
-const statuses = { verified: 'Verified', unverified: 'Unverified', expired: 'Expired', stale: 'Rebind', failed: 'Failed' }
+const statuses = { verified: 'Verified', unverified: 'Unverified', expired: 'Connected', stale: 'Rebind', failed: 'Failed' }
 const nativeMethods = { github: 'GitHub CLI', gcp: 'Google Cloud CLI', firebase: 'Google Cloud CLI', ga4: 'GA4 Admin API', cloudflare: 'Cloudflare Wrangler' }
 
 // A saved view contains server-side metadata. Send only identifiers for the selected method.
@@ -50,10 +52,18 @@ export function currentAccount(row: ConnectionView, now: number): ConnectionView
   return row
 }
 
-function Status({ saved }: { saved?: ConnectionView }) {
-  const t = useText(accountsMessages)
-  return <span className="account-status" data-status={saved?.status ?? 'empty'}>
+/** The time of the last check, with the day when that was not today. */
+export function checkedTime(at: number, language: string, now = Date.now()) {
+  const today = new Date(at).toDateString() === new Date(now).toDateString()
+  return new Date(at).toLocaleString(language, { ...(today ? {} : { month: 'numeric', day: 'numeric' }), hour: '2-digit', minute: '2-digit' })
+}
+
+function Status({ saved, time }: { saved?: ConnectionView; time?: boolean }) {
+  const t = useText(accountsMessages), language = useLanguage()
+  return <span className="account-status" data-status={saved?.status ?? 'empty'}
+    title={saved?.checkedAt ? t('Last checked {time}', { time: checkedTime(saved.checkedAt, language) }) : undefined}>
     {saved ? t(statuses[saved.status]) : t('Not set')}
+    {time && saved?.checkedAt && ' · ' + t('Last checked {time}', { time: checkedTime(saved.checkedAt, language) })}
   </span>
 }
 
@@ -82,10 +92,10 @@ export function AccountServices({ connections, selected, disabled, choose }: {
           <h2>{tool(group)}</h2>
           {ids.map(id => {
             const saved = connections.find(row => row.id === id)
-            return <button type="button" key={id} data-service={id} title={saved?.account}
+            return <Button key={id} data-service={id} title={saved?.account}
               aria-pressed={selected === id} disabled={disabled} onClick={() => choose(id)}>
               <span className="service-label"><ServiceIcon id={id} size={21}/>{providers[id].name}</span>{saved ? <Status saved={saved}/> : <Icon name="add" size={13}/>}
-            </button>
+            </Button>
           })}
         </section>
       })}
@@ -124,9 +134,9 @@ export function ResourceInventory({ id, inventory, checkedAt, workspace }: {
       {rows.map(row => <li key={row.target}>
         <span className="account-resource">{row.label && row.label !== row.target && <bdi>{row.label}</bdi>}<code><bdi>{row.target}</bdi></code></span>
         {row.readOnly && <small>{t('View only')}</small>}
-        {workspace && <button type="button" className="icon" data-action="copy-resource"
+        {workspace && <Button variant="icon" data-action="copy-resource"
           aria-label={t('Copy ID · {id}', { id: row.target })} title={t('Copy ID · {id}', { id: row.target })}
-          onClick={() => void copy(row.target)}><Icon name={copied === row.target ? 'check' : 'copy'} size={15}/></button>}
+          onClick={() => void copy(row.target)}><Icon name={copied === row.target ? 'check' : 'copy'} size={15}/></Button>}
       </li>)}
     </ul> : <p role="status">{resources.length ? t('No matching resources.') : t('No resources visible to this account.')}</p>}
     {copied !== undefined && <small role="status">{t(copied === null ? 'Select the ID and copy it manually.' : 'ID copied')}</small>}
@@ -173,12 +183,12 @@ export function AccountEditor({ id, profile, servers, saved, draft, pending, cha
   }
   return <>
     <div className="account-row"><h1>{service.name}</h1>
-      {draft ? <span className="account-warning">{t('Unsaved changes')}</span> : <Status saved={saved}/>}
+      {draft ? <span className="account-warning">{t('Unsaved changes')}</span> : <Status saved={saved} time/>}
     </div>
     <small>{t('One default per service in this profile. Each product keeps its own resource bindings.')}</small>
     {isService(id) && infrastructure && <div className="account-row">
       <small>{t('The infrastructure profile signs in, checks and sets the default in one place.')}</small>
-      <button type="button" data-action="infrastructure" disabled={busy} onClick={() => infrastructure(id)}>{t('Infrastructure profile')}<Icon name="arrow" size={13}/></button>
+      <Button data-action="infrastructure" disabled={busy} onClick={() => infrastructure(id)}>{t('Infrastructure profile')}<Icon name="arrow" size={13}/></Button>
     </div>}
     <div className="account-fields">
       <label>{tool('Connection method')}
@@ -214,18 +224,18 @@ export function AccountEditor({ id, profile, servers, saved, draft, pending, cha
           <option value="">{tool('Choose a server from Profile setup')}</option>
           {servers.map(s => <option key={s.name} value={s.name}>{s.name} · {s.host}</option>)}
         </select>
-        <button type="button" disabled={busy} onClick={setup}>{tool('Profile setup')}<Icon name="arrow" size={13}/></button>
+        <Button disabled={busy} onClick={setup}>{tool('Profile setup')}<Icon name="arrow" size={13}/></Button>
       </div>
       {stale && <small role="alert" className="account-warning">{t('The saved server changed or was removed. Check the host, then select and save a server again.')}</small>}
     </>}
     {conflict && <small role="alert" className="account-warning">{t('Settings changed. Discard edits and review the current account.')}</small>}
     <div className="account-buttons">
-      {saved && <button type="button" data-action="forget" disabled={busy || !!draft}
-        onClick={() => run('forget')}>{t('Forget…')}</button>}
-      {draft && <button type="button" className="ghost" disabled={busy} onClick={() => change()}>{tool('Discard edits')}</button>}
-      <button type="button" data-action="save" className="primary" disabled={busy || (!!saved && !draft) || !valid}
+      {saved && <Button data-action="forget" disabled={busy || !!draft}
+        onClick={() => run('forget')}>{t('Forget…')}</Button>}
+      {draft && <Button variant="ghost" disabled={busy} onClick={() => change()}>{tool('Discard edits')}</Button>}
+      <Button data-action="save" variant="primary" disabled={busy || (!!saved && !draft) || !valid}
         onClick={() => run('save', value)}>{pending === 'save' ? t('Saving…') :
-          returnWeb ? t('Save and return to tab permissions') : t('Save account')}</button>
+          returnWeb ? t('Save and return to tab permissions') : t('Save account')}</Button>
     </div>
     {native && <>
       {draft && <small>{t('Save this account before signing in or verifying access.')}</small>}
@@ -241,18 +251,18 @@ export function AccountEditor({ id, profile, servers, saved, draft, pending, cha
         <strong>{native ? on('Sign in with Planaria') : tool('Service console')}</strong>
         <small>{profile.name}</small>
       </div>
-      {native ? <button type="button" data-action="login" disabled={busy || !!draft || !infrastructure}
-        onClick={() => infrastructure?.(id)}>{t('Sign in…')}<Icon name="arrow" size={13}/></button> :
-        <button type="button" data-action="open" disabled={busy || !profile.directory}
-          onClick={() => run('open')}>{tool('Open console')}<Icon name="external" size={13}/></button>}
+      {native ? <Button data-action="login" disabled={busy || !!draft || !infrastructure}
+        onClick={() => infrastructure?.(id)}>{t('Sign in…')}<Icon name="arrow" size={13}/></Button> :
+        <Button data-action="open" disabled={busy || !profile.directory}
+          onClick={() => run('open')}>{tool('Open console')}<Icon name="external" size={13}/></Button>}
     </div>}
     {!(reviewOnly && returnWeb) && via !== 'mcp' && !native && <AccountBrowser profile={profile}/>}
     {native ? <>
       <div className="account-row account-discover">
-        <small>{t('Check identity and list resources with read-only requests. Write access stays unverified. Results expire after 15 minutes or on restart.')}</small>
-        <button type="button" data-action="discover" disabled={busy || !!draft || saved?.via !== 'native'}
+        <small>{t('Check identity and list resources with read-only requests. Write access stays unverified. The list is kept for 15 minutes; the account stays connected.')}</small>
+        <Button data-action="discover" disabled={busy || !!draft || saved?.via !== 'native'}
           onClick={() => run('discover')}>{pending === 'discover' ? t('Checking…') :
-            saved?.status === 'verified' ? t('Refresh resources') : t('Verify & list resources')}</button>
+            saved?.status === 'verified' ? t('Refresh resources') : t('Verify & list resources')}</Button>
       </div>
       {!draft && !busy && saved?.status === 'verified' && saved.inventory &&
         <ResourceInventory key={saved.checkedAt} id={id} inventory={saved.inventory} checkedAt={saved.checkedAt}/>}
@@ -267,7 +277,6 @@ export function Accounts(props: Props) {
 function ProfileAccounts({ profile, initial, initialMcp, activate, setup, infrastructure, close, returnWeb }: Props) {
   const t = useText(accountsMessages)
   const tool = useText(toolsMessages)
-  const dialog = useRef<HTMLDialogElement>(null)
   const [id, select] = useState<ResourceId>(initial ?? 'github')
   const [view, setView] = useState<AccountsView>()
   const [drafts, setDrafts] = useState<Partial<Record<ResourceId, Edit>>>({})
@@ -282,7 +291,6 @@ function ProfileAccounts({ profile, initial, initialMcp, activate, setup, infras
   const saved = connections.find(row => row.id === id)
   const draft = drafts[id]
 
-  useEffect(() => { dialog.current?.showModal() }, [])
   useEffect(() => {
     let active = true
     setError('')
@@ -343,14 +351,14 @@ function ProfileAccounts({ profile, initial, initialMcp, activate, setup, infras
     } finally { setPending(undefined) }
   }
 
-  return <dialog ref={dialog} className="setup accounts" aria-label={t('Accounts & connections')}
-    onCancel={e => { e.preventDefault(); if (!pending) close() }}>
+  return <Dialog className="setup accounts" aria-label={t('Accounts & connections')}
+    dismissDisabled={!!pending} onDismiss={close}>
     <header>
       <Icon name="link"/><strong>{t('Accounts & connections')}</strong>
       <span className="path">{profile.name}</span>
-      <DialogControls name="accounts"><button data-window="close" className="icon" data-action="close" aria-label={t('Close accounts')} disabled={!!pending} onClick={close}><Icon name="close"/></button></DialogControls>
+      <DialogControls name="accounts" closeLabel={t('Close accounts')} closeAction="close"/>
     </header>
-    <div className="setup-body">
+    <SplitBody className="setup-body">
       <AccountServices connections={connections} selected={id} disabled={!!pending || !view}
         choose={key => { reset(); select(key) }}/>
       <article key={id} aria-busy={!!pending}>
@@ -358,8 +366,8 @@ function ProfileAccounts({ profile, initial, initialMcp, activate, setup, infras
         {notice && <small className="account-note" role="status">{t(notice)}</small>}
         {view ? <AccountEditor {...{ id, profile, saved, draft, pending, setup, infrastructure, change, run }}
           returnWeb={returnWeb && id === initial} servers={view.servers}/> :
-          error ? <button onClick={reload}>{tool('Try again')}</button> : <small role="status">{t('Loading accounts…')}</small>}
+          error ? <Button onClick={reload}>{tool('Try again')}</Button> : <small role="status">{t('Loading accounts…')}</small>}
       </article>
-    </div>
-  </dialog>
+    </SplitBody>
+  </Dialog>
 }

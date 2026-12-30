@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { profileFlags, profileMessage } from '../src/main/browser/profile-mcp'
 import { openExtensionPage, openChromeProfile, openProfileCheck } from '../src/main/browser/profiles'
 import { createTabShare } from '../src/main/browser/tab-share'
-import { readTheme, saveTheme } from '../src/main/settings/appearance'
+import { readAppearance, readTheme, saveTheme, saveTransparency } from '../src/main/settings/appearance'
 import { nativeSource, THEMES } from '../src/main/domain/theme'
 import { launchArgv } from '../src/main/agents/catalog'
 import { ProfileRegistry } from '../src/main/settings/profiles'
@@ -126,4 +126,18 @@ it('requires a marker visible only in the intended Chrome profile during first p
   } finally {
     share.close()
   }
+})
+
+it('keeps the legacy theme and saves only valid surface percentages across restarts', () => {
+  const root = temporary()
+  writeFileSync(join(root, 'appearance.json'), JSON.stringify({ theme: 'forest' }))
+  expect(readAppearance(root)).toEqual({ theme: 'forest', transparency: { cards: 22, dialogs: 10 } })
+  saveTransparency(root, { cards: 0, dialogs: 20, extra: true })
+  expect(readTheme(root)).toBe('forest')
+  saveTheme(root, 'system')
+  for (const value of [null, {}, { cards: 51, dialogs: 5 }, { cards: 0, dialogs: 21 }, { cards: -1, dialogs: 0 },
+    { cards: '5', dialogs: 10 }, { cards: 1.5, dialogs: 0 }, { cards: 10, dialogs: Infinity }]) {
+    expect(() => saveTransparency(root, value)).toThrow()
+  }
+  expect(readAppearance(root)).toEqual({ theme: 'system', transparency: { cards: 0, dialogs: 20 } })
 })

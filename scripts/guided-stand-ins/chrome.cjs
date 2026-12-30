@@ -76,7 +76,10 @@ at('#save').onclick=async()=>{await post(location.href,{email:at('#mail').value,
 
 const windows = []
 function show(url) {
-  const window = new BrowserWindow({ width: 1000, height: 760, autoHideMenuBar: true })
+  // Nobody at this computer should take a simulated page for a real one, or press something in it by accident.
+  const quiet = process.platform === 'darwin' && !process.env.PLANARIA_WALK_SHOW
+  const window = new BrowserWindow({ width: 1000, height: 760, autoHideMenuBar: true, ...(quiet ? { show: false, focusable: false, skipTaskbar: true, opacity: 0 } : {}) })
+  if (quiet) { window.setIgnoreMouseEvents(true); window.showInactive() }
   windows.push(window)
   window.on('closed', () => windows.splice(windows.indexOf(window), 1))
   void window.loadURL(url).catch(() => {})
@@ -84,6 +87,19 @@ function show(url) {
 const pause = ms => new Promise(done => setTimeout(done, ms))
 /** Runs in the page: find what carries this name, as a person reads it. */
 const find = `name=>[...document.querySelectorAll('button,a,input,select')].find(el=>el.getClientRects().length&&(el.innerText?.trim()===name||el.getAttribute('aria-label')===name||[...(el.labels??[])].some(l=>l.innerText.trim().startsWith(name))))`
+/** Chromium now and then drops a click on a busy computer. A person would see that and press again; one that arrived is never repeated. */
+async function press(contents, [x, y]) {
+  await contents.executeJavaScript('window.__pressed=false;window.addEventListener("click",()=>{window.__pressed=true},{capture:true,once:true});0')
+  for (let attempt = 0; attempt < 5; attempt++) {
+    for (const type of ['mouseDown', 'mouseUp']) contents.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1 })
+    for (let i = 0; i < 20; i++) {
+      await pause(100)
+      // A page that is gone took the click with it.
+      if (contents.isDestroyed() || await contents.executeJavaScript('window.__pressed!==false').catch(() => true)) return
+    }
+  }
+  throw new Error('The click did not arrive')
+}
 async function hand() {
   let last = 0
   for (;;) {
@@ -112,13 +128,14 @@ async function hand() {
         }
         if (!point) throw new Error('Not on the page: ' + name)
         if (act === 'type') await contents.insertText(value)
-        else for (const type of ['mouseDown', 'mouseUp']) contents.sendInputEvent({ type, x: Math.round(point[0]), y: Math.round(point[1]), button: 'left', clickCount: 1 })
+        else await press(contents, point)
         await pause(350)
       }
     } catch (error) { said = 'FAILED ' + error.message }
     write('hand-' + job.id + '.json', said)
   }
 }
+if (process.platform === 'darwin' && !process.env.PLANARIA_WALK_SHOW) app.setActivationPolicy('accessory')
 // Like Chrome: a second start with the same folder hands its page over to the first one and ends.
 if (!app.requestSingleInstanceLock({ address })) app.quit()
 else {

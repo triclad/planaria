@@ -90,7 +90,7 @@ it('localizes setup defaults and accessibility text without changing terminal va
     }
   })
   const chinese = render('zh-TW', setup)
-  for (const part of ['設定檔設定 · Resources', '本機技能', 'aria-label="設定說明"', '檢查此設定檔的 Shell 整合',
+  for (const part of ['設定檔設定 · Resources', 'MCP 伺服器', 'aria-label="設定說明"', '檢查此設定檔的 Shell 整合',
     'value="Built-in" selected="">內建', 'planaria-codex', 'planaria-claude', 'Ghostty', 'zsh']) expect(chinese).toContain(part)
   expect(render('en', setup)).toContain('Check this profile’s shell integration')
   expect(toolError('zh-CN', 'Google quota exceeded. Try again later.')).toContain('Google 配额')
@@ -113,7 +113,7 @@ it('uses the active UI language for native approvals and preserves the exact aut
   await expect(center.runReport('paper', defaultGa4Config, { propertyId: '12345', ...google })).rejects.toThrow('cancelled')
   const [title, details] = approve.mock.calls[0]
   expect(title).toBe('读取 GA4 · Resources')
-  for (const text of ['媒体资源 12345', '每日概览', '28 个完整自然日', google.account, '活跃用户数 (activeUsers)', 'API 配额']) {
+  for (const text of ['媒体资源 · 12345', '每日概览', '28 个完整自然日', google.account, '活跃用户数 (activeUsers)', 'API 配额']) {
     expect(details).toContain(text)
   }
   expect(request).not.toHaveBeenCalled()

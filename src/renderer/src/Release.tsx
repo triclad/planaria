@@ -1,9 +1,11 @@
+import { SplitBody } from './ui/SplitBody'
+import { Button, Dialog } from './ui'
 import { DialogControls } from './WindowControls'
 import type { ResourceId } from '../../main/domain/resources'
 import type { GuideId } from '../../main/domain/guided'
 import { ErrorText } from './ErrorText'
 import { deliveryTemplate, workflows, type Platform } from '../../main/domain/workflows'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { criteria, pageNeeds, routeSlot, slotNames, type Organization, type ReleaseAction, type ReleaseView } from '../../main/domain/release'
 import type { AgentKind, BrowserAgent, Product, SessionProfile, Workspace } from '../../main/domain/model'
 import { guidedMessages } from '../../main/domain/locales/guided'
@@ -13,13 +15,16 @@ import { Icon } from './Icon'
 import { CloudSetup } from './CloudSetup'
 import { Dashboards } from './Dashboards'
 import { Resources } from './Resources'
+import { Tracker } from './Tracker'
 import { ReleaseNeeds } from './ReleaseNeeds'
 
-const tabs = ['Readiness', 'Resources', 'Analytics', 'Cloud setup', 'Organization', 'Development', 'Infrastructure', 'Repository', 'Delivery', 'Activity'] as const
+const tabs = ['Readiness', 'Resources', 'Analytics', 'Tasks', 'Cloud setup', 'Organization', 'Development', 'Infrastructure', 'Repository', 'Delivery', 'Activity'] as const
+/** The parts of a product in the list. Each shows only its own pages. */
+const groups: (typeof tabs[number])[][] = [['Tasks'], ['Analytics'], ['Resources', 'Cloud setup', 'Organization', 'Infrastructure', 'Repository'], ['Readiness', 'Development', 'Delivery', 'Activity']]
 const api = window.planaria.release
 const clean = (e: unknown) => String(e).replace(/^.*Error: /,'')
 interface Props {
-  initial: 'Readiness' | 'Resources' | 'Analytics'
+  initial: 'Readiness' | 'Resources' | 'Analytics' | 'Tasks'
   product: Product
   profile: SessionProfile
   workspaces: Workspace[]
@@ -34,10 +39,10 @@ export function Release({ product, profile, workspaces, agents, close, activate,
   const t = useText(releaseMessages)
   const g = useText(guidedMessages)
   const lang = useLanguage()
-  const dialog = useRef<HTMLDialogElement>(null)
   const [page, setPage] = useState<typeof tabs[number]>(initial)
   const [editGa4, setEditGa4] = useState(false)
-  const productPage = page === 'Analytics' || page === 'Resources'
+  const group = groups.find(list => list.includes(page))!
+  const productPage = page === 'Analytics' || page === 'Tasks' || page === 'Resources'
   const [workspace, setWorkspace] = useState(() => workspaces.find(w => w.starter)?.id ?? '')
   const [view, setView] = useState<ReleaseView>()
   const [error, setError] = useState('')
@@ -49,7 +54,6 @@ export function Release({ product, profile, workspaces, agents, close, activate,
   const [waiting, setWaiting] = useState(false)
   const [agent, setAgent] = useState<BrowserAgent>(agents.codex ? 'codex' : 'claude')
   const scope = { product: product.id, workspace: workspace || undefined }
-  useEffect(() => { dialog.current?.showModal() }, [])
   useEffect(() => {
     let revision = 0
     const refresh = () => {
@@ -78,26 +82,26 @@ export function Release({ product, profile, workspaces, agents, close, activate,
   const busy = waiting || !!view?.busy
   const m = view?.manifest
   const button = (action: ReleaseAction | 'choose', label: string, enabled = true, params?: Record<string, number>) =>
-    <button disabled={busy || !enabled} onClick={() => run(action)}>{t(label, params)}</button>
+    <Button disabled={busy || !enabled} onClick={() => run(action)}>{t(label, params)}</Button>
   const github = !!m?.repo && !!login.trim()
   const last = view?.activity[0]
-  return <dialog ref={dialog} className="setup release" aria-label={t('Release')} onCancel={close}>
+  return <Dialog className="setup release product-page" data-maximized="true" aria-label={t('Release')} onDismiss={close}>
     <header><strong>{product.name}</strong>
       <span className="path">{profile.name}</span>
-      <DialogControls name="release"><button data-window="close" className="icon" aria-label={t('Close release')} onClick={close}><Icon name="close"/></button></DialogControls>
+      <DialogControls name="release" full closeLabel={t('Close release')}/>
     </header>
-    <div className="setup-body">
-      <nav>{tabs.map(tab => <button key={tab} aria-pressed={page === tab} onClick={() => { setEditGa4(false); setPage(tab); if (view) setError('') }}>{t(tab)}</button>)}</nav>
+    <SplitBody className={group.length > 1 ? 'setup-body' : 'setup-body single'}>
+      <nav hidden={group.length === 1}>{group.map(tab => <Button key={tab} aria-pressed={page === tab} onClick={() => { setEditGa4(false); setPage(tab); if (view) setError('') }}>{t(tab)}</Button>)}</nav>
       <article key={page}>
-        <div className="actions">
+        {page !== 'Tasks' && <div className="actions">
           <h1>{t(page)}</h1>
           {page !== 'Analytics' && <select aria-label={t('Release checkout')} value={workspace} disabled={waiting} onChange={e => {
             setView(undefined); setError(''); setWorkspace(e.target.value)
           }}>
             <option value="">{t('Original checkout')}</option>
-            {workspaces.map(w => <option key={w.id} value={w.id}>{w.name} · {w.branch}</option>)}
+            {workspaces.map(w => <option key={w.id} value={w.id}>{w.starter && w.name === 'bootstrap' ? t('First version') : w.name} · {w.branch}</option>)}
           </select>}
-        </div>
+        </div>}
         {!productPage && <>
           {error && <div className="error" role="alert"><ErrorText message={error} release/></div>}
           {view && !m && <p>{t('Add launch.yaml v1 here, or ask an agent to draft it under Development.')}</p>}
@@ -106,16 +110,17 @@ export function Release({ product, profile, workspaces, agents, close, activate,
         </>}
         {page === 'Resources' && <Resources key={String(editGa4)} scope={scope} profile={profile} manifest={m} agents={agents}
           activate={activate} initial={editGa4 ? 'ga4' : undefined} navigate={setPage} onAccounts={onAccounts} />}
-        {page === 'Analytics' && <Dashboards product={product.id} resources={() => {
+        {page === 'Tasks' && <Tracker key={product.id} product={product.id} agents={agents} activate={id => void activate(id)}/>}
+        {page === 'Analytics' && <Dashboards product={product.id} agents={agents} activate={id => void activate(id)} resources={() => {
           setEditGa4(true); setPage('Resources')
         }} />}
         {page === 'Cloud setup' && <CloudSetup expectedLogin={expectedLogin} key={workspace} scope={scope} profile={profile} agents={agents}
           busy={busy} activate={activate} readiness={() => setPage('Readiness')} organization={() => setPage('Organization')}
           starter={!!workspaces.find(w => w.id === workspace)?.starter}/>}
         {page === 'Readiness' && <>
-          <button className="cloud-entry" onClick={() => setPage('Cloud setup')}>
+          <Button className="cloud-entry" onClick={() => setPage('Cloud setup')}>
             <Icon name="layers" size={18} /><span>{t('Set up cloud services')}<small>{t('Choose dependencies or resume a saved plan')}</small></span><Icon name="arrow"/>
-          </button>
+          </Button>
           <div className="release-buttons">
             {button('offline', 'Check offline', !!view?.cli && !!m)}
             {button('ready', 'Check live', !!view?.cli && !!m)}
@@ -147,7 +152,7 @@ export function Release({ product, profile, workspaces, agents, close, activate,
           <small>{m?.events.join(' · ') || t('Define analytics.events in launch.yaml')}</small>
           {button('integrate', 'Set up mobile SDKs & store CI', agents[agent])}
           {Object.keys(view?.targets ?? {}).length ?
-            <button onClick={() => { setEditGa4(false); setPage('Resources') }}>{t('Review a bound MCP service')}</button> :
+            <Button onClick={() => { setEditGa4(false); setPage('Resources') }}>{t('Review a bound MCP service')}</Button> :
             button('evidence', 'Request profile-wide MCP review', agents[agent] && !!view?.servers.length)}
           <small>{t('Profile MCP')} · {view?.servers.join(', ') || t('Connect servers in Profile setup')}</small>
           <p>{t('Review each tool request. The agent runs with its own CLI permissions.')}</p>
@@ -158,13 +163,13 @@ export function Release({ product, profile, workspaces, agents, close, activate,
             ['analytics','GA4 account number'],['tags','Tag Manager account number']] as const).map(([key,label]) =>
             <label key={key}>{t(label)}<input value={(org ?? view?.organization)?.[key] ?? ''} onChange={e =>
               setOrg({ ...(org ?? view?.organization), [key]: e.target.value.trim() })} /></label>)}
-          <button disabled={busy || !org} onClick={async () => {
+          <Button disabled={busy || !org} onClick={async () => {
             if (!org) return
             setWaiting(true)
             try { await api.configure(org); setOrg(undefined); setError(''); setPage('Infrastructure') }
             catch (e) { setError(clean(e)) }
             finally { setWaiting(false) }
-          }}>{t('Save for profile')}</button>
+          }}>{t('Save for profile')}</Button>
         </>}
         {page === 'Infrastructure' && <>
           <h2>Google Cloud · Firebase · Analytics</h2>
@@ -172,7 +177,7 @@ export function Release({ product, profile, workspaces, agents, close, activate,
           <p>{m?.project || t('Set google.gcp_project')} · {m?.parent || t('Existing project')}<br/>{m?.agent || t('Set google.agent')}<br/>{t('Ops')} · {m?.ops ?? t('Set google.ops_project')}</p>
           <p>{t('Use this profile’s terminal to sign in with short-lived service account impersonation.')}</p>
           <code>gcloud auth application-default login --impersonate-service-account={m?.agent ?? 'SERVICE_ACCOUNT'}</code>
-          {view && onGuide && !pageNeeds('Infrastructure', view).length && <div className="release-buttons"><button data-action="guide" onClick={() => onGuide('google')}><Icon name="agent"/>{g('Set it up with me')}</button></div>}
+          {view && onGuide && !pageNeeds('Infrastructure', view).length && <div className="release-buttons"><Button data-action="guide" onClick={() => onGuide('google')}><Icon name="agent"/>{g('Set it up with me')}</Button></div>}
           <small>{!view?.cli && t('Choose Launchkit in Readiness') + ' · '}{t(view?.terraform === 'ready' ? 'Terraform is ready' :
             view?.terraform ? 'Planaria downloads Terraform at the first plan, after asking you' : 'Terraform not found')}</small>
           <div className="release-buttons">
@@ -228,6 +233,6 @@ export function Release({ product, profile, workspaces, agents, close, activate,
             <span>{t(item.action)} · {t(item.phase)} {item.criterion && t(item.criterion)} {item.run && '#' + item.run} {item.commit?.slice(0,8)}</span>
           </div>))}
       </article>
-    </div>
-  </dialog>
+    </SplitBody>
+  </Dialog>
 }

@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { randomUUID } from 'node:crypto'
 import { promisify } from 'node:util'
 import { profileFlags } from '../browser/profile-mcp'
+import { checkedCommand } from '../domain/extensions'
 import { shellQuote } from '../agents/catalog'
 import { shells, terminals, type Preferences, type ShellName, type ToolInfo } from '../domain/setup'
 import type { ProfileRuntime } from './profile-env'
@@ -42,7 +43,13 @@ export function checkedPreferences(value: Preferences): Preferences {
     names.add(name)
     return { name, url: target.href }
   })
-  return { terminal: value.terminal, shell: value.shell, plugins: value.plugins, servers, ...(value.bridge ? { bridge: true } : {}) }
+  if (value.programs !== undefined && (!Array.isArray(value.programs) || value.programs.length > 16)) throw new Error('Choose an available terminal and shell')
+  const programs = (value.programs ?? []).map(({ name, command }) => {
+    if (typeof name !== 'string' || !/^[a-z][a-z0-9_-]{0,39}$/.test(name) || name.startsWith('planaria') || names.has(name)) throw new Error('Use a unique lowercase server name.')
+    names.add(name)
+    return { name, command: checkedCommand(command) }
+  })
+  return { terminal: value.terminal, shell: value.shell, plugins: value.plugins, servers, ...(programs.length ? { programs } : {}), ...(value.bridge ? { bridge: true } : {}) }
 }
 
 export function loadPreferences(root: string): Preferences {
@@ -75,11 +82,25 @@ export function toolInfo(runtime: ProfileRuntime): ToolInfo {
 
 // macOS path_helper moves /usr/bin ahead of the profile bin in login shells, including a
 // non-interactive shell started by a coding agent. Restore priority before any plugin checks.
-const restorePath = [
+// On Apple silicon it also puts /usr/local/bin, which can hold programs for Intel Macs that do not run, ahead of Homebrew.
+const olderPath = [
   'if [ -n "$PLANARIA_BIN" ]; then',
   '  case "$PATH" in "$PLANARIA_BIN":*) ;; *) export PATH="$PLANARIA_BIN:$PATH" ;; esac',
   'fi', ''
 ].join('\n')
+const restorePath = [
+  'if [ -n "$PLANARIA_BIN" ]; then',
+  '  [ -x /opt/homebrew/bin/brew ] && case "$PATH" in /opt/homebrew/bin:*|"$PLANARIA_BIN":/opt/homebrew/bin:*) ;; *) export PATH="/opt/homebrew/bin:$PATH" ;; esac',
+  '  case "$PATH" in "$PLANARIA_BIN":*) ;; *) export PATH="$PLANARIA_BIN:$PATH" ;; esac',
+  'fi', ''
+].join('\n')
+
+const olderFish = 'set -q PLANARIA_BIN; and fish_add_path --path --move "$PLANARIA_BIN"\n'
+/** Renew a startup file only while it is exactly what Planaria wrote before. */
+function untouched(file: string, bodies: string[]) {
+  const stat = lstatSync(file)
+  return stat.isFile() && stat.size < 64 * 1024 && bodies.includes(readFileSync(file, 'utf8'))
+}
 
 // Leave user edits and system dotfiles alone.
 export function configureShell(runtime: ProfileRuntime) {
@@ -90,19 +111,20 @@ export function configureShell(runtime: ProfileRuntime) {
   if (windows) return
   // Interactive shells can launch a routed agent without overriding the vendor's login or management CLI.
   for (const agent of ['claude','codex'] as const) {
-    const flags = profileFlags(agent, runtime.browserLauncher, runtime.prefs.servers, sessionBridge(runtime))
+    const flags = profileFlags(agent, runtime.browserLauncher, runtime.prefs.servers, sessionBridge(runtime), runtime.prefs.programs)
     const command = [agent, ...flags].map(shellQuote).join(' ')
     writeFileSync(join(runtime.root,'bin','planaria-' + agent), '#!/bin/sh\nexec ' + command + ' "$@"\n', {mode:0o700})
   }
   if (runtime.env.PLANARIA_BIN) {
-    for (const [path, body] of [
-      ['.zprofile', restorePath], ['.profile', restorePath],
-      ['.config/fish/conf.d/00-planaria-browser.fish', 'set -q PLANARIA_BIN; and fish_add_path --path --move "$PLANARIA_BIN"\n']
+    for (const [path, body, older] of [
+      ['.zprofile', restorePath, olderPath], ['.profile', restorePath, olderPath],
+      ['.config/fish/conf.d/00-planaria-browser.fish', 'set -q PLANARIA_BIN; and test -x /opt/homebrew/bin/brew; and fish_add_path --path --move /opt/homebrew/bin\n' + olderFish, olderFish]
     ]) {
       const file = join(home, path)
-      if (existsSync(file)) continue
+      const exists = existsSync(file)
+      if (exists && !untouched(file, [older])) continue
       mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-      writeFileSync(file, body, { flag: 'wx', mode: 0o600 })
+      writeFileSync(file, body, { flag: exists ? 'w' : 'wx', mode: 0o600 })
     }
   }
   const paths: Record<Exclude<ShellName, 'powershell'>, string> = { bash: '.bash_profile', zsh: '.zshrc', fish: '.config/fish/conf.d/planaria.fish' }
@@ -127,11 +149,7 @@ export function configureShell(runtime: ProfileRuntime) {
         ...(shell === 'zsh' ? zshPlugins.map(pluginPath).flatMap(path =>
           path ? ['[[ -f ' + shellQuote(path) + ' ]] && source ' + shellQuote(path)] : []) : [])]
     const body = lines.join('\n') + '\n'
-    if (exists) {
-      // Upgrade only the exact prior Planaria-generated Bash startup file.
-      const stat = lstatSync(file)
-      if (!stat.isFile() || stat.size !== Buffer.byteLength(body) || readFileSync(file, 'utf8') !== body) continue
-    }
+    if (exists && !untouched(file, [body, olderPath + body])) continue
     writeFileSync(file, (bash ? restorePath : '') + body, { flag: exists ? 'w' : 'wx', mode: 0o600 })
   }
 }

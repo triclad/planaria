@@ -1,3 +1,5 @@
+import { SplitBody } from './ui/SplitBody'
+import { Button, Dialog } from './ui'
 import { DialogControls } from './WindowControls'
 import { useEffect, useRef, useState } from 'react'
 import { useText } from './i18n'
@@ -57,11 +59,11 @@ function Step({ view, step, busy, go, plan, confirm }: {
       {step.detail && <small>{t(step.detail, step.params)}</small>}
       <small className="journey-meta">{t(stateLabels[step.state])} · {t(actorLabels[step.actor])}</small>
     </span>
-    {step.confirmable && step.state === 'done' && <button disabled={busy} onClick={() => confirm(step, false)}>{t('Undo')}</button>}
+    {step.confirmable && step.state === 'done' && <Button disabled={busy} onClick={() => confirm(step, false)}>{t('Undo')}</Button>}
     {step.confirmable && step.state !== 'done' && view.kind === 'product' &&
-      <button disabled={busy} onClick={() => confirm(step, true)}>{t('Mark done')}</button>}
-    {target && step.state !== 'done' && <button disabled={busy} onClick={() => target === 'plan' ? plan() : go(target)}>
-      {t('Go')}<Icon name="arrow" size={13}/></button>}
+      <Button disabled={busy} onClick={() => confirm(step, true)}>{t('Mark done')}</Button>}
+    {target && step.state !== 'done' && <Button disabled={busy} onClick={() => target === 'plan' ? plan() : go(target)}>
+      {t('Go')}<Icon name="arrow" size={13}/></Button>}
   </li>
 }
 
@@ -78,7 +80,6 @@ function Stage({ stage, children }: { stage: StageView; children: React.ReactNod
 export function Journey({ profile, initial, close, go }: Props) {
   const t = useText(journeyMessages)
   const api = window.planaria.journey
-  const dialog = useRef<HTMLDialogElement>(null)
   const form = useRef<HTMLFormElement>(null)
   const [rows, setRows] = useState<JourneySummary[]>([])
   const [view, setView] = useState<JourneyView>()
@@ -104,7 +105,6 @@ export function Journey({ profile, initial, close, go }: Props) {
   }
 
   useEffect(() => {
-    dialog.current?.showModal()
     void run(async () => {
       const list = await refresh()
       const key = list.some(row => row.key === initial) ? initial : list[0]?.key
@@ -127,25 +127,25 @@ export function Journey({ profile, initial, close, go }: Props) {
   const next = view?.next
   const nextTarget = view && next && stepTarget(view, next)
 
-  return <dialog ref={dialog} aria-label={t('Product journey')} className="setup journey" onCancel={e => { e.preventDefault(); if (!busy) close() }}>
+  return <Dialog aria-label={t('Product journey')} className="setup journey product-page" data-maximized="true" dismissDisabled={busy} onDismiss={close}>
     <header><Icon name="layers" size={16}/><strong>{t('Product journey')}</strong><span className="path">{profile?.name ?? t('Local')}</span>
-      <DialogControls name="journey"><button data-window="close" aria-label={t('Close journey')} className="icon" disabled={busy} onClick={close}><Icon name="close"/></button></DialogControls>
+      <DialogControls name="journey" full closeLabel={t('Close journey')}/>
     </header>
-    <div className="setup-body">
+    <SplitBody className="setup-body">
       <nav>
         <h2>{t('Ideas and products')}</h2>
-        {rows.map(row => <button key={row.key} aria-pressed={row.key === view?.key} disabled={busy} onClick={() => open(row.key)}>
+        {rows.map(row => <Button key={row.key} aria-pressed={row.key === view?.key} disabled={busy} onClick={() => open(row.key)}>
           <span className="journey-row"><b>{row.title}</b>
             <small>{t(row.kind === 'product' ? 'Product' : 'Idea')} · {row.current ? t(stageTitles[row.current]) : t('All stages done')}</small>
           </span>
-        </button>)}
+        </Button>)}
       </nav>
       <article aria-busy={busy}>
         {error && <div role="alert" className="error">{t(error)}</div>}
         {message && <small role="status">{t(message)}</small>}
         {!rows.length && !busy && <div className="journey-empty">
           <p>{t('No ideas or products yet. Start with a product idea.')}</p>
-          <button onClick={() => go({ panel: 'ideas' })}><Icon name="bulb"/>{t('Find a product idea')}</button>
+          <Button onClick={() => go({ panel: 'ideas' })}><Icon name="bulb"/>{t('Find a product idea')}</Button>
         </div>}
         {view && <>
           <div className="actions">
@@ -161,9 +161,9 @@ export function Journey({ profile, initial, close, go }: Props) {
             <div><span><strong>{t(next.title)}</strong>
               {next.detail && <small>{t(next.detail, next.params)}</small>}
               <small>{t(stateLabels[next.state])} · {t(actorLabels[next.actor])}</small></span>
-              {nextTarget && <button className="primary" disabled={busy}
+              {nextTarget && <Button variant="primary" disabled={busy}
                 onClick={() => nextTarget === 'plan' ? form.current?.scrollIntoView({ block: 'center' }) : go(nextTarget)}>
-                {t('Go')}<Icon name="arrow" size={13}/></button>}
+                {t('Go')}<Icon name="arrow" size={13}/></Button>}
             </div>
           </section>}
           <small>{t('Planaria reads each step from your ideas, products, bindings and readiness checks. Every action still asks for your approval in its own panel.')}</small>
@@ -176,7 +176,7 @@ export function Journey({ profile, initial, close, go }: Props) {
             <label>{t('Hosting')}<select value={choice.hosting} disabled={busy} onChange={e => setChoice(c => ({ ...c, hosting: e.target.value as Hosting }))}>
               {hostings.map(h => <option key={h} value={h}>{t(hostingLabels[h])}</option>)}
             </select></label>
-            <button type="submit" disabled={busy || !choice.platforms.length}>{t('Save choices')}</button>
+            <Button type="submit" disabled={busy || !choice.platforms.length}>{t('Save choices')}</Button>
           </form> : <small>{t('Create the product to choose platforms and hosting.')}</small>}
           {view.stages.map(stage => <Stage key={stage.id} stage={stage}>
             {stage.steps.map(step => <Step key={step.id} view={view} step={step} busy={busy} go={go} confirm={confirm}
@@ -184,6 +184,6 @@ export function Journey({ profile, initial, close, go }: Props) {
           </Stage>)}
         </>}
       </article>
-    </div>
-  </dialog>
+    </SplitBody>
+  </Dialog>
 }

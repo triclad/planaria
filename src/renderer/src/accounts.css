@@ -21,8 +21,8 @@
 .account-row { justify-content: space-between; }
 .account-status { color: var(--muted); font-size: 11px; }
 .accounts article .account-status { background: var(--field); padding: 3px 7px; border-radius: 6px; }
-.account-status[data-status="verified"] { color: var(--success); }
-.account-status:is([data-status="expired"],[data-status="stale"]), .account-warning { color: var(--wait); }
+.account-status:is([data-status="verified"], [data-status="expired"]) { color: var(--success); }
+.account-status[data-status="stale"], .account-warning { color: var(--wait); }
 .account-status[data-status="failed"] { color: var(--danger); }
 .account-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .account-fields input { margin-top: 5px; }

@@ -14,9 +14,6 @@
 .welcome-existing button svg { color: var(--muted); }
 .local-welcome .profiles { margin-top: 13px; gap: 13px; }
 .local-welcome .profiles > .primary, .local-welcome .profiles > input { min-height: 39px; }
-.welcome-form, .local-summary, .local-assist, .local-list {
-  background: var(--panel); border-radius: 13px; border: 1px solid var(--line);
-}
 .local-summary { padding: 20px 19px; min-width: 0; }
 .local-summary summary, .local-head, .local-head > div, .local-steps, .local-steps li, .local-check,
 .local-row label, .local-account strong, .local-assist h2, .local-next, .local-next h2, .local-tools {
@@ -60,7 +57,7 @@
 .local-steps li[aria-current] i { background: var(--primary); color: var(--ink); border-color: var(--primary); }
 .local-steps li[data-complete="true"] i { background: color-mix(in srgb, var(--success) 13%, transparent); border-color: transparent; color: var(--success); }
 .local-body { display: grid; grid-template-columns: minmax(0, 1fr) clamp(245px, 27%, 285px); align-items: start; gap: 16px; }
-.local-list { min-width: 0; overflow: hidden; background: var(--surface); }
+.local-list { min-width: 0; overflow: hidden; }
 .local-check { padding: 17px 18px; }
 .profile-start h2 { font-size: 15px; line-height: 1.4; font-weight: 600; }
 .profile-start small, .local-tools { font-size: 12px; line-height: 1.55; }
@@ -112,7 +109,7 @@
 .local-assist details { min-width: 0; overflow-wrap: anywhere; }
 .local-assist .actions { flex-wrap: wrap; }
 .local-assist code { white-space: normal; }
-.local-next { margin-top: 18px; padding: 16px 18px; border-radius: 13px; border: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+.local-next { margin-top: 18px; padding: 16px 18px; flex-wrap: wrap; }
 .profile-start[data-ready=true] .local-next { border-color: color-mix(in srgb, var(--success) 48%, var(--line)); }
 .local-next > div { margin-right: auto; flex: 1 1 180px; }
 .local-next p { margin: 0; }

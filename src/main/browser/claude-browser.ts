@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { BrowserIdentity, ClaudeExtension } from '../domain/claude-browser'
+import { canUseChrome, type BrowserIdentity, type ClaudeExtension } from '../domain/claude-browser'
 import type { Language } from '../domain/language'
 import type { ProfileRegistry } from '../settings/profiles'
 import type { PtyManager } from '../terminals/pty-manager'
@@ -8,6 +8,7 @@ import { agentProgram } from '../terminals/shells'
 import { inspectClaude } from './claude-account'
 import { inspectClaudeExtension } from './claude-extension'
 import { startChromeCheck } from './claude-check'
+import { chromeInstructions } from './profile-mcp'
 
 interface Host {
   runtime: ProfileRuntime
@@ -15,7 +16,9 @@ interface Host {
   terminals: PtyManager
   language(): Language
   verify(): Promise<void>
-  confirm(): Promise<boolean>
+  /** With `restart`, a session in progress is closed and goes on with Chrome. */
+  confirm(restart: boolean): Promise<boolean>
+  directory?(workspace: string): string
   open(url: string): Promise<void>
   read?: typeof inspectClaude
   extension?: (directory: string) => Promise<ClaudeExtension>
@@ -93,10 +96,14 @@ export class ClaudeBrowser {
 
   /** The vendor connects the extension only to a CLI with the same account and organization. A page opened by that
    * extension in the linked Chrome is therefore the proof that this profile's accounts belong together, and only
-   * that proof saves the match. Replacing a saved match has to be asked for. */
-  async launch(token: unknown, replace?: unknown) {
+   * that proof saves the match. Replacing a saved match has to be asked for.
+   * With `from`, the same conversation goes on in its own worktree. */
+  async launch(token: unknown, replace?: unknown, from?: { id: string; recorded: boolean }) {
     const { runtime, registry, terminals } = this.host
     if (this.busy || this.active) throw new Error(busy)
+    const previous = from && terminals.list().find(s => s.id === from.id)
+    if (from && (!previous || !canUseChrome(previous))) throw new Error('This session cannot use Chrome.')
+    const directory = previous && previous.workspaceId !== 'profile' ? this.host.directory!(previous.workspaceId) : runtime.directory
     this.starting = true
     const generation = this.generation
     const saved = registry.claudeIdentity(runtime.profile.id)
@@ -110,7 +117,7 @@ export class ClaudeBrowser {
       const { version } = await this.validate(token)
       pinned()
       // Opening a usage-bearing session must be a separate owner action.
-      if (!await this.host.confirm()) return
+      if (!await this.host.confirm(!!previous && !previous.endedAt)) return
       pinned()
       await this.requireExtension(version)
       pinned()
@@ -124,18 +131,28 @@ export class ClaudeBrowser {
       pinned()
       const program = agentProgram('claude', env)
       if (!program) throw new Error('Choose an available agent.')
+      if (previous && !previous.endedAt) {
+        // Two programs must not write to one conversation.
+        terminals.kill(previous.id)
+        for (let i = 0; i < 100 && !previous.endedAt; i++) await new Promise(done => setTimeout(done, 100))
+        if (!previous.endedAt) throw new Error('The session did not stop. Stop it, then try again.')
+        pinned()
+      }
+      const id = randomUUID(), resume = from?.recorded && previous?.conversation ? ['--resume', previous.conversation] : undefined
       const url = check.begin()
       const prompt = [
         'Use ONLY the official Claude in Chrome tools. Open a NEW tab at ' + url + ' and report its heading.',
         'This is a local window check. Do not use the shell, another browser, HTTP clients, or any other tool.',
         'Do not read other pages, enter data or change anything. If unavailable, stop and ask me to check /chrome.',
-        'Wait for my next request.'
+        resume ? 'Then tell me that Chrome is ready and wait for my next request.' : 'Wait for my next request.'
       ].join(' ')
-      const session = terminals.start('profile', runtime.directory, 'claude', undefined, 100, 30, {
+      const session = terminals.start(previous?.workspaceId ?? 'profile', directory, 'claude', undefined, 100, 30, {
         programEnvironment: env, officialChrome: true,
-        program: { file: program.file, args: [...program.args, '--chrome', '--', prompt], label: 'Claude in Chrome', onExit() {} },
+        flags: resume,
+        program: { file: program.file, args: [...program.args, ...terminals.chromeFlags(), ...(resume ?? ['--session-id', id]), '--append-system-prompt', chromeInstructions, '--chrome', '--', prompt],
+          label: 'Claude in Chrome', onExit() {} },
         onEnd: check.close, onStop: check.close
-      })
+      }, id)
       this.pending = undefined
       this.reviewed = undefined
       // Another terminal can switch accounts during the one-time extension

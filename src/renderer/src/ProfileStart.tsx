@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { SplitBody } from './ui/SplitBody'
+import { Button } from './ui'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { inventoryLifetimeMs } from '../../main/domain/accounts'
 import { registrars, type Registrar } from '../../main/domain/enrollment'
-import { accountVerified, connectionOrder, googleService, registrationPage, services,
+import { accountConnected, accountVerified, connectionOrder, googleService, registrationPage, services,
   type ServiceId, type ServiceView } from '../../main/domain/infrastructure'
 import { AGENT_KINDS, AGENT_LABELS, isBrowserAgent, type AgentKind, type BrowserAgent } from '../../main/domain/model'
 import type { AccountAction, Filters } from '../../main/domain/workbench'
@@ -80,9 +82,9 @@ function ToolLine({ scan, recheck, agents, detected }: {
     <strong>{t('Installed tools')}</strong>
     {tool('Git', scan?.git)}
     {AGENT_KINDS.map(kind => tool(AGENT_LABELS[kind], detected ? agents[kind] : undefined))}
-    <button className="line" data-action="rescan" data-stage={stage} disabled={checking} aria-live="polite"
+    <Button className="line" data-action="rescan" data-stage={stage} disabled={checking} aria-live="polite"
       title={t('Refresh detection')} onClick={run}><Icon name={!checking && stage === 'done' && scan ? 'check' : 'search'} size={14}/>
-      {t(checking ? 'Checking…' : stage === 'done' && scan ? 'Detection complete' : stage === 'failed' ? 'Retry detection' : 'Refresh detection')}</button>
+      {t(checking ? 'Checking…' : stage === 'done' && scan ? 'Detection complete' : stage === 'failed' ? 'Retry detection' : 'Refresh detection')}</Button>
   </div>
 }
 
@@ -110,7 +112,7 @@ export function LocalSummary({ agents, detected, recheck, expand }: { agents: Ag
       box.current.scrollIntoView({ block: 'nearest' })
     }
   }, [expand])
-  return <details ref={box} className="local-summary" open data-local-summary="">
+  return <details ref={box} className="surface-card local-summary" open data-local-summary="">
     <summary><Icon name="laptop"/>{t('Local checks')}</summary>
     {error && <div role="alert"><ErrorText message={error}/></div>}
     {order.slice(0, 3).map(id => <div className="local-preview" key={id} data-local-tool={id}>
@@ -141,14 +143,15 @@ function LocalName({ id, disabled }: { id: LocalIdentity; disabled: boolean }) {
   }, [value])
   const text = busy ? t('Checking…') : value === undefined ? t('Show local account') :
     value ? t('On this computer · {name}', { name: value }) : t('No active login found')
-  return <button data-action="local-identity" className="local-identity ghost" disabled={busy || disabled}
-    title={value === undefined ? text : text + ' · ' + t('Hide local account')} onClick={read}>{text}</button>
+  return <Button data-action="local-identity" variant="ghost" className="local-identity" disabled={busy || disabled}
+    title={value === undefined ? text : text + ' · ' + t('Hide local account')} onClick={read}>{text}</Button>
 }
 
 function accountState(row: ServiceView | undefined, scan: LocalSetup | undefined, now: number) {
   if (!row || row.checking) return 'Checking…'
   if (row.signing) return 'Waiting for you'
   if (accountVerified(row, now)) return 'Verified'
+  if (accountConnected(row, now)) return 'Connected'
   if (row.trouble === 'needs-google') return 'Check Google Cloud first'
   if (row.trouble === 'tool') return 'No tool found'
   if (row.trouble === 'offline' || row.trouble === 'timeout') return 'Could not connect'
@@ -165,6 +168,8 @@ function accountState(row: ServiceView | undefined, scan: LocalSetup | undefined
 
 interface StartProps {
   name: string
+  /** What the profile already works on, above the checks. */
+  products?: ReactNode
   agents: Agents
   detected: boolean
   selected: ServiceId[]
@@ -183,7 +188,7 @@ interface StartProps {
   add(): void
 }
 
-export function ProfileStart({ name, agents, detected, recheck, starting, workspace, open, enroll, assist, create, add,
+export function ProfileStart({ name, products, agents, detected, recheck, starting, workspace, open, enroll, assist, create, add,
   selected, setSelected, service, setService, preferred, prefer }: StartProps) {
   const t = useText(onboardingMessages)
   const work = useText(workbenchMessages)
@@ -199,7 +204,7 @@ export function ProfileStart({ name, agents, detected, recheck, starting, worksp
   const batch = registrars.filter(id => scope.includes(id))
   const now = Date.now()
   const find = (id: ServiceId) => rows.find(row => row.id === id)
-  const passed = scope.filter(id => accountVerified(find(id), now))
+  const passed = scope.filter(id => accountConnected(find(id), now))
   const complete = !!scope.length && passed.length === scope.length
   const locked = busy || starting || rows.some(row => row.checking || row.signing)
   const needsGoogle = selected.some(googleService)
@@ -220,24 +225,25 @@ export function ProfileStart({ name, agents, detected, recheck, starting, worksp
       <div className="local-head">
         <div><h1>{t('Local checks')}</h1><bdi title={name}>{name}</bdi></div>
         <nav className="local-shortcuts" aria-label={t('Open the workspace by connection type')}>
-          <button className="ghost" data-open-method="api" onClick={() => workspace('api')}><Icon name="connections"/>{work('API keys')}</button>
-          <button className="ghost" data-open-method="mcp" onClick={() => workspace('mcp')}><Icon name="mcp"/>{work('MCP')}</button>
-          <button className="ghost" data-open-method="resources" onClick={() => workspace('resources')}><Icon name="resources"/>{work('Resources')}</button>
-          <button className="ghost" data-action="open-workbench" onClick={() => workspace()}>{work('Account workspace')}<Icon name="arrow"/></button>
+          <Button variant="ghost" data-open-method="api" onClick={() => workspace('api')}><Icon name="connections"/>{work('API keys')}</Button>
+          <Button variant="ghost" data-open-method="mcp" onClick={() => workspace('mcp')}><Icon name="mcp"/>{work('MCP')}</Button>
+          <Button variant="ghost" data-open-method="resources" onClick={() => workspace('resources')}><Icon name="resources"/>{work('Resources')}</Button>
+          <Button variant="ghost" data-action="open-workbench" onClick={() => workspace()}>{work('Account workspace')}<Icon name="arrow"/></Button>
         </nav>
       </div>
+      {products}
       <ol className="local-steps" aria-label={t('Profile setup progress')}>
         <li data-complete="true"><i><Icon name="check" size={14}/></i>{t('Profile')}</li>
         <li data-complete={complete} aria-current={!complete && !manual ? 'step' : undefined}><i>{complete ? <Icon name="check" size={14}/> : 2}</i>{t('Accounts')}</li>
         <li aria-current={complete || manual ? 'step' : undefined}><i>3</i>{t('Program')}</li>
       </ol>
-      <div className="local-body">
-        <section className="local-list">
+      <SplitBody className="local-body">
+        <section className="surface-card local-list">
           <div className="local-check" aria-busy={busy}>
             <div><h2 role="status">{t('Verified accounts · {done}/{total}', { done: passed.length, total: scope.length })}</h2>
               <p>{t('Check sign-ins for the selected services. This does not set defaults.')}</p></div>
-            <button className={complete ? 'ghost' : 'primary'} data-action="inspect-local" disabled={locked || !scope.length || !scan} onClick={check}>
-              <Icon name="search"/>{t(busy ? 'Checking accounts…' : 'Read local configuration')}</button>
+            <Button variant={complete ? 'ghost' : 'primary'} data-action="inspect-local" disabled={locked || !scope.length || !scan} onClick={check}>
+              <Icon name="search"/>{t(busy ? 'Checking accounts…' : 'Read local configuration')}</Button>
           </div>
           {!!scope.length && <progress className="local-progress" value={passed.length} max={scope.length}
             aria-label={t('Verified accounts · {done}/{total}', { done: passed.length, total: scope.length })}/>}
@@ -246,7 +252,7 @@ export function ProfileStart({ name, agents, detected, recheck, starting, worksp
             <div className="local-columns" aria-hidden="true"><span>{t('Service')}</span><span>{t('Local tool')}</span><span>{t('Account status')}</span><span>{t('Action')}</span></div>
             {order.map(id => {
               const row = find(id)
-              const ok = accountVerified(row, now)
+              const ok = accountConnected(row, now)
               const required = needsGoogle && id === 'gcp'
               const button = ok || row?.signing ? 'Details' : row?.trouble === 'tool' ? 'Install or locate' :
                 row?.state === 'unchecked' ? 'Check' : row?.state === 'signed-out' && registrationPage(id) ? 'Sign in or register' : 'Set up'
@@ -266,8 +272,8 @@ export function ProfileStart({ name, agents, detected, recheck, starting, worksp
                 </div>
                 <div className="local-account"><strong>{ok && <Icon name="check" size={14}/>}{t(accountState(row, scan, now))}</strong>
                   {row?.account && <bdi title={row.account}>{row.account}</bdi>}</div>
-                <button data-action="setup-service" aria-label={services[id].name + ' · ' + t(button)} disabled={!row || busy || !!row.checking || locked && !row.signing}
-                  onClick={() => { setService(id); open(id) }}>{t(button)}</button>
+                <Button data-action="setup-service" aria-label={services[id].name + ' · ' + t(button)} disabled={!row || busy || !!row.checking || locked && !row.signing}
+                  onClick={() => { setService(id); open(id) }}>{t(button)}</Button>
               </div>
             })}
           </div>
@@ -276,7 +282,7 @@ export function ProfileStart({ name, agents, detected, recheck, starting, worksp
             result && !complete ? result : scope.some(id => !find(id)?.account && scan?.services[id].systemConfig && !scan.services[id].profileConfig) ?
               'System configuration is a hint. Sign in to link that account to this profile.' : 'Google Cloud is also checked for Firebase and Analytics.')}</small>
         </section>
-        <section className="local-assist">
+        <section className="surface-card local-assist">
           <div className="local-batch">
             <h2><Icon name="agent"/>{t('Set up multiple accounts')}</h2>
             <p>{t(batch.length ? 'Review registration and sign-in for the selected services. Start with an isolated rehearsal.' :
@@ -284,8 +290,8 @@ export function ProfileStart({ name, agents, detected, recheck, starting, worksp
             <div className="batch-services" aria-label={t('Selected services')} role="group">
               {batch.map(id => <span key={id} title={services[id].name}><ServiceIcon id={id} size={21}/>{services[id].name}</span>)}
             </div>
-            <button data-action="assist-signup" disabled={locked || !batch.length} onClick={() => enroll(batch)}>
-              {account('AI account setup')}<Icon name="arrow" size={15}/></button>
+            <Button data-action="assist-signup" disabled={locked || !batch.length} onClick={() => enroll(batch)}>
+              {account('AI account setup')}<Icon name="arrow" size={15}/></Button>
           </div>
           <h2 className="single-heading">{t('Help with one service')}</h2>
           {!detected ? <p role="status">{t('Looking for AI assistants…')}</p> : agent ? <>
@@ -294,23 +300,23 @@ export function ProfileStart({ name, agents, detected, recheck, starting, worksp
             <label>{t('AI assistant')}<select aria-label={t('AI assistant')} value={agent} onChange={e => prefer(e.target.value as BrowserAgent)}>
               {available.map(id => <option key={id} value={id}>{AGENT_LABELS[id]}</option>)}</select></label>
             <div className="local-ai-actions">
-              <button data-action="assist-login" disabled={locked || !target} onClick={() => run(target?.account && target.state !== 'expired' ? 'verify' : 'login')}>
-                <Icon name="user"/>{t(target?.account && target.state !== 'expired' ? 'Help me verify' : 'Help me sign in')}</button>
+              <Button data-action="assist-login" disabled={locked || !target} onClick={() => run(target?.account && target.state !== 'expired' ? 'verify' : 'login')}>
+                <Icon name="user"/>{t(target?.account && target.state !== 'expired' ? 'Help me verify' : 'Help me sign in')}</Button>
             </div>
             <small>{t('AI can request this step. You handle passwords, verification and consent. Uses your AI plan.')}</small>
           </> : <><p>{t('No AI assistant detected')}</p>
             <details><summary>{t('Install an AI assistant')}</summary><AgentSetup recheck={recheck}/></details></>}
         </section>
-      </div>
-      <div className="local-next">
+      </SplitBody>
+      <div className="surface-card local-next">
         <div aria-live="polite">{complete ? <><h2><Icon name="check"/>{t('All selected accounts verified')}</h2>
           <p>{t('Only account status was checked. Review release settings before publishing.')}</p></> :
           <><h2>{t('Create or import a program')}</h2><p>{t(manual ? 'Continuing manually. Unverified accounts stay unverified.' : 'Not all accounts are verified. You can continue now and finish setup later.')}</p></>}</div>
-        {manual && !complete && <button className="ghost" onClick={() => setManual(false)}>{t('Review checks')}</button>}
+        {manual && !complete && <Button variant="ghost" onClick={() => setManual(false)}>{t('Review checks')}</Button>}
         {complete || manual ? <>
-          <button disabled={starting} data-action="import-program" onClick={add}><Icon name="folder"/>{t('Import existing program')}</button>
-          <button className="primary" disabled={starting} data-action="create-program" onClick={create}><Icon name="add"/>{t('Create a program')}</button>
-        </> : <button disabled={starting} data-action="continue-anyway" onClick={() => setManual(true)}>{t('Continue anyway')}<Icon name="arrow"/></button>}
+          <Button disabled={starting} data-action="import-program" onClick={add}><Icon name="folder"/>{t('Import existing program')}</Button>
+          <Button variant="primary" disabled={starting} data-action="create-program" onClick={create}><Icon name="add"/>{t('Create a program')}</Button>
+        </> : <Button disabled={starting} data-action="continue-anyway" onClick={() => setManual(true)}>{t('Continue anyway')}<Icon name="arrow"/></Button>}
       </div>
     </div>
   </div>

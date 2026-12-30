@@ -115,7 +115,7 @@ try {
     await w.until('document.querySelector(".nav-products")', 'the profile'); await w.shot('profile')
   })
   await step('New product offers four templates', 'real', async () => {
-    await w.click(undefined, '.tree .nav-products .section button.icon')
+    await w.click(undefined, '.tree .nav-products .section button.icon'); await w.click(undefined, '[data-action=new-product]')
     await w.until('document.querySelector("dialog.new-product input[name=template]")', 'the templates')
     const offered = await w.js('[...document.querySelectorAll("dialog.new-product input[name=template]")].map(i => i.value)')
     if (offered.length !== 4) throw new Error('Offered: ' + offered)
@@ -136,8 +136,7 @@ try {
     return 'signing in is walked in infrastructure-walk.mjs'
   })
   await step('Compare a direction and choose a candidate', 'real', async () => {
-    if (!await w.js('document.querySelector("details.nav-explore, .nav-products details").open')) await w.click(undefined, '.nav-products details > summary')
-    await w.click('方向选型', 'button.subitem')
+    await w.click(undefined, '.tree .nav-products .section button.icon'); await w.shot('add-menu'); await w.click(undefined, '[data-action=directions]')
     await w.type('.direction-form input', '给室内植物爱好者的小工具')
     await w.type('.direction-form textarea', '新手常忘记浇水，也不知道多久浇一次。')
     await w.click('保存方向')
@@ -168,8 +167,7 @@ try {
     edit('README.md', s => s.replace('An interactive workspace with local data.', '给室内植物爱好者的浇水小本子：记下每盆植物，勾选今天已浇水。数据只存在自己的设备上。'))
     return 'no coding agent is signed in here, so its edit was applied by this script'
   })
-  await w.click('water-notes'.length && 'bootstrap', 'button.subitem').catch(() => {})
-  await step('Open the launch guide', 'real', async () => { await w.click('发布引导', 'button.subitem'); await w.see('先彩排'); await w.shot('guide') })
+  await step('Open the launch guide', 'real', async () => { await w.click(undefined, '[data-part=version]'); await w.see('先彩排'); await w.shot('guide') })
   await step('Choose how visits are counted', 'real', async () => {
     await w.choose('select[name=analytics]', 'ga4'); await w.type('input[name=measurementId]', 'G-WATER123'); await w.shot('counting')
   })
@@ -278,6 +276,94 @@ try {
       if (process.env.PLANARIA_WALK_CACHE) writeFileSync(process.env.PLANARIA_WALK_CACHE, join(guideRoot, 'tools', 'gradle-cache'))
     }
   }
+  await step('Go on from the live site: a second version, tried, merged and online at the same address', 'STAND-IN', async () => {
+    const close = () => w.click(undefined, 'dialog.publish header [data-window=close]')
+    const shown = () => readFileSync(join(cloud, 'sites', 'water-notes', 'index.html'), 'utf8')
+    const card = '.online-card[data-online=water-notes]'
+    await close()
+    // The product says by itself that it is online, in the list and on its own page.
+    await w.until('document.querySelector("[data-product-row=water-notes] .product-live[data-live=true]")', 'the state in the product list')
+    const says = (part, text) => w.until('document.querySelector("[data-product-row=water-notes] [data-part=' + part + '] small")?.textContent === ' + JSON.stringify(text), part + ' · ' + text)
+    await says('version', '已是最新'); await says('numbers', '待接入读数');
+    const analysis = await w.js('document.querySelector("[data-product-row=water-notes] [data-part=analysis] small").textContent')
+    if (!/^(已做 [1-9]\d*\/\d+ 步|方向已定)$/.test(analysis)) throw new Error('The analysis says ' + analysis)
+    // Another name, icon and color change only the list. Then it folds, and stays folded after a reload.
+    const row = '[data-product-row=water-notes] ', address = () => w.js('window.planaria.publish.online().then(([row]) => row.url)'), before = await address()
+    await w.js('document.querySelector(' + JSON.stringify(row + '[data-action=product-look]') + ').click()')
+    await w.until('document.querySelector("dialog.product-look[open]")', 'the look'); await w.type('dialog.product-look input[name=name]', '浇水本')
+    await w.click(undefined, '[data-icon=compass]'); await w.click(undefined, '[data-choose-color=teal]'); await w.shot('product-look'); await w.click(undefined, '[data-action=save-look]')
+    await w.until('document.querySelector(' + JSON.stringify(row + '.product-icon') + ')?.dataset.color === "teal" && document.querySelector(' + JSON.stringify(row + '.item') + ').textContent === "浇水本"', 'the new look')
+    if (await address() !== before || !existsSync(join(owner.root, 'workspaces', 'water-notes', 'bootstrap'))) throw new Error('A new name moved something')
+    await w.js('window.planaria.products.look("water-notes", { name: "浇水小本子", icon: "compass", color: "teal" })')
+    await w.click(undefined, row + '.fold'); await w.until('!document.querySelector(' + JSON.stringify(row + '[data-part]') + ')', 'the folded product')
+    await w.session.send('Page.reload'); await w.until('document.querySelector(' + JSON.stringify(row + '.fold[aria-expanded=false]') + ')', 'still folded after a reload', 20)
+    await w.click(undefined, row + '.fold'); await w.until('document.querySelector(' + JSON.stringify(row + '[data-part=version]') + ')', 'the parts again')
+    // Each part opens what it names, for this product.
+    for (const [part, opened] of [['tasks', 'dialog.release .tracker'], ['resources', 'dialog.release [data-resource=github] [data-service-icon=github]'], ['numbers', 'dialog.release article'], ['analysis', 'dialog.journey']]) {
+      await w.click(undefined, row + '[data-part=' + part + ']'); await w.until('document.querySelector(' + JSON.stringify(opened) + ')', part); await w.shot('part-' + part)
+      if (part === 'resources' && await w.js('[...document.querySelectorAll("[data-resource]")].some(b => !b.querySelector("[data-service-icon]"))')) throw new Error('A service has no icon')
+      await w.click(undefined, 'dialog[open] header [data-window=close]')
+    }
+    await w.click(undefined, row + '.item')
+    await w.until('document.querySelector(' + JSON.stringify(card) + ')', 'the live card'); await w.shot('product-online')
+    // From the first page of the profile it is one click away.
+    await w.click(undefined, '[data-action=local-setup]')
+    await w.until('document.querySelector(".your-products [data-product=water-notes][data-live=true]")', 'the product on the first page'); await w.shot('your-products')
+    await w.click(undefined, '.your-products [data-product=water-notes]')
+    await w.until('document.querySelector(' + JSON.stringify(card + ' [data-action=change-product]') + ')', 'the way on')
+    // Merge the first version, so that the next change starts from what visitors see.
+    await w.js('window.planaria.workspaces.list("water-notes").then(([first]) => window.planaria.publish.merge({ product: "water-notes", workspace: first.id }))')
+    const made = await w.js('window.planaria.tasks.start("water-notes", "second version", "opencode", "").then(r => r.workspace)')
+    if (!readFileSync(join(made.path, 'index.html'), 'utf8').includes('今天给谁浇水')) throw new Error('The new task does not start from the live version')
+    const page = join(made.path, 'index.html')
+    writeFileSync(page, readFileSync(page, 'utf8').replace('今天给谁浇水？', '今天轮到哪盆？'))
+    await w.until('document.querySelector(' + JSON.stringify('[id="work-' + made.id + '"] [data-action=preview-work]') + ')', 'the new worktree')
+    await w.click(undefined, '[id="work-' + made.id + '"] [data-action=preview-work]')
+    await w.until('document.querySelector(".preview[data-preview=running] [data-preview-page]")', 'the preview of the second version', 30)
+    // The page is a view of its own above the window's page, so ask the main process about it.
+    const inside = work => app.main.evaluate('(async () => { const { BrowserWindow } = process.getBuiltinModule("module").createRequire(' + JSON.stringify(join(process.cwd(), 'x.js')) +
+      ')("electron"); const all = BrowserWindow.getAllWindows().flatMap(win => win.contentView.children).filter(v => /^http:\\/\\/127/.test(v.webContents?.getURL() ?? "")); const view = all[0]; return (' + work + ') })()')
+    const wait = async (work, what) => { for (let i = 0; i < 100; i++) { if (await inside(work)) return; await new Promise(done => setTimeout(done, 100)) } throw new Error('Did not happen: ' + what) }
+    await wait('all.length === 1 && (await view.webContents.executeJavaScript("document.body.innerText")).includes("今天轮到哪盆")', 'the edited page inside the window')
+    const place = async () => ({ page: await w.js('(({ x, y, width, height }) => [x, y, width, height].map(Math.round).join())(document.querySelector("[data-preview-page]").getBoundingClientRect())'),
+      view: await inside('(({ x, y, width, height }) => [x, y, width, height].join())(view.getBounds())') })
+    const spot = await place()
+    if (spot.page !== spot.view) throw new Error('The page is not in its box: ' + JSON.stringify(spot))
+    await w.shot('second-preview')
+    // A hidden test window has no surface to photograph. On screen, this picture shows the page itself.
+    const photo = await inside('Promise.race([(async () => { const d = view.webContents.debugger; d.attach("1.3"); const { data } = await d.sendCommand("Page.captureScreenshot", { format: "png" }); d.detach(); return data })().catch(() => ""), new Promise(done => setTimeout(() => done(""), 4000))])')
+    if (photo) writeFileSync(join(shots, 'second-preview-page.png'), Buffer.from(photo, 'base64'))
+    await w.click(undefined, '[data-width=phone]'); await wait('view.getBounds().width === 390', 'the width of a phone'); await w.shot('preview-phone')
+    await w.click(undefined, '[data-width=desktop]')
+    await inside('view.webContents.executeJavaScript("location.href = \\"https://example.com/\\"", true).then(() => 1, () => 1)')
+    await w.until('document.querySelector(".preview-trouble")', 'the note about a link that leaves')
+    await wait('view.webContents.getURL().startsWith("http://127")', 'staying on the preview')
+    await w.click(undefined, '[data-action=preview-log]'); await wait('!all.length', 'the log instead of the page')
+    await w.until('/Listening/.test(document.querySelector(".preview .xterm-rows")?.innerText)', 'the log'); await w.click(undefined, '[data-action=preview-log]')
+    await wait('all.length === 1', 'the page again')
+    // Merge only: visitors still see the first version, and the product says what is waiting.
+    const start = shown()
+    await w.js('window.planaria.publish.merge({ product: "water-notes", workspace: ' + JSON.stringify(made.id) + ' })')
+    if (shown() !== start) throw new Error('The merge alone changed the site')
+    await w.click('浇水小本子', '.nav-products .item'); await wait('!all.length', 'no page over another tab')
+    await w.until('Number(document.querySelector(' + JSON.stringify(card) + ')?.dataset.ahead) > 0', 'the waiting change'); await w.shot('update-waiting')
+    // One press on the preview sends it. The question before anything is public still comes.
+    await w.js('[...document.querySelectorAll(".tab-strip .tab")].find(b => b.innerText.includes("preview")).click()')
+    const questions = (await app.asked()).length
+    await w.click(undefined, '.preview [data-action=go-live]'); await stopped('see-data', 90)
+    await wait('!all.length', 'no page over the launch guide')
+    if (!(await app.asked()).slice(questions).some(text => text.includes('发布新版本吗？'))) throw new Error('Nobody was asked before publishing')
+    await w.click(undefined, '[data-action=done]'); await finished(60, 'see-data'); await w.shot('second-live')
+    if (!shown().includes('今天轮到哪盆')) throw new Error('The second version is not online')
+    await close()
+    await w.click('浇水小本子', '.nav-products .item')
+    await w.until('document.querySelector(' + JSON.stringify(card) + ')?.dataset.ahead === "0"', 'nothing waiting')
+    await w.js('[...document.querySelectorAll(".tab-strip .tab")].find(b => b.innerText.includes("preview")).click()')
+    await w.click(undefined, '.preview [data-action=stop-preview]')
+    await w.until('!document.querySelector(".preview")', 'the end of the preview')
+    await w.click(undefined, '[data-part=version]')
+    return 'the change was written by this script; the site is a local program'
+  })
   await step('Website: install the real Cloudflare tool and open its sign-in page', 'real', async () => {
     rmSync(tool, { recursive: true, force: true })
     await w.click(undefined, '[data-channel=cloudflare]')
@@ -292,7 +378,7 @@ try {
   })
   await step('The journey shows the site as online', 'real', async () => {
     await w.click(undefined, 'dialog.publish header [data-window=close]')
-    await w.click('产品旅程', 'button.subitem')
+    await w.click(undefined, '[data-part=analysis]')
     await w.until('[...document.querySelectorAll(".journey-step.done")].some(li => li.textContent.includes("用发布引导让网站上线"))', 'the finished website step')
     await w.js('(() => { const li = [...document.querySelectorAll(".journey-step.done")].find(li => li.textContent.includes("用发布引导让网站上线")); li.closest("details").open = true; li.scrollIntoView({ block: "center" }) })()')
     const rail = await w.js('[...document.querySelectorAll(".journey-rail li")].find(li => li.innerText.includes("发布上架"))?.innerText + "|" + [...document.querySelectorAll(".journey-stage summary")].find(s => s.innerText.includes("发布上架"))?.innerText')

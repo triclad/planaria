@@ -53,15 +53,16 @@ export const accountsMessages: Messages = {
     '此帳號名稱僅供網頁核對。綁定產品時，請選擇其他連線方式。'
   ],
   'Verified': ['已验证', '已驗證'],
-  'Expired': ['已过期', '已過期'],
+  'Connected': ['已连接', '已連線'],
+  'Last checked {time}': ['上次核对 {time}', '上次核對 {time}'],
   'Rebind': ['重新绑定', '重新綁定'],
   'Failed': ['验证失败', '驗證失敗'],
   'Visible resources': ['可见资源', '可見資源'],
   'To use a target, open Resources in a product and select {service}.': [
-    '要使用这些资源，请在产品的“资源”中选择 {service}。', '若要使用這些資源，請在產品的「資源」中選擇 {service}。'
+    '要使用这些资源，请在产品的“基础资源”中选择 {service}。', '若要使用這些資源，請在產品的「基礎資源」中選擇 {service}。'
   ],
   'Partial list. You can enter a missing target manually in Resources.': [
-    '仅显示部分资源。可以在“资源”中手动输入其他目标。', '僅顯示部分資源。可在「資源」中手動輸入其他目標。'
+    '仅显示部分资源。可以在“基础资源”中手动输入其他目标。', '僅顯示部分資源。可在「基礎資源」中手動輸入其他目標。'
   ],
   'Filter by name or ID': ['按名称或 ID 筛选', '依名稱或 ID 篩選'],
   'Filter resources': ['筛选资源', '篩選資源'],
@@ -96,15 +97,15 @@ export const accountsMessages: Messages = {
     '此账号与关联的 Chrome 账号不同，请检查当前 gcloud 身份。', '此帳號與連結的 Chrome 帳號不同，請檢查目前的 gcloud 身分。'
   ],
   'Sign in…': ['登录…', '登入…'],
-  'Check identity and list resources with read-only requests. Write access stays unverified. Results expire after 15 minutes or on restart.': [
-    '只读请求会核对身份并列出资源。写入权限仍未验证。结果在 15 分钟后或重启时失效。',
-    '唯讀請求會核對身分並列出資源。寫入權限仍未驗證。結果會在 15 分鐘後或重新啟動時失效。'
+  'Check identity and list resources with read-only requests. Write access stays unverified. The list is kept for 15 minutes; the account stays connected.': [
+    '只读请求会核对身份并列出资源。写入权限仍未验证。资源列表保留 15 分钟，之后账号仍是已连接。',
+    '唯讀請求會核對身分並列出資源。寫入權限仍未驗證。資源清單保留 15 分鐘，之後帳號仍是已連線。'
   ],
   'Verify & list resources': ['验证并列出资源', '驗證並列出資源'],
   'Checking…': ['正在验证…', '正在驗證…'],
   'Refresh resources': ['刷新资源', '重新整理資源'],
   'Manual connection · {auth}. Check this identity yourself before using it in Resources.': [
-    '手动连接 · {auth}。请先自行核对身份，再在“资源”中使用。', '手動連線 · {auth}。請先自行核對身分，再於「資源」中使用。'
+    '手动连接 · {auth}。请先自行核对身份，再在“基础资源”中使用。', '手動連線 · {auth}。請先自行核對身分，再於「基礎資源」中使用。'
   ],
   'Default saved locally. Access is unverified.': ['默认账号已保存在本机，尚未验证访问权限。', '預設帳號已儲存於本機，尚未驗證存取權。'],
   'Cancelled.': ['操作已取消。', '已取消操作。'],

@@ -1,3 +1,5 @@
+import { SplitBody } from './ui/SplitBody'
+import { Button, Dialog } from './ui'
 import { DialogControls, useWindowState, restoreWindow } from './WindowControls'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { inventoryLifetimeMs, isNative } from '../../main/domain/accounts'
@@ -27,7 +29,7 @@ import './workbench.css'
 const categories = [...new Set(resourceIds.map(id => providers[id].group))]
 const filters = { all: 'All', auth: 'Sign-in', api: 'API keys', mcp: 'MCP', resources: 'Resources' }
 const initial: Filters = { method: 'all', query: '', group: '', configured: false, review: false }
-const states = { verified: 'Verified', unverified: 'Unverified', expired: 'Expired', stale: 'Rebind', failed: 'Failed' }
+const states = { verified: 'Verified', unverified: 'Unverified', expired: 'Connected', stale: 'Rebind', failed: 'Failed' }
 const infraStates = {
   unchecked: 'Not checked', 'signed-out': 'Not signed in', expired: 'Sign in again', 'wrong-account': 'Another account',
   'no-target': 'Nothing in it yet', choose: 'Connected', ready: 'Ready', trouble: 'Needs attention'
@@ -75,14 +77,14 @@ function ConnectionState({ row, api }: { row: ServiceRow; api: boolean }) {
   const { saved, infrastructure, hasKey } = row
   if (api) return <span className="desk-status">{hasKey ? t('Key saved') : t('No key')}</span>
   if (infrastructure?.pending) return <span className="desk-status">{infra('Checking…')}</span>
-  if (saved?.status === 'verified' && needsAccountReview(row)) return <span className="desk-status" data-tone="warn">{t('Review connection')}</span>
+  if ((saved?.status === 'verified' || saved?.status === 'expired') && needsAccountReview(row)) return <span className="desk-status" data-tone="warn">{t('Review connection')}</span>
   const state = infrastructure?.state
   const native = !saved || saved.via === 'native'
   if (native && state && state !== 'unchecked' && (!saved || (saved.account === infrastructure?.account &&
     (state === 'wrong-account' || saved.status === 'unverified')))) {
     return <span className="desk-status" data-tone={state === 'ready' || state === 'choose' ? 'good' : 'warn'}>{infra(infraStates[state])}</span>
   }
-  return <span className="desk-status" data-tone={saved?.status === 'verified' ? 'good' :
+  return <span className="desk-status" data-tone={saved?.status === 'verified' || saved?.status === 'expired' ? 'good' :
     saved && saved.status !== 'unverified' ? 'warn' : ''}>
     {saved ? a(states[saved.status]) : hasKey ? t('Key saved') : infrastructure?.account ? infra('Not checked') : a('Not set')}
   </span>
@@ -111,25 +113,23 @@ function TaskLibrary({ initial, close, select, more }: {
   initial: TaskScope; close(): void; select(scope: TaskScope): void; more(): void
 }) {
   const t = useText(workbenchMessages)
-  const dialog = useRef<HTMLDialogElement>(null)
   const [id, setId] = useState(initial.id)
   const [task, choose] = useState<TaskId>(initial.task)
   const supported: readonly ResourceId[] = task === 'key' ? keyServices : resourceIds
   const service = supported.includes(id) ? id : supported[0]
   const scope = { id: service, task }
-  useEffect(() => { dialog.current?.showModal() }, [])
-  return <dialog className="setup desk-library" ref={dialog} onCancel={close} aria-label={t('Skills library')}>
+  return <Dialog className="setup desk-library" onDismiss={close} aria-label={t('Skills library')}>
     <header><strong>{t('Skills library')}</strong>
-      <DialogControls name="library"><button data-window="close" className="icon" aria-label={t('Close')} onClick={close}><Icon name="close"/></button></DialogControls>
+      <DialogControls name="library" closeLabel={t('Close')}/>
     </header>
     <div className="desk-library-body">
       <p>{t('Choose a goal and a service. Each built-in task combines several Skills. Review it before starting AI.')}</p>
       <div className="desk-recipes">
-        {(Object.keys(tasks) as TaskId[]).map(key => <button key={key} data-task={key} aria-pressed={task === key}
+        {(Object.keys(tasks) as TaskId[]).map(key => <Button key={key} data-task={key} aria-pressed={task === key}
           onClick={() => choose(key)}>
           <Icon name={key === 'account' ? 'user' : key === 'key' ? 'setup' : key === 'web' ? 'globe' : 'link'} />
           {t(tasks[key].title)}
-        </button>)}
+        </Button>)}
       </div>
       <label>{t('Choose a service')}
         <select name="service" value={service} onChange={e => setId(e.target.value as ResourceId)}>
@@ -141,11 +141,11 @@ function TaskLibrary({ initial, close, select, more }: {
           <code>{key}</code></span></li>)}</ol>
       </div>
       <div className="actions">
-        <button className="ghost" onClick={more} data-action="more-skills">{t('Manage other Skills')}</button>
-        <button className="primary" onClick={() => select(scope)} data-action="select-task">{t('Review in workspace')}<Icon name="arrow"/></button>
+        <Button variant="ghost" onClick={more} data-action="more-skills">{t('Manage other Skills')}</Button>
+        <Button variant="primary" onClick={() => select(scope)} data-action="select-task">{t('Review in workspace')}<Icon name="arrow"/></Button>
       </div>
     </div>
-  </dialog>
+  </Dialog>
 }
 
 function TaskPanel({ row, method, open, infrastructure, resources, guide, enroll, register, agents, recheck, activate, servers, choice, choose, preferred, prefer }: {
@@ -173,7 +173,7 @@ function TaskPanel({ row, method, open, infrastructure, resources, guide, enroll
     try { activate((await window.planaria.workbench.start(scope, agent)).id) }
     catch (e) { setError(String(e)); setBusy(false) }
   }
-  return <section className="desk-plan" aria-label={t('Skills for this service')}>
+  return <section className="surface-card desk-plan" aria-label={t('Skills for this service')}>
     <div className="desk-target">
       <div><strong className="desk-title"><ServiceIcon id={id} size={30}/>{providers[id].name}</strong><ConnectionState row={row} api={task === 'key'}/></div>
       {(saved || row.infrastructure?.account) && <p><bdi>{saved?.account ?? row.infrastructure?.account}</bdi>
@@ -186,21 +186,21 @@ function TaskPanel({ row, method, open, infrastructure, resources, guide, enroll
       {id === 'cloudflare' && task === 'key' && <p>{t('Manage this domain token in the launch guide of the site that uses it.')}</p>}
       {connect && <div className="desk-manual">
         {!saved && !row.infrastructure?.account && isRegistrar(id) &&
-          <button className="desk-register" data-action="enroll-service" disabled={busy} onClick={() => enroll([id])}>
-            <Icon name="agent"/>{t('Create an account with AI')}</button>}
-        {create && <button className="desk-register" data-action="open-account" disabled={busy} onClick={() => register(id)}>
-            <Icon name="user"/>{opening('Create an account')}</button>}
-        <button data-action="manual" disabled={busy} onClick={() => infrastructure(id)}>
-          {t(!saved && !row.infrastructure?.account ? 'Connect existing account' : 'Account and resources')}<Icon name="arrow" size={14}/></button>
+          <Button className="desk-register" data-action="enroll-service" disabled={busy} onClick={() => enroll([id])}>
+            <Icon name="agent"/>{t('Create an account with AI')}</Button>}
+        {create && <Button className="desk-register" data-action="open-account" disabled={busy} onClick={() => register(id)}>
+            <Icon name="user"/>{opening('Create an account')}</Button>}
+        <Button data-action="manual" disabled={busy} onClick={() => infrastructure(id)}>
+          {t(!saved && !row.infrastructure?.account ? 'Connect existing account' : 'Account and resources')}<Icon name="arrow" size={14}/></Button>
       </div>}
       <div className="desk-links">
         {row.inventory && !row.matching && method !== 'resources' && task === 'account' &&
-          <button className="line" data-action="view-inventory" onClick={resources}>
-            {t('View resources ({count})', { count: row.inventory.resources.length })}</button>}
-        {connect ? <button className="line" onClick={() => open(scope)}>{t('Edit connection method')}</button> :
-          isService(id) && <button className="line" onClick={() => infrastructure(id)}>{t('Sign-in and defaults')}</button>}
-        {(id === 'github' || id === 'gcp') && <button className="line" onClick={() => guide(id)}>{t('Guided setup')}<Icon name="arrow" size={13}/></button>}
-        {task !== 'account' && <button className="line" onClick={() => open({ id, task: 'account' })}>{account('Accounts & connections')}</button>}
+          <Button className="line" data-action="view-inventory" onClick={resources}>
+            {t('View resources ({count})', { count: row.inventory.resources.length })}</Button>}
+        {connect ? <Button className="line" onClick={() => open(scope)}>{t('Edit connection method')}</Button> :
+          isService(id) && <Button className="line" onClick={() => infrastructure(id)}>{t('Sign-in and defaults')}</Button>}
+        {(id === 'github' || id === 'gcp') && <Button className="line" onClick={() => guide(id)}>{t('Guided setup')}<Icon name="arrow" size={13}/></Button>}
+        {task !== 'account' && <Button className="line" onClick={() => open({ id, task: 'account' })}>{account('Accounts & connections')}</Button>}
       </div>
       {row.inventory && (row.matching || method === 'resources') &&
         <ResourceInventory key={saved?.revision + ':' + saved?.checkedAt} id={id} inventory={row.inventory}
@@ -217,18 +217,18 @@ function TaskPanel({ row, method, open, infrastructure, resources, guide, enroll
       </li>)}</ol>
     </div>
     {!connect && <div className="desk-manual">
-      {create && <button className="desk-register" data-action="open-account" disabled={busy} onClick={() => register(id)}>
-        <Icon name="user"/>{opening('Create an account')}</button>}
-      <button data-action="manual" disabled={busy} onClick={() => open(scope, task === 'mcp' && !servers.length)}>
-        {t(manual)}<Icon name="arrow" size={14}/></button>
-      {task === 'mcp' && !!servers.length && <button className="ghost" disabled={busy} onClick={() => open(scope, true)}>{t('Manage servers')}</button>}
+      {create && <Button className="desk-register" data-action="open-account" disabled={busy} onClick={() => register(id)}>
+        <Icon name="user"/>{opening('Create an account')}</Button>}
+      <Button data-action="manual" disabled={busy} onClick={() => open(scope, task === 'mcp' && !servers.length)}>
+        {t(manual)}<Icon name="arrow" size={14}/></Button>
+      {task === 'mcp' && !!servers.length && <Button variant="ghost" disabled={busy} onClick={() => open(scope, true)}>{t('Manage servers')}</Button>}
     </div>}
     <div className="desk-ai">
       {hasAgent ? <>
         <div className="desk-run">
           <AgentPicker agents={agents} value={agent} choose={prefer} disabled={busy}/>
-          <button className="primary" data-action="run-skills" disabled={busy} onClick={() => void start()}>
-            <Icon name="agent"/>{t('Let AI operate')}</button>
+          <Button variant="primary" data-action="run-skills" disabled={busy} onClick={() => void start()}>
+            <Icon name="agent"/>{t('Let AI operate')}</Button>
         </div>
         <p>{t('AI can open these settings. You approve checks, enter keys and grant tab access. AI usage may cost money.')}</p>
       </> : <details><summary>{t('Set up Claude Code or Codex to use AI')}</summary><AgentSetup recheck={recheck}/></details>}
@@ -302,20 +302,20 @@ export function Workbench(props: Props) {
         <p><bdi>{name}</bdi>{data && ' · ' + t('Configured services · {count}', { count: saved }) + ' · ' + t('MCP servers · {count}', { count: servers.length })}</p>
       </div>
       <div className="desk-actions">
-        <button data-action="connect-services" className={!saved || data?.resume ? 'primary' : undefined} disabled={!data}
+        <Button data-action="connect-services" variant={!saved || data?.resume ? 'primary' : undefined} disabled={!data}
           onClick={() => { if (!restoreWindow('connect')) { remember(data?.resume ?? newChecklist); setPlanning(true) } }}>
-          <Icon name={data?.resume ? 'arrow' : 'add'}/>{t(data?.resume ? 'Resume setup' : 'Connect services')}</button>
-        <button data-action="library" onClick={() => setShowTasks(true)}><Icon name="layers"/>{t('Skills library')}</button>
+          <Icon name={data?.resume ? 'arrow' : 'add'}/>{t(data?.resume ? 'Resume setup' : 'Connect services')}</Button>
+        <Button data-action="library" onClick={() => setShowTasks(true)}><Icon name="layers"/>{t('Skills library')}</Button>
       </div>
     </div>
-    {error && <div role="alert" className="error"><ErrorText message={error}/><button onClick={() => setRetry(retry + 1)}>{tools('Try again')}</button></div>}
+    {error && <div role="alert" className="error"><ErrorText message={error}/><Button onClick={() => setRetry(retry + 1)}>{tools('Try again')}</Button></div>}
     {!error && !data && <p role="status">{a('Loading accounts…')}</p>}
-    {data && <div className="desk-layout">
+    {data && <SplitBody className="desk-layout">
       <section className="desk-services" aria-label={a('Services')}>
         <div className="desk-filter">
           <nav aria-label={tools('Connection method')}>
-            {(Object.keys(filters) as Filters['method'][]).map(key => <button key={key} data-method={key}
-              aria-pressed={method === key} onClick={() => filter({ method: key })}>{t(filters[key])}</button>)}
+            {(Object.keys(filters) as Filters['method'][]).map(key => <Button key={key} data-method={key}
+              aria-pressed={method === key} onClick={() => filter({ method: key })}>{t(filters[key])}</Button>)}
           </nav>
           <div className="desk-search">
             <label className="search"><Icon name="search" size={14}/>
@@ -331,35 +331,35 @@ export function Workbench(props: Props) {
             <span>{t('Resources · {count}', { count: rows.reduce((n, row) => n + (row.inventory?.resources.length ?? 0), 0) })}</span> :
             <label><input type="checkbox" checked={configured} onChange={e => filter({ configured: e.target.checked })}/>{t('Configured only')}</label>}
             {(review > 0 || filtersNow.review) && method === 'all' &&
-              <button data-action="review-accounts" aria-pressed={!!filtersNow.review}
-                onClick={() => filter({ ...initial, review: !filtersNow.review })}>{t('Needs review · {count}', { count: review })}</button>}
+              <Button data-action="review-accounts" aria-pressed={!!filtersNow.review}
+                onClick={() => filter({ ...initial, review: !filtersNow.review })}>{t('Needs review · {count}', { count: review })}</Button>}
             <small role="status">{t('Services · {count}', { count: rows.length })}</small></div>
         </div>
         <div className="desk-list" ref={list}>
           {method === 'mcp' && <section className="desk-servers">
-            <div><b>{t('MCP servers')}</b><button onClick={manageServers}>{t('Manage servers')}</button></div>
+            <div><b>{t('MCP servers')}</b><Button onClick={manageServers}>{t('Manage servers')}</Button></div>
             {servers.map(s => <p key={s.name}><bdi>{s.name}</bdi> · <bdi>{s.host}</bdi></p>)}
             <p>{t('Add a server, then select a service to link it. Check access in the provider’s tool.')}</p>
           </section>}
           {!rows.length && <div className="desk-empty"><p>{emptyInventory ? t('No recent resource lists') : a('No matching services.')}</p>
             {emptyInventory && <p>{t('Connect a service or check an existing account. Lists stay here for 15 minutes.')}</p>}
-            <button onClick={() => filter(initial)}>{t('Show all services')}</button></div>}
+            <Button onClick={() => filter(initial)}>{t('Show all services')}</Button></div>}
           {categories.map(category => {
             const matches = rows.filter(c => providers[c.id].group === category)
             return matches.length > 0 && <section key={category}><h2>{tools(category)}</h2>
-              {matches.map(row => <button key={row.id} className="desk-service" data-service={row.id}
+              {matches.map(row => <Button key={row.id} className="desk-service" data-service={row.id}
                 aria-pressed={row.id === current?.id} onClick={() => choose({ id: row.id, task: defaultTask(row, method) })}>
                 <ServiceLine row={row} filter={method}/>
-              </button>)}
+              </Button>)}
             </section>
           })}
         </div>
       </section>
       {current ? <TaskPanel key={method + current.id} {...props} row={current} method={method} servers={servers}
         resources={() => filter({ method: 'resources' })}/> :
-        <div className="desk-placeholder"><Icon name="layers" size={24}/><p>{t(method === 'resources' ?
+        <div className="surface-card desk-placeholder"><Icon name="layers" size={24}/><p>{t(method === 'resources' ?
           'Search covers the resources returned in the last 15 minutes. Some lists are partial.' : 'Select a service to see its account and Skills.')}</p></div>}
-    </div>}
+    </SplitBody>}
     <section className="profile-toolbar"><span>{t('Launch a tool')}</span>{children}</section>
     {planning && <ConnectionPlan name={name} plan={plan ?? newChecklist} change={remember} pause={() => setPlanning(false)}
       skills={id => {

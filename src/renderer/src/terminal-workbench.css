@@ -1,0 +1,16 @@
+dialog.flow { width: min(880px, 94vw); }
+.flow[open] { display: flex; flex-direction: column; }
+.flow > :is(header,.flow-location) { flex: none; }
+.flow-location { display: flex; gap: 16px; padding: 14px 20px; border-bottom: 1px solid var(--surface-line); align-items: end; }
+.flow label { flex: 1; min-width: 0; color: var(--muted); font-size: 12px; }
+.flow :is(select,textarea) { color: var(--text); font-size: 13px; }
+.flow > :is(.error, p) { margin: 12px 18px; }
+.flow > .setup-body { min-height: 0; grid-template-columns: minmax(170px, 26%) minmax(0, 1fr); height: min(540px, 100dvh - 220px); }
+.flow nav { overflow: auto; }
+.flow nav small { display: block; padding: 5px 9px 15px; overflow-wrap: anywhere; }
+.flow nav button { white-space: normal; text-align: left; overflow-wrap: anywhere; padding-block: 11px; }
+.flow nav button[aria-pressed=true] { color: var(--focus); background: var(--surface-accent); }
+.flow-run, .flow-heading { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.flow-heading small { margin-left: auto; }
+.flow textarea { display: block; margin-top: 6px; line-height: 1.55; }
+.flow pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font-size: 12px; }

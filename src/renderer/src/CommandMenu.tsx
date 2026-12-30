@@ -1,3 +1,4 @@
+import { Button, Dialog } from './ui'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { accelerator, ariaShortcut, commandIds, commands, keyCaps, pressedCommand, unavailable,
   type CommandId } from '../../main/domain/app-menu'
@@ -89,9 +90,9 @@ const sections = [
 ] as const
 type Section = typeof sections[number][0]
 
-const order: CommandId[] = ['checks', 'workspace', 'profiles', 'create', 'import', 'terminal', 'updates', 'settings',
+const order: CommandId[] = ['checks', 'workspace', 'profiles', 'create', 'import', 'terminal', 'preferences', 'updates', 'settings',
   ...commandIds.filter(id => !['checks', 'workspace', 'profiles', 'create', 'import', 'terminal', 'updates',
-    'settings', 'commands', 'keys'].includes(id))]
+    'preferences', 'settings', 'commands', 'keys'].includes(id))]
 
 function CommandMenu({ initial, actions, close }: {
   initial: Mode; actions: Record<CommandId, Action | undefined>; close(): void
@@ -109,7 +110,9 @@ function CommandMenu({ initial, actions, close }: {
     const group = item.group === 'Planaria' ? 'View' : item.group === 'File' ? id === 'profiles' ? 'Accounts' : 'Product' : item.group
     const shortcut = accelerator(id, mac)
     if (section === 'keys' ? !shortcut : section !== 'all' && section !== group) return false
-    const aliases = id === 'google' ? 'gcloud gcp' : id === 'github' ? 'gh' : id === 'checks' ? 'scan 检测 檢測' :
+    const aliases = id === 'preferences' ? 'language theme preferences 语言 語言 主题 主題' :
+      id === 'google' ? 'gcloud gcp' : id === 'github' ? 'gh' : id === 'checks' ? 'scan 检测 檢測' :
+      id === 'workflow' ? 'claude code duet orchestrate worktree 工作流 編排 编排' :
       id === 'aiBrowser' ? 'chrome claude browser extension login 浏览器 綁定 绑定 扩展 擴充' :
       id === 'enroll' ? 'register signup ollama 注册 註冊 演练 演練' :
       id === 'openings' ? 'register signup aws gitlab vercel posthog appsflyer meta apple google play 开户 開戶' : ''
@@ -130,16 +133,13 @@ function CommandMenu({ initial, actions, close }: {
     dialog.current?.querySelector('.command-list')?.scrollTo(0, 0)
   }
   useLayoutEffect(() => {
-    const el = dialog.current!
-    el.showModal()
     input.current?.focus()
-    return () => { el.close() }
   }, [])
   useLayoutEffect(() => {
     if (active) dialog.current?.querySelector('#command-' + active)?.scrollIntoView({ block: 'nearest' })
   }, [active, section, query])
-  return <dialog className="command-menu" ref={dialog} aria-label={t(name)} data-section={section}
-    onCancel={event => { event.preventDefault(); leave() }}
+  return <Dialog className="command-menu" ref={dialog} aria-label={t(name)} data-section={section}
+    onDismiss={leave}
     onClick={event => { if (event.target === dialog.current) leave() }}>
     <div className="command-shell">
       <div className="command-field">
@@ -156,16 +156,16 @@ function CommandMenu({ initial, actions, close }: {
               if (active) setFocus(results[(results.indexOf(active) + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length])
             }
           }}/>
-        {query && <button className="icon" aria-label={t('Clear search')} onClick={() => {
+        {query && <Button variant="icon" aria-label={t('Clear search')} onClick={() => {
           setQuery(''); setFocus(undefined); input.current?.focus()
-        }}><Icon name="close"/></button>}
-        <button className="command-esc" data-action="menu-close" aria-label={t('Close menu')} onClick={leave}>Esc</button>
+        }}><Icon name="close"/></Button>}
+        <Button className="command-esc" data-action="menu-close" aria-label={t('Close menu')} onClick={leave}>Esc</Button>
       </div>
       <div className="command-body">
         <nav aria-label={t('Menu sections')}>{sections.map(([id, label, icon]) =>
-          <button key={id} data-section={id} aria-pressed={id === section} onClick={() => selectSection(id)}>
+          <Button key={id} data-section={id} aria-pressed={id === section} onClick={() => selectSection(id)}>
             <Icon name={icon} size={17}/><span>{t(label)}</span>
-          </button>)}</nav>
+          </Button>)}</nav>
         <div className="command-results">
           <h2>{t(section === 'keys' ? name : sections.find(s => s[0] === section)![1])}<b>{results.length}</b></h2>
           <div id="command-list" className="command-list" role="listbox" aria-label={t(name)}>
@@ -173,24 +173,24 @@ function CommandMenu({ initial, actions, close }: {
               const entry = commands[id]
               const combo = accelerator(id, mac)
               const disabled = !actions[id]
-              return <button id={'command-' + id} key={id} data-command={id} data-group={entry.group}
+              return <Button id={'command-' + id} key={id} data-command={id} data-group={entry.group}
                 role="option" tabIndex={-1} aria-selected={active === id} aria-disabled={disabled}
                 aria-keyshortcuts={combo && ariaShortcut(combo)} onMouseDown={e => e.preventDefault()}
                 onMouseMove={() => { if (active !== id) setFocus(id) }} onClick={() => run(id)}>
                 <span className="command-glyph"><Icon name={entry.icon} size={17}/></span>
                 <span className="command-title">{t(entry.label)}{disabled && <small>{t(unavailable(id))}</small>}</span>
                 {combo && <span className="keycaps" aria-hidden="true">{keyCaps(combo).map(k => <kbd key={k}>{k}</kbd>)}</span>}
-              </button>
+              </Button>
             })}
           </div>
           {!results.length && <div className="command-empty" role="status"><Icon name="search" size={26}/>{t('No matching commands')}
-            <button onClick={() => selectSection('all')}>{t('Clear search')}</button></div>}
+            <Button onClick={() => selectSection('all')}>{t('Clear search')}</Button></div>}
         </div>
       </div>
       <div className="command-help">
         <span><kbd>↑</kbd><kbd>↓</kbd>{t('Navigate')}</span><span><kbd>↵</kbd>{t('Run')}</span>
-        <button onClick={() => selectSection('keys')}><Icon name="keyboard"/>{t('Keyboard shortcuts')}</button>
+        <Button onClick={() => selectSection('keys')}><Icon name="keyboard"/>{t('Keyboard shortcuts')}</Button>
       </div>
     </div>
-  </dialog>
+  </Dialog>
 }

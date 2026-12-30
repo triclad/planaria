@@ -10,7 +10,7 @@ import { StepStop } from '../domain/publish'
 import type { Cloudflare, DevicePrompt } from '../publish/cloudflare'
 import { runCommand, type Result, type RunCommand, type RunOptions } from '../publish/commands'
 import { boundedFile, ReleaseError } from '../release/manifest'
-import { analyticsOff, ga4WebStream } from './ga4'
+import { addFirebase, analyticsOff, firebaseOff, firebaseRefused, ga4WebStream, makeWebStream } from './ga4'
 import { discoverGitHub } from './github-discovery'
 import { discoverGoogle } from './google-discovery'
 import { gcloudCommand, profileProgram } from './tool-folders'
@@ -52,6 +52,10 @@ export interface InfrastructureTool {
   chosen?(target: Target, context: ToolContext): Promise<Target>
   /** The one repair Planaria can do itself, after the owner approved it. */
   fix?(context: ToolContext): Promise<void>
+  /** Make the service account that reads for this profile, after the owner approved it. Answers its email. */
+  prepare?(context: ToolContext): Promise<string>
+  /** Make the public number that counts visits to one website, after the owner approved it. */
+  count?(context: ToolContext, site: { name: string; url: string }): Promise<{ measurementId: string; propertyId: string; label: string }>
 }
 
 export const offline = /fetch failed|ENOTFOUND|ECONN|ETIMEDOUT|EAI_AGAIN|error connecting|could not (?:reach|resolve)|no such host|dial tcp|connection (?:refused|reset|error)|network is unreachable|timed? ?out|Max retries|ProxyError|SSLError/i
@@ -131,6 +135,8 @@ const asOffline = (error: unknown): never => { throw error instanceof Unreadable
 function googleTrouble(error: unknown, analytics: boolean): Trouble {
   const text = error instanceof ReleaseError ? error.message : ''
   if (text === analyticsOff) return 'api-off'
+  if (text === firebaseOff) return 'firebase-off'
+  if (text === firebaseRefused) return 'firebase-terms'
   if (/^Google (?:request failed|service unavailable|quota)/.test(text)) return 'offline'
   if (/^Could not verify the bound Google email/.test(text)) return analytics ? 'other-user' : 'expired'
   if (/^(?:Sign in to gcloud|Google authorization expired|Google did not return)/.test(text)) return 'expired'
@@ -229,12 +235,14 @@ export function googleCloudTool(options: ToolOptions, discover = discoverGoogle)
 }
 
 /** Reuse only this profile's Google login. The user grants a separate resource listing in Planaria. */
-export function firebaseTool(options: ToolOptions, discover = discoverGoogle): InfrastructureTool {
-  const { accounts } = gcloudTool(options)
+export function firebaseTool(options: ToolOptions, discover = discoverGoogle, add = addFirebase, count = makeWebStream): InfrastructureTool {
+  const { gcloud, accounts } = gcloudTool(options)
   return {
     async read({ account, project, serviceAccount }) {
       if (!account || (await accounts()).account !== account) throw new Unreadable('needs-google')
       const known = { account, accounts: [account] }
+      // Without a project of the owner Google counts the request for gcloud’s own project, where Firebase is off for everybody.
+      if (!project) throw new Unreadable('needs-project', known)
       try {
         const inventory = await discover(options.env, 'firebase', { account, quotaProject: project, serviceAccount })
         return { ...known, inventory, partial: inventory.truncated, targets: inventory.resources
@@ -243,11 +251,22 @@ export function firebaseTool(options: ToolOptions, discover = discoverGoogle): I
     },
     async signIn(_request, { account }) {
       if (!account || (await accounts()).account !== account) throw new Unreadable('needs-google')
+    },
+    count: ({ account, project }, site) => count(options.env, project!, { account: account! }, site),
+    async fix({ account, project }) {
+      const { code, output } = await gcloud(['services', 'enable', 'firebase.googleapis.com', '--project=' + project, '--account=' + account], { timeout: 180_000 }).catch(asOffline)
+      if (code) throw new Unreadable(offline.test(output) ? 'offline' : 'firebase-terms')
+      try { await add(options.env, project!, { account: account! }) } catch (error) { throw new Unreadable(googleTrouble(error, false)) }
     }
   }
 }
 
-export function analyticsTool(options: ToolOptions, discover = discoverGoogle, stream = ga4WebStream): InfrastructureTool {
+/** The APIs behind a reading service account: to make it, to act through it, to list properties and to read reports. */
+export const readerApis = ['iam', 'iamcredentials', 'analyticsadmin', 'analyticsdata'].map(name => name + '.googleapis.com')
+export const readerOf = (project: string) => 'planaria-reader@' + project + '.iam.gserviceaccount.com'
+
+export function analyticsTool(options: ToolOptions, discover = discoverGoogle, stream = ga4WebStream,
+  pause = (ms: number) => new Promise<void>(done => { setTimeout(done, ms) })): InfrastructureTool {
   const { gcloud, accounts, signIn } = gcloudTool(options)
   const { env } = options
   const identity = ({ account, project, serviceAccount }: ToolContext) => ({ account: account!, quotaProject: project, ...(serviceAccount ? { serviceAccount } : {}) })
@@ -272,7 +291,10 @@ export function analyticsTool(options: ToolOptions, discover = discoverGoogle, s
       try {
         const inventory = await discover(env, 'ga4', identity(context))
         return { ...seen, inventory, partial: inventory.truncated, targets: inventory.resources.map(row => ({ id: row.target, label: row.label || row.target })) }
-      } catch (error) { throw new Unreadable(googleTrouble(error, true), seen) }
+      } catch (error) {
+        const trouble = googleTrouble(error, true)
+        throw new Unreadable(context.serviceAccount && trouble === 'denied' ? 'reader-waits' : trouble, seen)
+      }
     },
     async signIn(request) {
       if (kind() === 'impersonated_service_account') throw new Unreadable('launchkit')
@@ -285,6 +307,35 @@ export function analyticsTool(options: ToolOptions, discover = discoverGoogle, s
     async fix({ account, project }) {
       const { code, output } = await gcloud(['services', 'enable', 'analyticsadmin.googleapis.com', 'analyticsdata.googleapis.com', '--project=' + project, '--account=' + account], { timeout: 180_000 }).catch(asOffline)
       if (code) throw new Unreadable(offline.test(output) ? 'offline' : 'denied')
+    },
+    /**
+     * Google refuses Analytics access to gcloud's own sign-in page. A service account needs no such page: the Google Cloud
+     * sign-in may act through it, and Analytics admits it like a person. It gets no role in the project and no key file.
+     */
+    async prepare(context) {
+      const { account, project } = context
+      const reader = readerOf(project!)
+      const run = (args: string[]) => gcloud([...args, '--project=' + project, '--account=' + account], { timeout: 180_000 }).catch(asOffline)
+      const must = async (args: string[], tries = 1) => {
+        for (;;) {
+          const { code, output } = await run(args)
+          if (!code) return
+          if (offline.test(output)) throw new Unreadable('offline')
+          if (--tries < 1) throw new Unreadable('not-allowed')
+          await pause(10_000) // An interface or account made a moment ago is not known everywhere yet.
+        }
+      }
+      await must(['services', 'enable', ...readerApis])
+      if ((await run(['iam', 'service-accounts', 'describe', reader])).code)
+        await must(['iam', 'service-accounts', 'create', reader.split('@')[0], '--display-name=Planaria reads Analytics'], 3)
+      await must(['iam', 'service-accounts', 'add-iam-policy-binding', reader, '--member=user:' + account, '--role=roles/iam.serviceAccountTokenCreator', '--condition=None'], 6)
+      // Google lets the new permission in after a while. What still fails then is shown by the check that follows.
+      for (let tries = 12; tries > 0; tries--) {
+        const trouble = await discover(env, 'ga4', identity({ ...context, serviceAccount: reader })).then(() => undefined, error => googleTrouble(error, true))
+        if (trouble !== 'denied' && trouble !== 'api-off') break
+        await pause(10_000)
+      }
+      return reader
     }
   }
 }

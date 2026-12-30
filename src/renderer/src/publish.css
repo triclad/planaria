@@ -45,3 +45,4 @@
 .publish-gcloud { display: grid; gap: 6px; margin-top: 10px; font-size: 12px; }
 .publish-bound { display: grid; gap: 4px; padding-bottom: 8px; }
 .publish-bound b { font-size: 13px; }
+.publish-create { display: grid; gap: 6px; justify-items: start; }

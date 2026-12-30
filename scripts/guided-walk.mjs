@@ -104,7 +104,13 @@ const helper = (state, seconds = 40) => w.until('document.querySelector("[data-h
 const must = (ok, what) => { if (!ok) throw new Error(what) }
 const changes = () => cloud().changes.length
 const lines = () => w.js('[...document.querySelectorAll(".guided-change li")].map(li => li.dataset.kind)')
-const openPage = async name => { await w.click(release(name), 'dialog.release nav button') }
+const checks = async () => { await w.click(undefined, '[data-part=version]'); await w.click(undefined, '[data-action=launch-checks]') }
+// Cloud pages are under the resources of a product, checks and delivery under its versions.
+const openPage = async name => {
+  if (await w.js('!!document.querySelector("dialog.release")')) await w.click(undefined, 'dialog.release header [data-window=close]')
+  if (name === 'Infrastructure') await w.click(undefined, '[data-part=resources]'); else await checks()
+  await w.click(release(name), 'dialog.release nav button')
+}
 
 try {
   await step('A new profile and a product with nothing online', async () => {
@@ -114,14 +120,14 @@ try {
     const profiles = join(home, 'app-data', 'profiles')
     program('claude', node + quote(join(standIns, 'agent.mjs')), join(profiles, readdirSync(profiles)[0], 'bin'))
     must(await w.js('window.planaria.agents.detect().then(found => found.claude)'), 'No agent')
-    await w.click(undefined, '.tree .nav-products .section button.icon')
+    await w.click(undefined, '.tree .nav-products .section button.icon'); await w.click(undefined, '[data-action=new-product]')
     await w.until('document.querySelector("dialog.new-product input[name=slug]")', 'the new product form')
     await w.click(undefined, 'dialog.new-product input[value=webapp]')
     await w.type('input[name=name]', 'Paper kite'); await w.type('input[name=slug]', 'paper-kite')
     if (await w.js('document.querySelector("select[name=agent]").value')) await w.choose('select[name=agent]', '')
     await w.click(undefined, 'dialog.new-product button[type=submit]')
     await w.until('!document.querySelector("dialog.new-product")', 'the product', 40)
-    await w.click(release('Release'), '.tree button.subitem')
+    await checks()
   })
   await step('Google 0: the Infrastructure page says what is missing and offers one button', async () => {
     await openPage('Infrastructure')
@@ -188,7 +194,7 @@ try {
     must(!await w.js('!!document.querySelector("dialog.release [role=alert]")'), 'Launchkit was refused')
     await openPage('Infrastructure'); await w.click(release('Run plan'), 'dialog.release button')
     await w.until('/did not accept|No connection/.test(document.body.innerText)', 'Launchkit’s answer about the sign-in', 60); await w.shot('launchkit-plan')
-    await w.click(release('Release'), '.tree button.subitem')
+    await checks()
   })
   await step('GitHub 1 and 2: an account, then a code that the person types', async () => {
     await openPage('Delivery'); await w.until('document.querySelector(".release-needs [data-action=guide]")', 'the button'); await w.shot('github-start')

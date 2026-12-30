@@ -1,3 +1,4 @@
+import { Button } from './ui'
 import { useState } from 'react'
 import { services, type ServiceId } from '../../main/domain/infrastructure'
 import { AGENT_LABELS, type BrowserAgent, type SessionInfo } from '../../main/domain/model'
@@ -66,7 +67,7 @@ export function ConnectionAssist({ current, service, agent, action, assistance, 
         <div><b>{words.service}</b><small>{name}</small></div>
         <span className="assist-agent"><ServiceIcon id={agent} size={21}/>{words.agent}</span>
       </div>
-      <section className="assist-status">
+      <section className="surface-card assist-status">
         <div role="status" aria-live="polite">
           <h1>{(!done || waiting) && <i aria-hidden="true" className="assist-spin"/>}
             {signedIn && <Icon name="check" size={20}/>}{title}</h1>
@@ -74,25 +75,25 @@ export function ConnectionAssist({ current, service, agent, action, assistance, 
           {login && login.endedAt && !signedIn && <p className="assist-warning">{t('Assistant sign-in did not finish. Retry in this profile.')}</p>}
         </div>
         <div className="assist-buttons">
-          <button className="primary" data-action="assist-manual" disabled={busy}
+          <Button variant="primary" data-action="assist-manual" disabled={busy}
             onClick={() => void run(() => assistance.manual(service), true)}>
-            {t(opened ? 'Open {service} settings' : done ? 'Continue with {service} directly' : 'Stop AI and continue directly', words)}<Icon name="arrow"/></button>
-          {needsLogin && <button data-action="assist-sign-in" disabled={busy}
+            {t(opened ? 'Open {service} settings' : done ? 'Continue with {service} directly' : 'Stop AI and continue directly', words)}<Icon name="arrow"/></Button>
+          {needsLogin && <Button data-action="assist-sign-in" disabled={busy}
             onClick={() => void run(async () => { await assistance.signIn(agent) })}>
-            <Icon name="terminal"/>{t(waiting ? 'Show sign-in terminal' : 'Sign in to {agent}', words)}</button>}
-          {done && !opened && !waiting && !needsLogin && <button data-action="assist-retry" disabled={busy}
-            onClick={() => void run(() => assistance.start(service, agent, action), true)}>{t('Retry with {agent}', words)}</button>}
-          {done && !opened && assistance.agents[other] && <button data-action="assist-switch" disabled={busy}
+            <Icon name="terminal"/>{t(waiting ? 'Show sign-in terminal' : 'Sign in to {agent}', words)}</Button>}
+          {done && !opened && !waiting && !needsLogin && <Button data-action="assist-retry" disabled={busy}
+            onClick={() => void run(() => assistance.start(service, agent, action), true)}>{t('Retry with {agent}', words)}</Button>}
+          {done && !opened && assistance.agents[other] && <Button data-action="assist-switch" disabled={busy}
             onClick={() => void run(() => assistance.start(service, other, action), true)}>
-            <ServiceIcon id={other} size={18}/>{t('Use {agent}', { agent: AGENT_LABELS[other] })}</button>}
+            <ServiceIcon id={other} size={18}/>{t('Use {agent}', { agent: AGENT_LABELS[other] })}</Button>}
         </div>
       </section>
       <div className="assist-footer">
-        <button className="line" disabled={busy} data-action="assist-back"
+        <Button className="line" disabled={busy} data-action="assist-back"
           onClick={() => void run(action ? assistance.back : backToTask, true)}>
-          {action ? t(done ? 'Return to local checks' : 'Stop and return to local checks') : work('Back to workspace')}</button>
-        <button className="ghost" data-action="assist-details" aria-expanded={details}
-          onClick={() => setDetails(value => !value)}><Icon name="terminal"/>{t(details ? 'Hide details' : 'Show details')}</button>
+          {action ? t(done ? 'Return to local checks' : 'Stop and return to local checks') : work('Back to workspace')}</Button>
+        <Button variant="ghost" data-action="assist-details" aria-expanded={details}
+          onClick={() => setDetails(value => !value)}><Icon name="terminal"/>{t(details ? 'Hide details' : 'Show details')}</Button>
       </div>
       {details && <div className="assist-output"><Terminal sessionId={current.id} readOnly onError={onError}/></div>}
     </div>

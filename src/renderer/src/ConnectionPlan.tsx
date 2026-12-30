@@ -1,3 +1,5 @@
+import { SplitBody } from './ui/SplitBody'
+import { Button, Dialog } from './ui'
 import { useSignInClose } from './SignInClose'
 import { DialogControls } from './WindowControls'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -33,7 +35,7 @@ function StepStatus({ row, skipped }: { row: ServiceView; skipped?: boolean }) {
   const status = row.signing ? 'Waiting for you' : row.checking ? 'Checking…' : complete ? 'Connected' :
     row.trouble === 'needs-google' ? 'Connect Google Cloud first' : skipped ? 'Skipped' :
     row.state === 'wrong-account' ? 'Another account' : row.state === 'expired' ? 'Sign in again' :
-    row.state === 'trouble' ? 'Needs attention' : row.account ? 'Saved · check access' : 'Not connected'
+    row.state === 'trouble' ? 'Needs attention' : row.passedAt ? 'Connected' : row.account ? 'Saved · check access' : 'Not connected'
   const missing = !skipped && !row.signing && !row.checking && row.trouble === 'tool'
   return <small className="plan-status" data-complete={complete}>
     {missing ? t('Requires {tool}', { tool: services[row.id].tool.name }) : t(status)}
@@ -64,8 +66,8 @@ export function ConnectionSteps({ data, plan, change, pause, skills, finish, bus
   if (!active && page === 'pick') return <>
     <article>
       <div className="plan-title"><h1>{t('Choose the accounts you want to review')}</h1>
-        <button className="line" data-action="toggle-all" onClick={() => edit(chosen.length === data.length ? [] : [...serviceIds])}>
-          {t(chosen.length === data.length ? 'Clear selection' : 'Select all')}</button>
+        <Button className="line" data-action="toggle-all" onClick={() => edit(chosen.length === data.length ? [] : [...serviceIds])}>
+          {t(chosen.length === data.length ? 'Clear selection' : 'Select all')}</Button>
       </div>
       <p>{t('Choose any number of services. You approve each connection separately. No defaults are set here.')}</p>
       <div className="plan-options">
@@ -85,8 +87,8 @@ export function ConnectionSteps({ data, plan, change, pause, skills, finish, bus
     </article>
     <div className="plan-actions">
       <small role="status">{chosen.length ? t('Selected · {count}', { count: chosen.length }) : t('No services selected')}</small>
-      <button className="primary" data-action="begin-plan" disabled={!chosen.length}
-        onClick={() => go(nextConnection(steps, [])?.id ?? 'results')}>{t('Review selection')}<Icon name="arrow"/></button>
+      <Button variant="primary" data-action="begin-plan" disabled={!chosen.length}
+        onClick={() => go(nextConnection(steps, [])?.id ?? 'results')}>{t('Review selection')}<Icon name="arrow"/></Button>
     </div>
   </>
 
@@ -95,20 +97,20 @@ export function ConnectionSteps({ data, plan, change, pause, skills, finish, bus
       <div className="plan-title"><h1>{t('Connection results')}</h1><b role="status">{totals}</b></div>
       <p>{t('Select a service to review it again. Resource lists expire after 15 minutes.')}</p>
       <div className="plan-options">
-        {steps.map(item => <button key={item.id} data-plan-result={item.id} onClick={() => go(item.id)}>
+        {steps.map(item => <Button key={item.id} data-plan-result={item.id} onClick={() => go(item.id)}>
           <Icon name={connected(item) ? 'check' : 'layers'}/>
           <span><b>{services[item.id].name}</b>{item.account && <small><bdi>{item.account}</bdi></small>}</span>
           {connected(item) ? <small className="plan-status" data-complete="true">
             {t('Resources · {count}', { count: item.inventory!.resources.length })}{item.inventory!.truncated && ' · ' + t('Partial list')}
           </small> : <StepStatus row={item} skipped={skipped.includes(item.id)}/>}
           <Icon name="arrow"/>
-        </button>)}
+        </Button>)}
       </div>
     </article>
     <div className="plan-actions">
-      {!trial && <button className="ghost" data-action="edit-plan" onClick={() => edit(selected)}>{t('Choose services')}</button>}
-      <button className="primary" data-action="finish-plan" onClick={() => finish(done[0]?.id)}>
-        {t(trial ? 'Back to test results' : done.length ? 'View resource lists' : 'Finish')}<Icon name="arrow"/></button>
+      {!trial && <Button variant="ghost" data-action="edit-plan" onClick={() => edit(selected)}>{t('Choose services')}</Button>}
+      <Button variant="primary" data-action="finish-plan" onClick={() => finish(done[0]?.id)}>
+        {t(trial ? 'Back to test results' : done.length ? 'View resource lists' : 'Finish')}<Icon name="arrow"/></Button>
     </div>
   </>
 
@@ -119,33 +121,33 @@ export function ConnectionSteps({ data, plan, change, pause, skills, finish, bus
   const next = nextConnection(steps, passed)
   const progress = steps.length ? steps : [row]
   return <>
-    <div className="plan-active">
+    <SplitBody className="plan-active">
       <nav aria-label={t('Service checklist')}>
         <b role="status">{totals}</b>
-        {progress.map((step, i) => <button key={step.id} data-plan-step={step.id}
+        {progress.map((step, i) => <Button key={step.id} data-plan-step={step.id}
           aria-current={step.id === id ? 'step' : undefined} disabled={locked}
           onClick={() => go(step.id)}>
           <span className="plan-number" data-complete={connected(step)}>{connected(step) ? <Icon name="check" size={14}/> : i + 1}</span>
           <span>{services[step.id].name}<StepStatus row={step} skipped={skipped.includes(step.id)}/></span>
-        </button>)}
-        {!trial && !temporary && <button className="line" data-action="edit-plan" disabled={locked} onClick={() => edit(selected)}>
-          <Icon name="edit" size={14}/>{t('Choose services')}</button>}
+        </Button>)}
+        {!trial && !temporary && <Button className="line" data-action="edit-plan" disabled={locked} onClick={() => edit(selected)}>
+          <Icon name="edit" size={14}/>{t('Choose services')}</Button>}
       </nav>
       <article key={id}>
         <ServiceCard checklist trial={trial} row={row} google={google?.account} projects={connected(google) ? google?.targets : []}
           registering={plan.registering} register={enabled => change({ selected, page: id, skipped, ...(enabled ? { registering: true } : {}) })}
           otherBusy={busy && !row.signing} goToGoogle={() => go('gcp')} act={act}/>
         {active ? <small>{t('Finish or cancel the current sign-in before changing services.')}</small> :
-          skills && <button className="line" data-action="plan-skills" disabled={locked} onClick={() => skills(id)}>
-            <Icon name="agent" size={14}/>{t('Review Skills in workspace')}</button>}
+          skills && <Button className="line" data-action="plan-skills" disabled={locked} onClick={() => skills(id)}>
+            <Icon name="agent" size={14}/>{t('Review Skills in workspace')}</Button>}
       </article>
-    </div>
+    </SplitBody>
     <div className="plan-actions">
-      <button className={temporary && complete && !next ? 'primary' : 'ghost'} data-action="pause-plan" disabled={locked} onClick={pause}>
-        {temporary ? t(complete && !next ? 'Done, return to checks' : 'Back to local checks') : t('Pause setup')}</button>
-      {(!temporary || next && complete) && <button className={complete ? 'primary' : undefined} data-action="next-plan" disabled={locked}
+      <Button variant={temporary && complete && !next ? 'primary' : 'ghost'} data-action="pause-plan" disabled={locked} onClick={pause}>
+        {temporary ? t(complete && !next ? 'Done, return to checks' : 'Back to local checks') : t('Pause setup')}</Button>
+      {(!temporary || next && complete) && <Button variant={complete ? 'primary' : undefined} data-action="next-plan" disabled={locked}
         onClick={() => change({ selected, skipped: passed, page: next?.id ?? 'results' })}>
-        {t(!complete ? 'Skip for now' : next ? 'Next service' : 'Review results')}<Icon name="arrow"/></button>}
+        {t(!complete ? 'Skip for now' : next ? 'Next service' : 'Review results')}<Icon name="arrow"/></Button>}
     </div>
   </>
 }
@@ -170,7 +172,6 @@ export function ConnectionPlan(props: Props) {
     }
   }, [])
   useEffect(() => {
-    dialog.current?.showModal()
     void refresh()
     const api = window.planaria
     const off = [api.infrastructure.subscribe(refresh), api.release.subscribe(refresh)]
@@ -217,24 +218,22 @@ export function ConnectionPlan(props: Props) {
   }
   const pause = () => { void leave(props.pause) }
   const guard = useSignInClose(active?.id, pause, setError, pending > 0)
-  return <dialog ref={dialog} className="setup connection-plan" data-single={props.temporary && connectionOrder(props.plan.selected).length === 1} aria-label={t('Connect services')}
-    onCancel={e => { e.preventDefault(); guard.request() }}>
+  return <Dialog ref={dialog} className="setup connection-plan" data-single={props.temporary && connectionOrder(props.plan.selected).length === 1} aria-label={t('Connect services')}
+    dismissDisabled={locked && !active} onDismiss={guard.request}>
     {guard.prompt}
     <header><Icon name="layers"/><strong>{t('Connect services')}</strong>
       <span className="path"><bdi>{props.name}</bdi></span>
       <DialogControls name={props.temporary ? 'quick' : 'connect'}
-        service={active ?? rows?.find(row => row.id === props.plan.page)}>
-        <button data-window="close" className="icon" aria-label={props.temporary ? t('Back to local checks') : t('Pause setup')} disabled={locked && !active} onClick={guard.request}><Icon name="close"/></button>
-      </DialogControls>
+        service={active ?? rows?.find(row => row.id === props.plan.page)} closeLabel={props.temporary ? t('Back to local checks') : t('Pause setup')}/>
     </header>
     {(error || loadingError) && <div className="error" role="alert"><ErrorText message={loadingError || error}/>
-      {loadingError && <button onClick={() => void refresh()}>{t('Try again')}</button>}</div>}
+      {loadingError && <Button onClick={() => void refresh()}>{t('Try again')}</Button>}</div>}
     {saveFailed && <div className="error" role="alert">
       {t('Could not save the checklist. Check write access to this profile.')}
-      <button disabled={locked} onClick={props.pause}>{t('Close without saving')}</button>
+      <Button disabled={locked} onClick={props.pause}>{t('Close without saving')}</Button>
     </div>}
     {rows ? <ConnectionSteps {...props} change={plan => { setError(''); props.change(plan) }} data={rows} act={act} busy={pending > 0}
       pause={pause} skills={props.skills ? id => void leave(() => props.skills?.(id)) : undefined} finish={id => void leave(() => props.finish(id), true)}/> :
       !loadingError && <article><p role="status">{t('Checking…')}</p></article>}
-  </dialog>
+  </Dialog>
 }

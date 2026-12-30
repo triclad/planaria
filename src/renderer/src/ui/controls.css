@@ -1,0 +1,88 @@
+/* Native form controls share the same palette and metrics, including inside feature forms. */
+:root {
+  --control-radius: 7px;
+  --control-gap: 8px;
+  --button-compact: 28px;
+  --button-regular: 32px;
+  --button-large: 36px;
+  --button-action-width: 112px;
+  --button-primary: linear-gradient(165deg, color-mix(in srgb, var(--focus) 84%, var(--text)), var(--focus));
+  --button-edge: inset 0 1px light-dark(#ffffff9c, #ffffff18), inset 0 -1px #00000010;
+  --control-padding: 5px 12px;
+  --field-padding: 8px 10px;
+  --icon-button-size: var(--button-compact);
+  --focus-ring: 2px solid var(--focus);
+  --dialog-radius: 17px;
+}
+:root[data-platform="windows"] { --control-radius: 4px; --dialog-radius: 8px; }
+button, input, select, textarea {
+  font: inherit; color: inherit; border: 1px solid transparent; border-radius: var(--control-radius);
+  min-width: 0; -webkit-app-region: no-drag;
+}
+button, select, summary { cursor: pointer; }
+button {
+  display: flex; align-items: center; gap: var(--control-gap); justify-content: center;
+  background: var(--control); padding: var(--control-padding); user-select: none;
+  box-sizing: border-box; line-height: 1.4;
+}
+:where(button:not(.icon)) { min-height: var(--button-regular); }
+:where(.segmented button, .pane-views button, .terminal-tabs button, .tab-strip button, .pane-bar button) {
+  min-height: var(--button-compact);
+}
+button[data-size=compact] { min-height: var(--button-compact); padding: 4px 9px; font-size: 12px; gap: 6px; }
+button[data-size=regular] { min-height: var(--button-regular); padding: var(--control-padding); }
+button[data-size=large] { min-height: var(--button-large); padding: 7px 16px; }
+button.icon[data-size=large] { width: var(--button-large); height: var(--button-large); padding: 0; }
+button.icon[data-size=regular] { width: var(--button-regular); height: var(--button-regular); padding: 0; }
+button.icon[data-size=compact] { padding: 0; }
+.button-pair {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+  width: fit-content; min-width: min(100%, calc(2 * var(--button-action-width) + 10px)); max-width: 100%;
+  margin-inline-start: auto;
+}
+div.button-pair > button {
+  min-height: var(--button-large); min-width: 0; width: 100%; height: auto; margin: 0;
+  padding: 7px 14px; white-space: normal; overflow-wrap: anywhere;
+  font-size: 13px; font-weight: 550; border-radius: var(--control-radius);
+  box-shadow: var(--button-edge);
+}
+.button-pair > button:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+@media (max-width: 340px) {
+  .button-pair { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; width: 100%; }
+}
+button:hover:enabled { background: var(--hover); color: var(--text); }
+button:active:enabled { background: var(--active); }
+button:disabled, :is(input, textarea, select):disabled { cursor: default; opacity: .55; }
+button:focus-visible, summary:focus-visible, input:is([type=checkbox],[type=radio]):focus-visible {
+  outline: var(--focus-ring); outline-offset: -1px;
+}
+button.primary {
+  background: var(--button-primary); color: var(--ink); font-weight: 550;
+  box-shadow: var(--button-edge), 0 2px 7px color-mix(in srgb, var(--focus) 17%, transparent);
+}
+button.primary:hover:enabled { background: var(--button-primary); filter: brightness(1.06); color: var(--ink); }
+button.primary:active:enabled { filter: brightness(.94); }
+button.primary:focus-visible { outline-color: var(--ink); outline-offset: -4px; }
+button.danger, button.danger:hover:enabled { color: var(--danger); }
+button.danger:hover:enabled { background: var(--alert); }
+button.ghost, button.icon { background: transparent; }
+button.icon { padding: 0; width: var(--icon-button-size); height: var(--icon-button-size); color: var(--muted); flex-shrink: 0; }
+button.active, button[aria-pressed="true"] { background: var(--hover); color: var(--text); }
+
+input, select, textarea { width: 100%; background: var(--field); border-color: var(--line); outline: none; padding: var(--field-padding); }
+input:focus, textarea:focus, select:focus { border-color: var(--focus); }
+input[type=range] {
+  margin: 0; height: 30px; padding: 0; border: none; background: none; accent-color: var(--focus); cursor: pointer;
+}
+input[type=range]:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+input::placeholder, textarea::placeholder { color: var(--muted); }
+input:is([type=checkbox],[type=radio]) { width: auto; accent-color: var(--focus); margin: 0; }
+input:is([type=checkbox],[type=radio]):focus-visible { outline-offset: 2px; }
+.segmented { background: var(--top); padding: 3px; border-radius: calc(var(--control-radius) + 2px); display: flex; gap: 3px; }
+.segmented button { flex: 1; font-size: 12px; background: none; color: var(--muted); padding: 7px 3px; }
+.segmented button[aria-pressed=true] { background: var(--active); color: var(--text); }
+@media (forced-colors: active) {
+  :is(input, select, textarea):focus-visible { outline: 2px solid Highlight; }
+  button[aria-pressed=true] { border-color: Highlight; }
+  button.primary:focus-visible, .button-pair > button:focus-visible { outline-color: Highlight; }
+}

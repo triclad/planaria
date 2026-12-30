@@ -28,7 +28,8 @@ function fixture(more: Partial<BridgeHost> = {}, patience = 300) {
       sessions.push(session)
       return { workspace: { id: 'w2', productId: 'garden', name: 'task', branch: 'studio/task', path: '/work/task', baseRef: 'main', createdAt: 'x' }, session }
     }),
-    read: vi.fn(async () => { throw new Error('owner@example.invalid is signed out') }), ready: () => true, approve: vi.fn(async () => true),
+    read: vi.fn(async () => { throw new Error('owner@example.invalid is signed out') }), versions: () => [{ at: Date.UTC(2026, 0, 5), label: 'abc1234' }],
+    tasks: vi.fn(async () => [{ task: 't1', title: 'Repair the form', stage: 'todo' }]), addTask: vi.fn(async () => {}), ready: () => true, approve: vi.fn(async () => true),
     text: (key: string, params: Record<string, string | number> = {}) => key.replace(/\{(\w+)\}/g, (_, name) => String(params[name])), ...more
   } satisfies BridgeHost as Omit<BridgeHost, 'start' | 'approve'> & { start: Mock<BridgeHost['start']>; approve: Mock<BridgeHost['approve']> }
   const bridge = new AgentBridge(socketPath(mkdtempSync(join('/tmp', 'pb-')), 'studio'), host, patience)
@@ -59,6 +60,16 @@ posix('hands a task over after approval and carries the result back', async () =
   const done = JSON.parse((await reading).text)
   expect(done).toMatchObject({ state: 'done', result: 'Form works', worktree: { branch: 'studio/task' } })
   expect(JSON.stringify(done)).not.toContain(codeOf(0))
+})
+posix('lists open work and writes down a follow-up without starting anything', async () => {
+  const { bridge, host, ask } = fixture()
+  await bridge.start()
+  expect(JSON.parse((await ask('list_tasks', { product: 'garden' })).text).tasks[0].title).toBe('Repair the form')
+  expect((await ask('add_task', { product: 'garden', title: 'Check the mail', detail: 'It was slow', follows: 't1' })).text).toContain('The owner decides')
+  expect(host.addTask).toHaveBeenCalledWith('garden', { title: 'Check the mail', detail: 'It was slow', follows: 't1' })
+  expect((await ask('list_tasks', { product: 'other' })).isError).toBe(true)
+  expect(host.start).not.toHaveBeenCalled()
+  expect(host.approve).not.toHaveBeenCalled()
 })
 posix('starts nothing when the owner declines, and says so', async () => {
   const { bridge, host, ask, task } = fixture({ approve: async () => false })
@@ -98,6 +109,7 @@ posix('picks an unanswered reading up again, but not for another tool', async ()
   give({ source: 'posthog', target: '4100', days: 7, at: 0, notes: [], totals: [{ metric: 'visitors', value: 12, before: 9 }], cards: [] })
   const { text } = await ask('read_dashboard', args)
   expect(JSON.parse(text).totals).toEqual([{ metric: 'visitors', value: 12, periodBefore: 9 }])
+  expect(JSON.parse(text).versions).toEqual([{ online: '2026-01-05T00:00:00.000Z', label: 'abc1234' }])
   expect(text).not.toContain('4100')
   expect(read).toHaveBeenCalledTimes(1)
   await ask('read_dashboard', args, '', 'gemini')

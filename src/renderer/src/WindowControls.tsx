@@ -1,31 +1,32 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type SetStateAction } from 'react'
 import { createPortal } from 'react-dom'
-import { accountVerified, services, type ServiceView } from '../../main/domain/infrastructure'
+import { accountConnected, accountVerified, services, type ServiceView } from '../../main/domain/infrastructure'
 import { onboardingMessages } from '../../main/domain/locales/onboarding'
 import { windowMessages } from '../../main/domain/locales/windows'
 import { useText } from './i18n'
 import { Icon } from './Icon'
+import { Button, useDialog } from './ui'
 import './window-controls.css'
 
 interface Controls {
   children: ReactNode
   maximized: boolean
-  terminal?: { size: string; hide: string }
   minimize(): void
   resize(): void
 }
 
 /** Close keeps each surface's own save, cancel and busy rules. */
-export function WindowControls({ children, maximized, minimize, resize, terminal }: Controls) {
+export function WindowControls({ children, maximized, minimize, resize }: Controls) {
   const t = useText(windowMessages)
-  const size = terminal?.size ?? t(maximized ? 'Restore size' : 'Maximize')
-  const hide = terminal?.hide ?? t('Minimize')
+  const size = t(maximized ? 'Restore size' : 'Maximize')
+  const hide = t('Minimize')
+  const mac = typeof window !== 'undefined' && window.planaria?.mac
   return <span className="window-controls" role="group" aria-label={t('Window controls')}>
-    {children}
-    <button type="button" className="icon" data-window="minimize" data-action={terminal && 'terminal-hide'} title={hide} aria-label={hide}
-      onClick={minimize}><Icon name="minimize" size={15}/></button>
-    <button type="button" className="icon" data-window={maximized ? 'restore' : 'maximize'} data-action={terminal && 'terminal-expand'}
-      title={size} aria-label={size} onClick={resize}><Icon name={maximized ? 'restore' : 'maximize'} size={15}/></button>
+    {mac && children}
+    <Button variant="icon" data-window="minimize" title={hide} aria-label={hide}
+      onClick={minimize}><Icon name="minimize" size={15}/></Button>
+    <Button variant="icon" data-window={maximized ? 'restore' : 'maximize'} title={size} aria-label={size} onClick={resize}><Icon name={maximized ? 'restore' : 'maximize'} size={15}/></Button>
+    {!mac && children}
   </span>
 }
 
@@ -57,15 +58,18 @@ export function useWindowState<T>(name: string, initial?: T) {
 
 /** A minimized dialog stays mounted. Native close() removes modality so the workspace
  * is usable. Nested windows are parked together, with one restore button per window. */
-export function DialogControls({ name, children, embedded, service }: {
+export function DialogControls({ name, closeLabel, closeAction, embedded, service, full }: {
   service?: ServiceView
-  name: string; children: ReactNode
+  /** The dialog opens with data-maximized="true" and fills the window. */
+  full?: boolean
+  name: string; closeLabel: string; closeAction?: string
   embedded?: (action: 'hide' | 'show' | 'compact' | 'maximize') => void
 }) {
   const t = useText(windowMessages)
+  const { onDismiss, dismissDisabled, label: dialogLabel } = useDialog()
   const anchor = useRef<HTMLSpanElement>(null)
-  const [parked, park] = useState<HTMLDialogElement>()
-  const [maximized, maximize] = useState(!!embedded)
+  const [parked, park] = useState(false)
+  const [maximized, maximize] = useState(!!embedded || !!full)
   const web = useRef(embedded)
   web.current = embedded
   useLayoutEffect(() => {
@@ -74,7 +78,7 @@ export function DialogControls({ name, children, embedded, service }: {
       if (!dialog.isConnected || dialog.open) return
       delete dialog.dataset.minimized
       minimized.delete(name)
-      park(undefined)
+      park(false)
       dialog.showModal()
       web.current?.('show')
     }
@@ -84,7 +88,7 @@ export function DialogControls({ name, children, embedded, service }: {
       dialog.dataset.minimized = 'true'
       dialog.close()
       minimized.set(name, restore)
-      park(dialog)
+      park(true)
     }
     dialog.addEventListener('planaria-minimize', hide)
     return () => {
@@ -100,18 +104,21 @@ export function DialogControls({ name, children, embedded, service }: {
   }
   const on = useText(onboardingMessages)
   const shelf = parked && document.getElementById('window-shelf')
-  const verified = accountVerified(service, Date.now())
+  const verified = accountConnected(service, Date.now())
   const status = service?.signing ? 'Waiting for you' : service?.checking ? 'Checking…' :
-    verified ? 'Verified' : service?.trouble === 'signed-out' || service?.state === 'signed-out' ? 'Sign-in needed' : 'Needs attention'
-  const title = service ? services[service.id].name + ' · ' + on(status) : parked?.getAttribute('aria-label') ?? ''
+    verified ? accountVerified(service, Date.now()) ? 'Verified' : 'Connected' : service?.trouble === 'signed-out' || service?.state === 'signed-out' ? 'Sign-in needed' : 'Needs attention'
+  const title = service ? services[service.id].name + ' · ' + on(status) : dialogLabel ?? ''
   const label = t('Restore {name}', { name: title })
   return <span className="dialog-controls" ref={anchor}>
-    <WindowControls minimize={minimizeDialogs} resize={resize} maximized={maximized}>{children}</WindowControls>
-    {shelf && createPortal(<button type="button" data-restore-window={name} title={label} aria-label={label}
+    <WindowControls minimize={minimizeDialogs} resize={resize} maximized={maximized}>
+      <Button variant="icon" data-window="close" data-action={closeAction} aria-label={closeLabel}
+        disabled={dismissDisabled} onClick={onDismiss}><Icon name="close"/></Button>
+    </WindowControls>
+    {shelf && createPortal(<Button data-restore-window={name} title={label} aria-label={label}
       onClick={() => restoreWindow(name)}>
       <Icon name={verified ? 'check' : embedded ? 'globe' : 'panel'} size={14}/>
       <span data-verified={verified} role="status">{title}</span><Icon name="up" size={13}/>
-    </button>, shelf)}
+    </Button>, shelf)}
   </span>
 }
 

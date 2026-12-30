@@ -6,8 +6,9 @@ import { homedir } from 'node:os'
 import { delimiter, isAbsolute, join } from 'node:path'
 import { shellQuote } from '../agents/catalog'
 import type { SessionProfile } from '../domain/model'
+import { configureCli } from './profile-cli'
 import { useSystemShell } from '../integrations/shell-sdk'
-import { toolFolders } from '../integrations/tool-folders'
+import { textLocale, toolFolders } from '../integrations/tool-folders'
 
 export interface ProfileRuntime {
   profile: SessionProfile
@@ -28,6 +29,7 @@ export function profileRuntime(root: string, profile: SessionProfile, parent: No
     'SystemDrive', 'windir', 'ProgramData', 'ProgramFiles', 'ProgramFiles(x86)', 'PROCESSOR_ARCHITECTURE', 'NUMBER_OF_PROCESSORS', 'CLAUDE_CODE_GIT_BASH_PATH']) {
     if (parent[k]) env[k] = parent[k]
   }
+  Object.assign(env, textLocale(parent))
   useSystemShell(env, parent)
   const bin = join(root, 'bin')
   const paths = [bin, ...(parent.PATH ?? parent.Path ?? '').split(delimiter), join(homedir(), '.local', 'bin'), join(homedir(), '.opencode', 'bin'), '/opt/homebrew/bin', '/opt/homebrew/opt/node@24/bin', '/usr/local/bin', '/usr/bin', '/bin',
@@ -66,6 +68,7 @@ export function profileRuntime(root: string, profile: SessionProfile, parent: No
   const runtime: ProfileRuntime = { profile, root, directory, env, prefs: loadPreferences(root) }
   updateBrowserRouting(runtime, profile, parent)
   configureShell(runtime)
+  configureCli(root, env)
   return runtime
 }
 

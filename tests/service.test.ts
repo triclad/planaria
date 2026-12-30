@@ -62,7 +62,7 @@ describe('Planaria service', () => {
     const { workspace, session } = await service.startTask(product.id, 'Add analytics', 'claude', "add GA4; don't commit keys")
     expect(workspace.branch).toBe('planaria/add-analytics')
     expect(session.agent).toBe('claude')
-    expect(spawned[0]).toEqual({ file: '/bin/zsh', args: ['-l', '-c', `exec claude -- 'add GA4; don'\\''t commit keys'`], cwd: workspace.path })
+    expect(spawned[0]).toMatchObject({ file: '/bin/zsh', args: ['-l', '-c', expect.stringMatching(/^exec claude --session-id [a-f0-9-]{36} -- 'add GA4; don'\\''t commit keys'$/)], cwd: workspace.path })
     expect(service.listWorkspaces(product.id)).toHaveLength(1)
 
     service.startSession(workspace.id, 'shell')
@@ -83,6 +83,11 @@ describe('Planaria service', () => {
     expect(resumed.id).not.toBe(session.id)
     expect(spawned[1].cwd).toBe(workspace.path)
     expect(spawned[1].args[2]).toBe(agent === 'claude' ? 'exec claude --resume' : 'exec codex resume')
+    if (agent === 'claude') {
+      const again = service.resumeSession(session.id, true)
+      expect(spawned[2].args[2]).toBe('exec claude --resume ' + session.id)
+      expect(again.conversation).toBe(session.id)
+    }
   })
 
   it('binds the approved selection to one product and account and keeps it out of state and argv', async () => {

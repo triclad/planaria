@@ -1,0 +1,71 @@
+dialog.task-editor { width: min(720px, 94vw); max-height: calc(100dvh - 56px); }
+.task-editor[open] { display: flex; flex-direction: column; }
+.task-editor > header, .draft-actions { flex: none; }
+.task-editor > article { min-height: 0; gap: 16px; }
+.task-editor fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.task-path {
+  display: flex; align-items: center; flex-wrap: wrap; list-style: none; padding: 0; margin: 0;
+  gap: 12px 4px; text-align: left;
+}
+.task-path li { display: flex; align-items: center; gap: 8px; flex: 1 1 104px; min-width: 0; }
+.task-path li:last-child { flex-grow: 2; }
+.task-path li + li::before { content: '›'; font-size: 18px; color: var(--muted); margin-right: 3px; }
+.task-path li > svg { color: var(--focus); }
+.task-path li span { display: grid; min-width: 0; gap: 2px; }
+.task-path li small { color: var(--muted); font-size: 11px; }
+.task-path li b { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-editor .draft-fields {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; background: var(--dialog-inset);
+  padding: 10px; border: 1px solid var(--surface-line); border-radius: 13px;
+}
+.task-editor .draft-fields:focus-within { border-color: var(--focus); }
+.draft-fields :is(input, textarea) { background: transparent; border-color: transparent; padding: 5px 7px; }
+.draft-fields input { font-size: 17px; font-weight: 600; }
+.draft-fields textarea { line-height: 1.65; font-size: 14px; }
+.draft-tools, .draft-actions, .task-references > div, .task-data, .draft-proposal > div {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+}
+.draft-tools { padding: 8px 0 0 6px; border-top: 1px solid var(--surface-line); }
+.draft-tools > svg { color: var(--muted); }
+.draft-tools select { width: auto; max-width: 54%; background: transparent; border-color: transparent; padding: 5px; font-size: 12px; }
+.draft-tools .method { color: var(--focus); background: var(--surface-accent); padding: 5px 9px; font-size: 12px; border-radius: 14px; }
+.draft-tools .refine { min-height: 34px; padding-inline: 15px; }
+button.refine { margin-left: auto; color: var(--focus); background: linear-gradient(120deg, color-mix(in srgb, var(--focus) 16%, transparent), var(--surface-accent)); border-color: color-mix(in srgb, var(--focus) 30%, transparent);
+  box-shadow: var(--surface-edge); font-weight: 600; white-space: nowrap; }
+button.refine:hover:enabled { background: color-mix(in srgb, var(--focus) 22%, var(--surface)); }
+.board-setup button.refine { margin-left: 0; justify-self: start; }
+.task-editor .task-references { display: grid; gap: 8px; }
+.task-references legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
+.task-references > div > * { flex: 1 1 200px; min-width: 0; }
+.task-references select { padding: 6px 8px; }
+.task-data select { flex: 1; }
+.task-editor .task-references small { font-size: 12px; }
+.draft-proposal { display: grid; gap: 8px; padding: 14px 16px; overflow-wrap: anywhere; }
+.draft-proposal svg { color: var(--focus); }
+.draft-proposal p { white-space: pre-wrap; color: var(--text); user-select: text; }
+.draft-actions { justify-content: flex-end; padding: 14px 22px; background: var(--dialog-bar); border-top: 1px solid var(--surface-line); }
+.task-view { container-type: inline-size; }
+@container (max-width: 570px) {
+  .composer-bar small { display: none; }
+  .composer-bar .send { margin-left: auto; }
+  .composer-bar { flex-wrap: wrap; }
+}
+.task-view .task-body { gap: 18px; padding: clamp(12px, 5vh, 60px) 1px 16px; }
+.task-body .task-header { padding: 0; gap: 12px; }
+.task-header h1 { font-size: 21px; letter-spacing: -.025em; font-weight: 630; }
+.task-body > input { font-size: 17px; padding: 10px 0; border-radius: 0; border-color: transparent; border-bottom-color: var(--surface-line); background: transparent; }
+.task-body > input:focus { border-bottom-color: var(--focus); }
+.task-browser > summary { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; width: fit-content; }
+.task-browser:not([open]) summary svg:last-child { transform: rotate(180deg); }
+.task-browser[open] > * + * { margin-top: 12px; }
+.task-browser .share-toggle { font-size: 12px; }
+.task-view > :is(.task-body, .composer) { align-self: center; width: min(100%, 740px); }
+.composer:focus-within { border-color: var(--focus); }
+.composer .composer-bar .refine { margin-left: 0; }
+.composer textarea { font-size: 14px; line-height: 1.5; }
+@container (max-width: 520px) {
+  .task-body .task-path { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .task-body .task-path li:nth-child(3)::before { content: none; }
+  .composer .composer-bar { gap: 6px; }
+  .composer .composer-bar :is(button, select) { font-size: 12px; gap: 5px; padding: 6px; }
+}
